@@ -1,0 +1,9 @@
+{
+  "name": "BarTab",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "BarTab (set visibility to Public for phones)", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "[ -f server/.env ] || cp server/.env.example server/.env; npm install",
+  "postStartCommand": "bash .devcontainer/start.sh"
+}

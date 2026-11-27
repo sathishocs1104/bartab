@@ -60,3 +60,8 @@ Plans in `render.yaml` are paid (always-on web, persistent DB) — the free tier
 - Manager → Audit → **Waiter report**: items added, % rejected by customers, voids, escaped tabs, manual verifies; flags outliers.
 - Customers see the name/mobile the waiter entered (mobile masked for non-owners).
 - Friends join instantly by scanning the **owner's** "Invite friends" QR (10 min, max 5); waiter-QR joins still need owner approval.
+
+## Codespaces demo
+`.devcontainer/` auto-starts everything on every (re)start: Postgres, schema, seed, `npm run dev` (log: `/tmp/bartab-dev.log`).
+After "Restart codespace": wait ~1 min, then Ports -> 5173 -> Port Visibility -> Public. Idle timeout can be raised to 4h at
+github.com/settings/codespaces. This is for demos only; use the Render deploy for real customers.
