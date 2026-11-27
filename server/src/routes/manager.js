@@ -102,6 +102,32 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
   });
 }));
 
+// Fraud signals per waiter: how often customers reject what they add, voids, escaped tabs, manual verifies.
+router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req, res) => {
+  const q = z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query);
+  const since = new Date(Date.now() - q.days * 86_400_000);
+  const [staff, items, logs] = await Promise.all([
+    prisma.staff.findMany({ where: { role: 'WAITER' }, select: { id: true, name: true } }),
+    prisma.orderItem.findMany({ where: { createdAt: { gte: since }, NOT: { sessionId: null } }, select: { id: true, addedByStaffId: true, qty: true, priceSnapshot: true, status: true } }),
+    prisma.auditLog.findMany({ where: { createdAt: { gte: since }, action: { in: ['ITEM_DISPUTED', 'ITEM_VOID_REQUESTED', 'SESSION_ESCAPED', 'ROUND_ACKNOWLEDGED'] } }, select: { action: true, actorId: true, data: true } }),
+  ]);
+  const byItem = Object.fromEntries(items.map((i) => [i.id, i.addedByStaffId]));
+  const rows = staff.map((w) => {
+    const mine = items.filter((i) => i.addedByStaffId === w.id);
+    const disputed = logs.filter((l) => l.action === 'ITEM_DISPUTED' && byItem[l.data?.itemId] === w.id).length;
+    const rejectRate = mine.length ? disputed / mine.length : 0;
+    const escaped = logs.filter((l) => l.action === 'SESSION_ESCAPED' && l.actorId === w.id).length;
+    const row = {
+      id: w.id, name: w.name, itemsAdded: mine.length, billed: mine.filter((i) => i.status === 'CONFIRMED').reduce((n, i) => n + i.priceSnapshot * i.qty, 0),
+      rejectedByCustomers: disputed, rejectRate: Math.round(rejectRate * 100),
+      voidRequests: logs.filter((l) => l.action === 'ITEM_VOID_REQUESTED' && l.actorId === w.id).length,
+      escapedTabs: escaped, manualVerifies: logs.filter((l) => l.action === 'ROUND_ACKNOWLEDGED' && l.actorId === w.id && l.data?.manual).length,
+    };
+    return { ...row, flagged: (mine.length >= 5 && rejectRate >= 0.2) || escaped >= 2 };
+  });
+  res.json({ days: q.days, waiters: rows });
+}));
+
 // ---- Menu management (manager only). Items are never deleted, only disabled; old orders keep their price snapshot. ----
 const menuBody = {
   name: z.string().trim().min(1).max(60),

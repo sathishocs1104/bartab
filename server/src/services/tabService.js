@@ -30,6 +30,8 @@ const publicItem = (i, d) => ({
 
 const roundsView = (d, withCode) => d.rounds.map((r, n) => ({ id: r.id, n: n + 1, claimedAt: r.claimedAt, ackedAt: r.ackedAt, ackCode: withCode && !r.ackedAt ? r.ackCode : null }));
 
+const maskPhone = (p) => (p ? `${p.slice(0, 2)}${'•'.repeat(Math.max(0, p.length - 4))}${p.slice(-2)}` : null);
+
 /** viewer: { kind: 'customer', deviceId } | { kind: 'staff' } */
 export function viewTab(data, viewer) {
   if (!data) return null;
@@ -44,13 +46,16 @@ export function viewTab(data, viewer) {
   const me = session.members.find((m) => m.deviceId === viewer.deviceId);
   if (!me) return null;
   const meView = { id: me.id, name: me.name, isOwner: me.isOwner, approved: me.approved };
-  if (!me.approved) return { session: { ...base, id: undefined }, me: meView, pending: true };
+  const owner = session.members.find((m) => m.isOwner);
+  if (!me.approved) return { session: { ...base, id: undefined }, me: meView, pending: true, host: owner?.name ?? null };
 
   return {
     session: base,
     me: meView,
     members: session.members.filter((m) => m.approved).map(({ id, name, isOwner }) => ({ id, name, isOwner })),
     pendingMembers: me.isOwner ? session.members.filter((m) => !m.approved).map(({ id, name }) => ({ id, name })) : [],
+    // What the waiter entered when seating the party, shown so the customer can check it (full number for the owner only).
+    booking: { name: session.booking?.customerName ?? null, phone: me.isOwner ? session.booking?.customerPhone ?? null : maskPhone(session.booking?.customerPhone) },
     rounds: roundsView(data, me.isOwner), // only the owner ever sees the code that the waiter verifies
     items: session.items.map((i) => publicItem(i, data)),
     totals: totals(session.items),

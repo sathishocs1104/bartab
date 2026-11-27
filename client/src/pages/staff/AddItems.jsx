@@ -13,6 +13,7 @@ export default function AddItems() {
   const [menu, setMenu] = useState([]);
   const [data, setData] = useState(null); // { table, draft, sent, tab }
   const [cat, setCat] = useState(null);
+  const [q, setQ] = useState('');
   const [view, setView] = useState('menu'); // phone/tablet: menu | order
   const [pick, setPick] = useState(null);
   const [qty, setQty] = useState(1);
@@ -51,6 +52,7 @@ export default function AddItems() {
 
   // Only menuItemId + qty are ever sent. Prices are decided by the server.
   const add = () => run(async () => {
+    if (qty >= 10 && !window.confirm(`Add ${qty} × ${pick.name}? That is a big quantity.`)) return;
     await staffApi.post(`/staff/bookings/${bookingId}/items`, { menuItemId: pick.id, qty });
     navigator.vibrate?.(40);
     setFlash(`Added ${qty} × ${pick.name}`); setTimeout(() => setFlash(''), 1500);
@@ -74,6 +76,7 @@ export default function AddItems() {
 
   const MenuPane = (
     <div>
+      <input className="input mb-3 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {cats.map((c) => (
           <button key={c} onClick={() => setCat(c)} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'border-transparent bg-gradient-to-br from-violet-500 to-cyan-400 text-white' : 'border-white/10 bg-white/5 text-white/90'}`}>
@@ -82,7 +85,7 @@ export default function AddItems() {
         ))}
       </div>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
-        {menu.filter((m) => m.category === activeCat).map((m) => (
+        {menu.filter((m) => (q.trim() ? m.name.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => (
           <button key={m.id} disabled={!canAdd} onClick={() => { setPick(m); setQty(1); }} className="glass flex min-h-[72px] w-full items-center gap-3 rounded-2xl p-3 text-left transition active:scale-[.98] disabled:opacity-40">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-3xl">{iconFor(m.name)}</span>
             <span className="min-w-0 flex-1">

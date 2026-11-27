@@ -3,7 +3,7 @@ import { rupees } from '../lib/format.js';
 import { LangToggle, useCountUp } from './ui.jsx';
 
 // Pinned at the top of every customer screen: "₹2,340 · 7 items".
-export default function TotalHeader({ tab }) {
+export default function TotalHeader({ tab, onInvite }) {
   const { t } = useT();
   const { confirmedTotal, confirmedCount, pendingTotal, pendingCount } = tab.totals;
   const shown = useCountUp(confirmedTotal);
@@ -14,6 +14,14 @@ export default function TotalHeader({ tab }) {
           <span className="chip border-violet-400/40 bg-violet-400/10 text-violet-200">🪑 {t('table')} {tab.session.table}{tab.session.seats?.length ? ` · ${t('seat')} ${tab.session.seats.join(', ')}` : ''}</span>
           <LangToggle />
         </div>
+        {(tab.booking?.name || tab.booking?.phone || onInvite) && (
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="min-w-0 text-sm text-white/85">
+              {(tab.booking?.name || tab.booking?.phone) && <>👤 {tab.booking.name || '—'}{tab.booking.phone && <span className="ml-2 whitespace-nowrap">📞 {tab.booking.phone}</span>}</>}
+            </div>
+            {onInvite && <button onClick={onInvite} className="chip min-h-[40px] shrink-0 border-white/25 bg-white/10 px-3 text-sm text-white">👥 {t('invite')}</button>}
+          </div>
+        )}
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
           <span className="text-4xl font-extrabold tracking-tight gradient-text sm:text-6xl">{rupees(shown)}</span>
           <span className="text-base font-semibold text-white/80 sm:text-xl">· {confirmedCount} {confirmedCount === 1 ? t('item') : t('items')}</span>

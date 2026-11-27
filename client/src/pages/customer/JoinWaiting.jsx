@@ -22,7 +22,8 @@ export default function JoinWaiting() {
           <span className="relative text-5xl">🔐</span>
         </div>
         <h1 className="mt-6 text-2xl font-black">{t('waitingTitle')}</h1>
-        <p className="mt-2 text-white/80">{t('waitingBody')}</p>
+        <p className="mt-2 text-white/80">{tab.host ? `${t('waitingFor')} ${tab.host} ${t('toApprove')}.` : t('waitingBody')}</p>
+        {tab.host && <p className="mt-1 text-sm text-white/70">{t('waitingBody')}</p>}
         <div className="mt-6 flex justify-center"><LangToggle /></div>
       </div>
     </div>

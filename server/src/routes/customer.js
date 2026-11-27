@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { asyncHandler } from '../errors.js';
-import { requireCustomer, requireCustomerOrCreate } from '../middleware/requireCustomer.js';
+import { blockStaffDevice, requireCustomer, requireCustomerOrCreate } from '../middleware/requireCustomer.js';
 import * as sessions from '../services/sessionService.js';
 import { claimRound } from '../services/roundService.js';
 import * as items from '../services/itemService.js';
@@ -14,12 +14,27 @@ const router = Router();
 const empty = z.object({}).strict();
 
 // A waiter-minted round QR lands here. The session is ALWAYS derived from the device cookie afterwards.
-router.post('/r/:token/scan', requireCustomerOrCreate, asyncHandler(async (req, res) => {
+router.post('/r/:token/scan', blockStaffDevice, requireCustomerOrCreate, asyncHandler(async (req, res) => {
   const { name } = z.object({ name: z.string().trim().min(1).max(24).optional() }).strict().parse(req.body ?? {});
   const { session, member, joined } = await claimRound(req.params.token, req.deviceId, name);
   joinDevice(req.deviceId, session.id);
   await publishSession(session.id);
   res.status(joined ? 202 : 200).json({ approved: member.approved, isOwner: member.isOwner });
+}));
+
+// Friends scan the OWNER's invite QR: joined immediately (the owner showing it is the approval).
+router.post('/j/:token/scan', blockStaffDevice, requireCustomerOrCreate, asyncHandler(async (req, res) => {
+  const { name } = z.object({ name: z.string().trim().min(1).max(24).optional() }).strict().parse(req.body ?? {});
+  const { session, member } = await sessions.joinByInvite(req.params.token, req.deviceId, name);
+  joinDevice(req.deviceId, session.id);
+  await publishSession(session.id);
+  res.json({ approved: member.approved, isOwner: member.isOwner });
+}));
+
+router.post('/session/invite', requireCustomer, asyncHandler(async (req, res) => {
+  empty.parse(req.body ?? {});
+  const owner = await sessions.requireMembership(req.deviceId, { owner: true });
+  res.json(await sessions.createInvite(owner));
 }));
 
 router.get('/session/current', requireCustomer, asyncHandler(async (req, res) => {

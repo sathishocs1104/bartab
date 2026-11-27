@@ -10,6 +10,7 @@ export function CustomerProvider({ children }) {
   const [tab, setTab] = useState(undefined); // undefined = loading, null = no active tab
   const [online, setOnline] = useState(true);
   const seen = useRef(null);
+  const pendingN = useRef(0);
 
   const apply = useCallback((t) => {
     if (t?.items) {
@@ -17,6 +18,9 @@ export function CustomerProvider({ children }) {
       if (seen.current && [...ids].some((id) => !seen.current.has(id))) navigator.vibrate?.([140, 70, 140]);
       seen.current = ids;
     } else seen.current = null;
+    const waiting = t?.pendingMembers?.length || 0; // owner: someone asks to join -> buzz
+    if (waiting > pendingN.current) navigator.vibrate?.([200, 100, 200, 100, 200]);
+    pendingN.current = waiting;
     setTab(t);
   }, []);
 

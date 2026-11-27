@@ -72,10 +72,15 @@ model Session {
   paymentMethod String? // CASH | UPI | CARD | CUSTOMER_REPORTED | ESCAPED, recorded at close
   paidTotal     Int? // paise, server-calculated from CONFIRMED items at close
   unpaidTotal   Int? // paise owed by a customer who left without paying (ESCAPED)
+  inviteToken     String? // owner-shown QR (96-bit random): friends who scan it join without waiting for approval
+  inviteExpiresAt DateTime?
+  inviteUses      Int       @default(0)
   members       Member[]
   items         OrderItem[]
   logs          AuditLog[]
   rounds        Round[]
+
+  @@index([inviteToken])
 }
 
 enum SessionStatus {

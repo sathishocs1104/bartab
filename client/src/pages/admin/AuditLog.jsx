@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { PageHeader } from '../../components/ui.jsx';
+import { rupees } from '../../lib/format.js';
 
 const TONE = (a) =>
   /DISPUTED|REJECTED|RESET|ESCAPED/.test(a) ? 'text-rose-glow border-rose-glow/40' :
@@ -18,6 +19,8 @@ export default function AuditLog() {
   const [params, setParams] = useSearchParams();
   const sessionId = params.get('sessionId') || '';
   const [logs, setLogs] = useState(null);
+  const [report, setReport] = useState(null);
+  useEffect(() => { staffApi.get('/admin/reports/waiters?days=7').then(setReport).catch(() => {}); }, []);
 
   useEffect(() => {
     staffApi.get(`/admin/audit${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`).then((r) => setLogs(r.logs)).catch(() => {});
@@ -28,6 +31,30 @@ export default function AuditLog() {
       <PageHeader title="Audit log" subtitle="Every status change, newest first.">
         {sessionId && <button className="chip min-h-[44px] border-white/20 bg-white/10 px-4 text-sm text-white" onClick={() => setParams({})}>One session · clear ✕</button>}
       </PageHeader>
+      {report && !sessionId && (
+        <section className="mb-6">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/75">Waiter report · last {report.days} days</h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {report.waiters.map((w) => (
+              <div key={w.id} className={`glass rounded-3xl p-4 ${w.flagged ? 'border-rose-glow/60' : ''}`}>
+                <div className="flex items-center justify-between">
+                  <div className="text-lg font-bold">{w.name}</div>
+                  {w.flagged && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">⚠ Review</span>}
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
+                  <div className="rounded-xl bg-white/[0.06] p-2"><div className="text-lg font-extrabold">{w.itemsAdded}</div>items added</div>
+                  <div className={`rounded-xl p-2 ${w.rejectRate >= 20 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-white/[0.06]'}`}><div className="text-lg font-extrabold">{w.rejectRate}%</div>rejected by customers</div>
+                  <div className="rounded-xl bg-white/[0.06] p-2"><div className="text-lg font-extrabold">{rupees(w.billed)}</div>billed</div>
+                  <div className="rounded-xl bg-white/[0.06] p-2"><div className="text-lg font-extrabold">{w.voidRequests}</div>void requests</div>
+                  <div className={`rounded-xl p-2 ${w.escapedTabs >= 2 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-white/[0.06]'}`}><div className="text-lg font-extrabold">{w.escapedTabs}</div>escaped tabs</div>
+                  <div className="rounded-xl bg-white/[0.06] p-2"><div className="text-lg font-extrabold">{w.manualVerifies}</div>manual verifies</div>
+                </div>
+              </div>
+            ))}
+            {report.waiters.length === 0 && <div className="text-white/75">No waiters yet.</div>}
+          </div>
+        </section>
+      )}
       <div className="space-y-2">
         {logs?.map((l) => (
           <div key={l.id} className="glass flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-3">

@@ -569,3 +569,90 @@ describe('customer escaped (left without paying)', () => {
     await post(waiterToken, `/api/admin/sessions/${session.id}/escaped`, { reason: 'ran out the back' }).expect(403);
   });
 });
+
+describe('anti-fraud: staff cannot pose as the customer', () => {
+  it('a phone that logged in as staff cannot scan a round QR or an invite (cookie marker)', async () => {
+    const { token } = await openTab();
+    const waiterPhone = request.agent(app);
+    const login = await waiterPhone.post('/api/staff/login').send({ name: 'Ravi', pin: '1234' }).expect(200);
+    expect(login.headers['set-cookie'].join(';')).toMatch(/staffDevice=1; .*HttpOnly/);
+    await waiterPhone.post(`/api/r/${token}/scan`).send({}).expect(403);
+    await waiterPhone.post('/api/j/anything/scan').send({}).expect(403);
+    expect(await prisma.member.count()).toBe(1); // only the real owner
+  });
+
+  it('waiter report flags a waiter whose items customers keep rejecting; manager only', async () => {
+    const { owner } = await openTab();
+    const ids = await moreItems(owner, 5);
+    for (const id of ids.slice(0, 3)) await owner.post(`/api/items/${id}/dispute`).send({}).expect(200);
+    await request(app).get('/api/admin/reports/waiters').set(auth(waiterToken)).expect(403);
+    const rep = (await request(app).get('/api/admin/reports/waiters?days=7').set(auth(managerToken)).expect(200)).body.waiters;
+    const w = rep.find((x) => x.name === 'Ravi');
+    expect(w.rejectedByCustomers).toBe(3);
+    expect(w.itemsAdded).toBeGreaterThanOrEqual(6);
+    expect(w.rejectRate).toBeGreaterThanOrEqual(40);
+    expect(w.flagged).toBe(true);
+  });
+});
+
+describe('customer page shows what the waiter entered; smart join by owner invite', () => {
+  it('owner sees the full mobile, other members a masked one, a waiting guest only the host name', async () => {
+    const named = (await seat(table.id, [5], { customerName: 'Sathish', customerPhone: '8883839556' })).body.id;
+    await addDraft({ menuItemId: menu.id, qty: 1 }, waiterToken, named);
+    const { token } = (await sendRound(named)).body;
+    const owner = device();
+    await owner.post(`/api/r/${token}/scan`).send({}).expect(200);
+    let tab = (await owner.get('/api/session/current')).body.tab;
+    expect(tab.booking).toEqual({ name: 'Sathish', phone: '8883839556' });
+
+    const guest = device();
+    await guest.post(`/api/r/${token}/scan`).send({}).expect(202);
+    const waiting = (await guest.get('/api/session/current')).body.tab;
+    expect(waiting.host).toBe('Sathish');
+    expect(JSON.stringify(waiting)).not.toContain('8883839556');
+
+    const pending = (await owner.get('/api/session/current')).body.tab.pendingMembers[0];
+    await owner.post(`/api/members/${pending.id}/approve`).send({}).expect(200);
+    tab = (await guest.get('/api/session/current')).body.tab;
+    expect(tab.booking.phone).toBe('88••••••56');
+  });
+
+  it('friends scanning the owner invite join instantly; invite expires, is capped, owner-only', async () => {
+    const { owner, session } = await openTab();
+    const guest = device();
+    await guest.post('/api/session/invite').send({}).expect(401); // no device cookie / not in a tab yet
+    await owner.post('/api/session/invite').send({ x: 1 }).expect(400);
+    const inv = (await owner.post('/api/session/invite').send({}).expect(200)).body;
+    expect(inv.token).toBeTruthy();
+
+    const before = await logCount();
+    await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
+    expect((await logCount()) - before).toBe(1);
+    const gtab = (await guest.get('/api/session/current')).body.tab;
+    expect(gtab.pending).toBeUndefined(); // approved straight away
+    expect(gtab.items).toHaveLength(1);
+    // approved member cannot create invites / confirm
+    await guest.post('/api/session/invite').send({}).expect(403);
+    await guest.post(`/api/items/${(await prisma.orderItem.findFirst()).id}/confirm`).send({}).expect(403);
+
+    // cap: 5 uses
+    for (let i = 0; i < 4; i++) await device().post(`/api/j/${inv.token}/scan`).send({}).expect(200);
+    await device().post(`/api/j/${inv.token}/scan`).send({}).expect(410);
+
+    // expiry
+    await prisma.session.update({ where: { id: session.id }, data: { inviteExpiresAt: new Date(Date.now() - 1000) } });
+    await device().post(`/api/j/${inv.token}/scan`).send({}).expect(410);
+    await device().post('/api/j/bogus/scan').send({}).expect(404);
+    await post(waiterToken, `/api/j/${inv.token}/scan`).expect(403); // staff JWT
+  });
+
+  it('a pending guest who scans the owner invite is approved by it', async () => {
+    const { owner, token } = await openTab();
+    const guest = device();
+    await guest.post(`/api/r/${token}/scan`).send({}).expect(202);
+    const inv = (await owner.post('/api/session/invite').send({}).expect(200)).body;
+    await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
+    expect((await guest.get('/api/session/current')).body.tab.pending).toBeUndefined();
+    expect(await prisma.member.count({ where: { sessionId: (await prisma.session.findFirst()).id } })).toBe(2);
+  });
+});

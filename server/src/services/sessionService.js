@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
 import { audit } from './audit.js';
@@ -88,5 +89,40 @@ export async function closeAsEscaped(actor, sessionId, reason) {
       sessionId, actorType: actor.type, actorId: actor.id, action: 'SESSION_ESCAPED',
       data: { reason, by: actor.label, unpaidTotal, pending: items.filter((i) => i.status === 'PENDING').length, unresolved: items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED').length },
     });
+  });
+}
+
+const INVITE_TTL_MS = 10 * 60 * 1000;
+const INVITE_MAX_USES = 5;
+
+// The owner shows this QR to friends at the table. Scanning it = the owner's explicit approval, so no waiting.
+export async function createInvite(owner) {
+  return prisma.$transaction(async (tx) => {
+    const token = crypto.randomBytes(12).toString('base64url');
+    const inviteExpiresAt = new Date(Date.now() + INVITE_TTL_MS);
+    const res = await tx.session.updateMany({ where: { id: owner.sessionId, status: { in: ACTIVE } }, data: { inviteToken: token, inviteExpiresAt, inviteUses: 0 } });
+    if (res.count === 0) throw new HttpError(409, 'Tab is closed');
+    await audit(tx, { sessionId: owner.sessionId, actorType: 'CUSTOMER', actorId: owner.id, action: 'INVITE_CREATED', data: { minutes: INVITE_TTL_MS / 60000 } });
+    return { token, expiresAt: inviteExpiresAt };
+  });
+}
+
+export async function joinByInvite(token, deviceId, name) {
+  return prisma.$transaction(async (tx) => {
+    const found = await tx.session.findFirst({ where: { inviteToken: token } });
+    if (!found) throw new HttpError(404, 'This invite is not valid');
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${found.id}))`;
+    const s = await tx.session.findUnique({ where: { id: found.id } });
+    if (!ACTIVE.includes(s.status) || !s.inviteExpiresAt || s.inviteExpiresAt < new Date()) throw new HttpError(410, 'This invite has expired. Ask your friend for a new one.');
+    const existing = await tx.member.findUnique({ where: { sessionId_deviceId: { sessionId: s.id, deviceId } } });
+    if (existing?.approved) return { session: s, member: existing };
+    if (s.inviteUses >= INVITE_MAX_USES) throw new HttpError(410, 'This invite has been used up. Ask your friend for a new one.');
+    const count = await tx.member.count({ where: { sessionId: s.id } });
+    const member = existing
+      ? await tx.member.update({ where: { id: existing.id }, data: { approved: true } }) // was waiting for approval: the owner's QR settles it
+      : await tx.member.create({ data: { sessionId: s.id, deviceId, name: name || `Guest ${count}`, isOwner: false, approved: true } });
+    await tx.session.update({ where: { id: s.id }, data: { inviteUses: { increment: 1 } } });
+    await audit(tx, { sessionId: s.id, actorType: 'CUSTOMER', actorId: member.id, action: 'MEMBER_JOINED_BY_INVITE', data: { name: member.name } });
+    return { session: s, member };
   });
 }

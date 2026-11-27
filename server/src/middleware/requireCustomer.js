@@ -29,3 +29,12 @@ function build({ create }) {
 
 export const requireCustomer = build({ create: false });
 export const requireCustomerOrCreate = build({ create: true });
+
+// Anti-fraud: staff login leaves an httpOnly marker cookie on that phone. A waiter must not scan their own QR
+// (becoming the "customer" who confirms their own fake items), so scan/join routes refuse marked phones.
+export function blockStaffDevice(req, _res, next) {
+  if (req.cookies?.staffDevice && !config.allowStaffScan) {
+    return next(new HttpError(403, 'This phone is signed in as staff. Customers must use their own phone.'));
+  }
+  next();
+}

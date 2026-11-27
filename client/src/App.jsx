@@ -23,6 +23,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/r/:token" element={<ScanPage />} />
+      <Route path="/j/:token" element={<ScanPage />} />
       <Route element={<CustomerLayout />}>
         <Route path="/tab" element={<TabPage />} />
         <Route path="/waiting" element={<JoinWaiting />} />

@@ -19,6 +19,8 @@ if (prod && process.env.COOKIE_SECURE !== 'true') {
 
 export const config = {
   prod,
+  // Dev/demo only: lets one browser be both staff and customer. Never honoured in production.
+  allowStaffScan: !prod && process.env.ALLOW_STAFF_SCAN === 'true',
   port: Number(process.env.PORT || 4100),
   jwtSecret: jwtSecret || 'dev-secret-change-me',
   cookieSecure: process.env.COOKIE_SECURE === 'true',

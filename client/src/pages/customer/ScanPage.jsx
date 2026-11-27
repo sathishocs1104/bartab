@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useT } from '../../lib/i18n.jsx';
 import { Aurora, Spinner } from '../../components/ui.jsx';
@@ -8,11 +8,12 @@ import { Aurora, Spinner } from '../../components/ui.jsx';
 export default function ScanPage() {
   const { token } = useParams();
   const nav = useNavigate();
+  const invite = useLocation().pathname.startsWith('/j/'); // owner's invite QR vs waiter's order QR
   const { t } = useT();
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    api.post(`/r/${encodeURIComponent(token)}/scan`)
+    api.post(`/${invite ? 'j' : 'r'}/${encodeURIComponent(token)}/scan`)
       .then((r) => nav(r.approved ? '/tab' : '/waiting', { replace: true }))
       .catch((e) => setErr(e.status === 404 ? t('badCode') : e.message));
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps

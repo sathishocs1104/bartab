@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../lib/api.js';
-import { timeOf } from '../../lib/format.js';
+import { rupees, timeOf } from '../../lib/format.js';
 import { useT } from '../../lib/i18n.jsx';
 import { useTab } from '../../components/CustomerContext.jsx';
 import TotalHeader from '../../components/TotalHeader.jsx';
 import ItemCard from '../../components/ItemCard.jsx';
-import { Aurora, ErrorToast, OfflineBanner, Spinner } from '../../components/ui.jsx';
+import { Aurora, ErrorToast, OfflineBanner, Sheet, Spinner } from '../../components/ui.jsx';
 import { UndoToasts, useUndoable } from '../../components/undo.jsx';
 
 const ORDER = { PENDING: 0, VOID_REQUESTED: 1, DISPUTED: 2, CONFIRMED: 3, VOIDED: 4 };
@@ -46,6 +46,8 @@ export default function TabPage() {
   const nav = useNavigate();
   const { tab, online } = useTab();
   const [err, setErr] = useState('');
+  const [review, setReview] = useState(false);
+  const [invite, setInvite] = useState(null);
   const { queued, queue, undo } = useUndoable(setErr);
 
   // Bill requested (by the owner) -> everyone is taken to the overall bill. Only on the transition, so "Back to tab" still works.
@@ -69,12 +71,14 @@ export default function TabPage() {
   const decideVoid = (item, approve) => api.post(`/items/${item.id}/void-decision`, { approve }).catch((e) => setErr(e.message));
   const approveMember = (id) => api.post(`/members/${id}/approve`).catch((e) => setErr(e.message));
   const billing = session.status === 'BILLING';
+  const newestRound = tab.rounds[tab.rounds.length - 1]?.id;
+  const openInvite = () => api.post('/session/invite').then(setInvite).catch((e) => setErr(e.message));
 
   const Action = () => {
     if (billing) return <Link to="/bill" className="btn-primary">🧾 {t('viewBill')}</Link>;
     if (me.isOwner && pending.length > 0) return (
       <div className="space-y-2">
-        <button className="btn-green" disabled={!!queued.all} onClick={confirmAll}>✓ {t('confirmAll')} ({pending.length})</button>
+        <button className="btn-green" disabled={!!queued.all} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
         <p className="px-2 text-center text-xs text-white/80">{t('confirmAllHint')}</p>
       </div>
     );
@@ -86,7 +90,7 @@ export default function TabPage() {
     <div className="min-h-screen pb-44 lg:pb-12">
       <Aurora />
       <OfflineBanner show={!online} text={t('offline')} />
-      <TotalHeader tab={tab} />
+      <TotalHeader tab={tab} onInvite={me.isOwner ? openInvite : undefined} />
 
       <main className="mx-auto grid max-w-5xl gap-5 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="space-y-3">
@@ -153,6 +157,30 @@ export default function TabPage() {
       <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
         <div className="glass-strong mx-auto max-w-lg rounded-t-4xl px-4 pt-4 pb-safe"><Action /></div>
       </div>
+
+      <Sheet open={review} onClose={() => setReview(false)} title={t('reviewTitle')}>
+        <ul className="mb-4 max-h-[50vh] divide-y divide-white/10 overflow-y-auto">
+          {pending.map((i) => (
+            <li key={i.id} className={`flex items-center gap-3 py-3 ${i.qty >= 6 || i.price * i.qty >= 200000 ? '-mx-2 rounded-2xl border border-amber-glow/60 bg-amber-glow/10 px-2' : ''}`}>
+              <span className="grid h-10 min-w-[2.5rem] place-items-center rounded-xl bg-white/10 px-2 text-lg font-extrabold">{i.qty}</span>
+              <span className="min-w-0 flex-1 font-semibold leading-tight">{i.name}{(i.qty >= 6 || i.price * i.qty >= 200000) && <span className="chip ml-2 border-amber-glow/60 bg-amber-glow/20 text-amber-glow">⚠ {t('checkQty')}</span>}{tab.rounds.length > 1 && i.roundId === newestRound && <span className="chip ml-2 border-amber-glow/50 bg-amber-glow/15 text-amber-glow">{t('reviewNew')}</span>}</span>
+              <span className="font-bold">{rupees(i.price * i.qty)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
+        <p className="mb-3 rounded-2xl bg-white/[0.07] px-3 py-2 text-center text-sm text-white/90">🔒 {t('trustLine')}</p>
+        <button className="btn-green" onClick={() => { setReview(false); confirmAll(); }}>✓ {pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</button>
+      </Sheet>
+
+      <Sheet open={!!invite} onClose={() => setInvite(null)} title={`👥 ${t('invite')}`}>
+        {invite && (
+          <div className="text-center">
+            <div className="mx-auto w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={`${window.location.origin}/j/${invite.token}`} size={220} /></div>
+            <p className="mt-4 text-white/85">{t('inviteBody')}</p>
+          </div>
+        )}
+      </Sheet>
 
       <UndoToasts queued={queued} undo={undo} />
       <ErrorToast message={err} onDone={() => setErr('')} />

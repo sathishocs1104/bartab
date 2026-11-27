@@ -52,3 +52,11 @@ The Docker image builds the client and Express serves client + API + Socket.io o
 The server **refuses to start** in production if `JWT_SECRET` is short/placeholder, `UPI_ID` is the default,
 or `COOKIE_SECURE` is not `true`. Staff can change their own PIN in the app (avatar on phone / "Change PIN" on desktop).
 Plans in `render.yaml` are paid (always-on web, persistent DB) — the free tiers sleep / expire.
+
+## Fraud controls (client report)
+- Only items the customer confirmed are billed; "Confirm all" first shows every item + total (new batch items tagged NEW).
+- A phone that ever logged in as staff is blocked from scanning order/invite QRs (a waiter can't pose as the customer).
+  `ALLOW_STAFF_SCAN=true` (dev/demo only, ignored in production) lets one browser be both for testing.
+- Manager → Audit → **Waiter report**: items added, % rejected by customers, voids, escaped tabs, manual verifies; flags outliers.
+- Customers see the name/mobile the waiter entered (mobile masked for non-owners).
+- Friends join instantly by scanning the **owner's** "Invite friends" QR (10 min, max 5); waiter-QR joins still need owner approval.

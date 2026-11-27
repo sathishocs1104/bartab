@@ -5,6 +5,7 @@ import { prisma } from '../db.js';
 import { HttpError, asyncHandler } from '../errors.js';
 import { requireStaff, requireWaiter, signStaffToken } from '../middleware/requireStaff.js';
 import { audit } from '../services/audit.js';
+import { config } from '../config.js';
 import * as items from '../services/itemService.js';
 import * as rounds from '../services/roundService.js';
 import * as bookings from '../services/bookingService.js';
@@ -30,6 +31,7 @@ router.post('/staff/login', asyncHandler(async (req, res) => {
   const staff = await prisma.staff.findUnique({ where: { name } });
   // Same error for unknown name / wrong PIN.
   if (!staff || !(await bcrypt.compare(pin, staff.pinHash))) throw new HttpError(401, 'Wrong name or PIN');
+  res.cookie('staffDevice', '1', { httpOnly: true, secure: config.cookieSecure, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 365, path: '/' });
   res.json({ token: signStaffToken(staff), staff: { id: staff.id, name: staff.name, role: staff.role } });
 }));
 
