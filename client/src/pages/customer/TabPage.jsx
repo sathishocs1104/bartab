@@ -50,6 +50,7 @@ export default function TabPage() {
   const [review, setReview] = useState(false);
   const [invite, setInvite] = useState(null);
   const [dismissed, setDismissed] = useState(() => new Set());
+  const [showCode, setShowCode] = useState(false);
   const { queued, queue, undo } = useUndoable(setErr);
 
   // Bill requested (by the owner) -> everyone is taken to the overall bill. Only on the transition, so "Back to tab" still works.
@@ -73,6 +74,8 @@ export default function TabPage() {
   const decideVoid = (item, approve) => api.post(`/items/${item.id}/void-decision`, { approve }).catch((e) => setErr(e.message));
   const approveMember = (id) => api.post(`/members/${id}/approve`).catch((e) => setErr(e.message));
   const billing = session.status === 'BILLING';
+  // Batches fully confirmed and not yet verified by the waiter: their code must be reachable WITHOUT scrolling a long list.
+  const readyRounds = tab.rounds.filter((r) => r.ackCode && items.some((i) => i.roundId === r.id) && items.filter((i) => i.roundId === r.id).every((i) => i.status !== 'PENDING'));
   const alerts = (tab.activity || []).filter((a) => !a.mine && ['JOINED', 'VOID_ASK'].includes(a.type) && Date.now() - new Date(a.at) < 120_000 && !dismissed.has(a.id));
   const actText = (a) => t(`a_${a.type}`, { by: a.by, n: String(a.n ?? ''), name: a.name ?? '' });
   const newestRound = tab.rounds[tab.rounds.length - 1]?.id;
@@ -129,14 +132,7 @@ export default function TabPage() {
                   <span>{t('round')} {r.n}</span><span>· {timeOf(r.claimedAt)}</span>
                   {r.ackedAt && <span className="chip border-mint/40 bg-mint/10 text-mint normal-case tracking-normal">✓ {t('verified')}</span>}
                 </div>
-                {me.isOwner && allDone && r.ackCode && (
-                  <div className="glass rounded-4xl border border-mint/40 p-5 text-center animate-rise">
-                    <div className="font-bold text-mint">{t('showWaiter')}</div>
-                    <div className="mx-auto mt-3 w-fit rounded-3xl bg-white p-3"><QRCodeSVG value={r.ackCode} size={150} /></div>
-                    <div className="mt-3 text-4xl font-black tracking-[.3em]">{r.ackCode}</div>
-                    <p className="mt-1 text-sm text-white/75">{t('showWaiterBody')}</p>
-                  </div>
-                )}
+                {me.isOwner && allDone && r.ackCode && <div className="rounded-2xl bg-mint/15 px-3 py-2 text-sm font-semibold text-mint">✓ {t('codeReady')}</div>}
                 {list.map((item) => (
                   <ItemCard
                     key={item.id}
@@ -182,6 +178,28 @@ export default function TabPage() {
       <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
         <div className="glass-strong mx-auto max-w-lg rounded-t-4xl px-4 pt-4 pb-safe"><Action /></div>
       </div>
+
+      {readyRounds.length > 0 && !showCode && (
+        <button onClick={() => setShowCode(true)} className="fixed right-4 bottom-[calc(var(--safe-b)+118px)] z-[45] flex min-h-[56px] items-center gap-2 rounded-full bg-gradient-to-br from-emerald-300 to-mint px-5 text-base font-extrabold text-[#04140d] shadow-[0_10px_40px_-8px_rgba(46,230,166,.8)] animate-pulseGlow lg:bottom-8 lg:right-8">
+          📲 {t('codeBtn')}
+        </button>
+      )}
+      {showCode && readyRounds.length > 0 && (
+        <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/90 px-4 py-6 backdrop-blur-md animate-fade" role="dialog" aria-modal="true">
+          <div className="mx-auto max-w-sm space-y-4">
+            <h2 className="text-center text-2xl font-extrabold text-mint">{t('showWaiter')}</h2>
+            {readyRounds.map((r) => (
+              <div key={r.id} className="glass-strong rounded-4xl p-5 text-center">
+                <div className="text-sm font-semibold uppercase tracking-widest text-white/80">{t('round')} {r.n}</div>
+                <div className="mx-auto mt-3 w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={r.ackCode} size={240} /></div>
+                <div className="mt-4 text-5xl font-black tracking-[.25em]">{r.ackCode}</div>
+              </div>
+            ))}
+            <p className="text-center text-sm text-white/80">{t('showWaiterBody')}</p>
+            <button className="btn-ghost" onClick={() => setShowCode(false)}>{t('close')}</button>
+          </div>
+        </div>
+      )}
 
       <Sheet open={review} onClose={() => setReview(false)} title={t('reviewTitle')}>
         <ul className="mb-4 max-h-[50vh] divide-y divide-white/10 overflow-y-auto">

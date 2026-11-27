@@ -23,8 +23,8 @@
 ---
 
 ## Golden rules
-- **Waiter** can only **add** items and **request** voids (plus take payment and close the tab at the end).
-- **Customer (tab owner)** is the only one who can **confirm** items, **approve** voids and **request the bill**.
+- **Waiter** can only **add** items and **request** voids or the bill (plus take payment and close the tab at the end).
+- **Customer (tab owner)** is the only one who can **confirm** items and **approve** voids (and also **requests the bill**, which the waiter may do too).
 - **Manager** is the only one who can **resolve disputes**, **reset** tabs and manage tables/menu.
 - Enforced **on the server**, never only in the UI.
 
@@ -38,9 +38,9 @@
 - **Reject** any item (one tap), or **Confirm all**: a review sheet lists every item and the total first, tags **NEW** items, flags **⚠ Check quantity** for big lines (≥ 6 qty or ≥ ₹2,000) and says *"Nothing is billed until YOU confirm."* **5-second undo** after confirming/rejecting.
 - **Join by friends**: the owner taps **👥 Invite friends** and shows a QR → friends scan and are in **instantly** (10 min, max 5 people). A join through the waiter's QR needs the owner's approval via a **full-screen popup** (voice + vibration; "Not now" closes it and shows the page underneath).
 - **Request bill** (owner) → everyone is taken to the **overall bill**: consolidated receipt (same item merged across batches), server-calculated total, equal split (or none when one sponsor pays), and "Your waiter has been notified". **No UPI QR and no self-close on the customer side**: the waiter takes payment.
-- **Waiter verification code**: once every item in a batch is confirmed, the owner's page shows a QR + 6-digit code for the waiter to scan.
+- **Waiter verification code**: once every item in a batch is confirmed, a floating **📲 Show code** button appears (always reachable, even with a very long order) and opens a full-screen QR + 6-digit code for the waiter to scan.
 - **Activity feed + alerts**: who joined, who confirmed, who rejected, new batches, cancel requests. **🚩 Report a problem** (even from the "waiting for approval" screen, which names the host) goes to the manager.
-- **Voice + chime announcements** (Web Speech API, offline): welcome, new batch (with a *large quantity* warning), "Careful! X joined your tab…", join request, cancel request, bill, tab closed by someone else. English, or Tamil when the phone has a Tamil voice. 🔊/🔇 toggle; starts after the first tap (browser rule).
+- **Sound: only for people joining.** The page is silent except for one chime + spoken warning when **another person joins or asks to join the same tab** ("Careful! X joined your tab…"). English, or Tamil when the phone has a Tamil voice; 🔊/🔇 toggle; starts after the first tap (browser rule). New items, bill and close are shown on screen only.
 - Shows what the waiter entered when seating the party: name, mobile (masked for non-owners), party size, "one person pays the whole bill".
 - **Tamil / English** toggle, haptic feedback, 56 px+ buttons, high-contrast dark UI, tested at 360 px.
 
@@ -53,7 +53,8 @@
   - **Show QR again** if a customer lost the page; new phones become *pending members* the owner approves.
 - **Live item status**, **request void** (reason required; owner must approve), **notes** on disputed items.
 - **Verify** each batch by **scanning the customer's code with the camera** or **typing the 6-digit code** (bound to that batch; there is no scan-less shortcut).
-- **Bill requested** → chime + voice + vibration + a banner on every staff phone; the table pulses on the Tables screen.
+- **🧾 Generate bill**: the waiter (or manager) can request the bill exactly like the customer's *Request bill* (customer phones jump to the bill; logged with the waiter's name).
+- **Bill requested by a customer** → vibration + a banner on every staff phone; the table pulses on the Tables screen.
 - **Collect payment** → Cash / UPI / Card (optional UPI QR for the customer to scan on the waiter's screen), then the tab closes and the seats free up.
 - **🖨 Print bill** (80 mm / 58 mm thermal or A4), also offered right after payment.
 - **🚪 Customer left without paying**: closes the tab with a mandatory reason; what was owed is recorded as *unpaid*.
@@ -98,7 +99,7 @@ cp server/.env.example server/.env
 npm run db:up        # PostgreSQL in Docker (port 5433)
 npm run db:setup     # schema + seed (wait ~10 s after db:up)
 npm run dev          # API :4100 + web :5173 (reachable from phones on the LAN)
-npm test             # 58 vitest/supertest tests (separate bartab_test DB)
+npm test             # 60 vitest/supertest tests (separate bartab_test DB)
 ```
 
 - Dev logins: waiter `Venky / 1234`, manager `Admin / 9999` (local only).
@@ -155,7 +156,7 @@ Signals only point the manager at something worth a look (nothing is blocked):
 ---
 
 ## Tests
-`npm test` runs 58 vitest + supertest tests against a throw-away `bartab_test` database: role separation, price snapshots, no-delete, status machine, billing totals, audit-row-per-mutation, seats/tables/menu management, multi-table parties, invites, scan-only verification, escaped customers, detection flags, printable bill, PIN change, and more.
+`npm test` runs 60 vitest + supertest tests against a throw-away `bartab_test` database: role separation, price snapshots, no-delete, status machine, billing totals, audit-row-per-mutation, seats/tables/menu management, multi-table parties, invites, scan-only verification, escaped customers, detection flags, printable bill, PIN change, and more.
 
 ---
 

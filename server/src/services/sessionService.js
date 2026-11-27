@@ -35,11 +35,13 @@ export async function approveMember(owner, memberId) {
   });
 }
 
-export async function requestBill(owner) {
+// Customer (owner) or staff (customer asked the waiter for the bill) turns an OPEN tab into BILLING.
+// actor = { sessionId, type: 'CUSTOMER'|'STAFF', id }
+export async function requestBill(actor) {
   return prisma.$transaction(async (tx) => {
-    const res = await tx.session.updateMany({ where: { id: owner.sessionId, status: 'OPEN' }, data: { status: 'BILLING' } });
+    const res = await tx.session.updateMany({ where: { id: actor.sessionId, status: 'OPEN' }, data: { status: 'BILLING' } });
     if (res.count === 0) throw new HttpError(409, 'Bill already requested');
-    await audit(tx, { sessionId: owner.sessionId, actorType: 'CUSTOMER', actorId: owner.id, action: 'BILL_REQUESTED', data: {} });
+    await audit(tx, { sessionId: actor.sessionId, actorType: actor.type, actorId: actor.id, action: 'BILL_REQUESTED', data: {} });
   });
 }
 

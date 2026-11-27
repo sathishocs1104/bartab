@@ -86,7 +86,7 @@ router.post('/items/:id/void-decision', requireCustomer, asyncHandler(async (req
 router.post('/session/request-bill', requireCustomer, asyncHandler(async (req, res) => {
   empty.parse(req.body ?? {});
   const owner = await sessions.requireMembership(req.deviceId, { owner: true });
-  await sessions.requestBill(owner);
+  await sessions.requestBill({ sessionId: owner.sessionId, type: 'CUSTOMER', id: owner.id });
   await publishSession(owner.sessionId);
   await notifyBillRequested(owner.sessionId); // waiters get a chime + banner
   res.json({ ok: true });

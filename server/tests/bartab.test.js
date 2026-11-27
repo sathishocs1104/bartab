@@ -822,3 +822,33 @@ describe('one party spread over several tables (birthday group, one sponsor, one
     expect(g.sponsorPays).toBe(true);
   });
 });
+
+describe('waiter can generate the bill too', () => {
+  it('waiter/manager request the bill; same effect as the customer, logged with their name; customers cannot use it', async () => {
+    const { owner, session, item } = await openTab();
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    const url = `/api/staff/sessions/${session.id}/request-bill`;
+    await owner.post(url).send({}).expect(403); // a customer cookie is not staff
+    await request(app).post(url).send({}).expect(401);
+    await post(waiterToken, url, { x: 1 }).expect(400);
+    await post(waiterToken, '/api/staff/sessions/nope/request-bill').expect(409); // no such OPEN session
+    const before = await logCount();
+    await post(waiterToken, url).expect(200);
+    expect((await logCount()) - before).toBe(1);
+    expect((await prisma.session.findUnique({ where: { id: session.id } })).status).toBe('BILLING');
+    const log = await prisma.auditLog.findFirst({ where: { action: 'BILL_REQUESTED' } });
+    expect(log.actorType).toBe('STAFF');
+    await post(waiterToken, url).expect(409); // already requested
+    await owner.post('/api/session/request-bill').send({}).expect(409);
+    expect((await owner.get('/api/session/bill')).body.total).toBe(25000);
+    await addDraft().expect(409); // locked, exactly like a customer-requested bill
+    const act = (await owner.get('/api/session/current')).body.tab.activity;
+    expect(act.find((a) => a.type === 'BILL')).toMatchObject({ by: 'Ravi', mine: false });
+  });
+
+  it('a manager can too, recorded as MANAGER', async () => {
+    const { session } = await openTab();
+    await post(managerToken, `/api/staff/sessions/${session.id}/request-bill`).expect(200);
+    expect((await prisma.auditLog.findFirst({ where: { action: 'BILL_REQUESTED' } })).actorType).toBe('MANAGER');
+  });
+});

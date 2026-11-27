@@ -110,6 +110,14 @@ router.post('/staff/bookings/:id/send', ...requireWaiter, asyncHandler(async (re
   res.json({ released: r.released, roundId: r.round.id, token: r.token });
 }));
 
+// The customer asked the waiter for the bill: same action as the customer's "Request bill". Customer phones jump to the bill.
+router.post('/staff/sessions/:id/request-bill', requireStaff, asyncHandler(async (req, res) => {
+  z.object({}).strict().parse(req.body ?? {});
+  await sessions.requestBill({ sessionId: req.params.id, type: req.staff.role === 'MANAGER' ? 'MANAGER' : 'STAFF', id: req.staff.id });
+  await publishSession(req.params.id);
+  res.json({ ok: true });
+}));
+
 // Waiter closes the tab after payment (bill must be requested, nothing disputed).
 // Receipt data for printing (waiter and manager).
 router.get('/staff/sessions/:id/bill', requireStaff, asyncHandler(async (req, res) => {

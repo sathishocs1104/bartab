@@ -25,35 +25,21 @@ export function CustomerProvider({ children }) {
   const announceChanges = useCallback((t) => {
     const p = prev.current;
     const say = (key, vars, kind) => announce(key, vars, kind, langRef.current);
+    // Sound policy: silent, EXCEPT when another person joins (or asks to join) this same tab.
     if (!t || t.pending) {
-      if (p.sessionId && !sessionStorage.getItem('bt_self_close')) say('v_closed', {}, 'warn'); // tab ended and it was not me
       sessionStorage.removeItem('bt_self_close');
       prev.current = { loaded: false, sessionId: null, status: null, acts: new Set(), items: new Set() };
       return;
     }
     const sid = t.session.id;
-    if (t.session.status === 'CLOSED' && p.status !== 'CLOSED' && p.sessionId === sid) {
-      if (!sessionStorage.getItem('bt_self_close')) say('v_closed', {}, 'warn');
-      sessionStorage.removeItem('bt_self_close');
-    } else if (!p.loaded || p.sessionId !== sid) {
-      if (!localStorage.getItem(`bt_welcomed_${sid}`)) { localStorage.setItem(`bt_welcomed_${sid}`, '1'); say('v_welcome', {}, 'info'); }
-    } else {
+    if (p.loaded && p.sessionId === sid) {
       const found = [];
       for (const a of t.activity || []) {
-        if (p.acts.has(a.id) || a.mine) continue;
-        if (a.type === 'JOINED') found.push([3, 'v_joined', { by: a.by }, 'warn']);
-        else if (a.type === 'VOID_ASK') found.push([2, 'v_void', { name: a.name }, 'alert']);
-        else if (a.type === 'BILL') found.push([1, 'v_bill', { by: a.by }, 'info']);
-      }
-      const fresh = t.items.filter((i) => !p.items.has(i.id) && i.status === 'PENDING');
-      if (fresh.length) {
-        const big = fresh.some((i) => i.qty >= 6 || i.price * i.qty >= 200000);
-        found.push([2, big ? 'v_batchBig' : 'v_batch', { by: fresh[0].waiter, n: fresh.reduce((n, i) => n + i.qty, 0), amount: fresh.reduce((n, i) => n + i.price * i.qty, 0) / 100 }, big ? 'warn' : 'alert']);
+        if (!p.acts.has(a.id) && !a.mine && a.type === 'JOINED') found.push(['v_joined', { by: a.by }]);
       }
       const waiting = t.pendingMembers?.length || 0;
-      if (waiting > pendingN.current) found.push([3, 'v_joinReq', { by: t.pendingMembers[waiting - 1].name }, 'warn']);
-      found.sort((a, b) => b[0] - a[0]);
-      if (found[0]) say(found[0][1], found[0][2], found[0][3]);
+      if (waiting > pendingN.current) found.push(['v_joinReq', { by: t.pendingMembers[waiting - 1].name }]);
+      if (found[0]) say(found[0][0], found[0][1], 'warn');
     }
     prev.current = { loaded: true, sessionId: sid, status: t.session.status, acts: new Set((t.activity || []).map((a) => a.id)), items: new Set(t.items.map((i) => i.id)) };
   }, []);

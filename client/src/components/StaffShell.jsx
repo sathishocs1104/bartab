@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { speakPlain, unlockVoice } from '../lib/voice.js';
 import ChangePin from './ChangePin.jsx';
 import { useStaff } from './StaffContext.jsx';
 import { Aurora, OfflineBanner } from './ui.jsx';
@@ -26,18 +25,15 @@ export default function StaffShell() {
   const nav = useNavigate();
   const [billAlerts, setBillAlerts] = useState([]);
 
-  // A customer asked for the bill -> chime + voice + vibrate + a banner that stays until handled.
+  // A customer asked for the bill -> vibration + a banner that stays until handled.
   useEffect(() => {
-    const unlock = () => unlockVoice();
-    window.addEventListener('pointerdown', unlock, { once: true });
-    if (!socket) return () => window.removeEventListener('pointerdown', unlock);
+    if (!socket) return undefined;
     const onBill = (ev) => {
       setBillAlerts((a) => [...a.filter((x) => x.sessionId !== ev.sessionId), ev]);
-      navigator.vibrate?.([300, 120, 300]);
-      speakPlain(`Table ${ev.table}${ev.seats.length ? `, seat ${ev.seats.join(' and ')}` : ''} wants the bill.`, 'alert');
+      navigator.vibrate?.([300, 120, 300]); // visual banner + vibration, no sound
     };
     socket.on('bill:requested', onBill);
-    return () => { socket.off('bill:requested', onBill); window.removeEventListener('pointerdown', unlock); };
+    return () => { socket.off('bill:requested', onBill); };
   }, [socket]);
   const openAlert = (ev) => { setBillAlerts((a) => a.filter((x) => x.sessionId !== ev.sessionId)); nav(staff.role === 'MANAGER' ? '/admin/sessions' : `/staff/booking/${ev.bookingId}`); };
   const [pinOpen, setPinOpen] = useState(false);

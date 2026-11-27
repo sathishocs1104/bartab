@@ -214,6 +214,9 @@ export default function AddItems() {
       {data?.joinToken && !billing && (
         <button className="btn-ghost mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setQrJoin(true); setQrToken(data.joinToken); }}>📲 Show QR again (customer lost it)</button>
       )}
+      {tab && tab.session.status === 'OPEN' && (
+        <button className="btn-primary mb-3 !min-h-[52px]" disabled={busy || !online} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
+      )}
       {tab && tab.session.status !== 'CLOSED' && (
         <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}>🖨 Print bill</button>
       )}
