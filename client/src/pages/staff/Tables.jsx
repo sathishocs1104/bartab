@@ -11,8 +11,10 @@ export default function Tables() {
   const nav = useNavigate();
   const [tables, setTables] = useState(null);
   const [scan, setScan] = useState(false);
-  const [seating, setSeating] = useState(null); // table being seated
-  const [picked, setPicked] = useState([]);
+  const [seating, setSeating] = useState(null); // first table of the party
+  const [groups, setGroups] = useState([]); // [{ tableId, seats }]: the party may sit on several tables
+  const [partySize, setPartySize] = useState('');
+  const [sponsor, setSponsor] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,14 +32,37 @@ export default function Tables() {
     setBusy(false);
   };
 
-  const openSeating = (t) => { setSeating(t); setPicked([]); setName(''); setPhone(''); };
+  const openSeating = (t) => { setSeating(t); setGroups([{ tableId: t.id, seats: [] }]); setPartySize(''); setSponsor(false); setName(''); setPhone(''); };
+  const tableOf = (id) => tables.find((x) => x.id === id);
+  const freeSeatsOf = (t, mine = []) => Array.from({ length: t.seats }, (_, i) => i + 1).filter((n) => !takenSeats(t).includes(n) || mine.includes(n));
+  const pickedCount = groups.reduce((n, g) => n + g.seats.length, 0);
+  const toggleIn = (tableId, n) => setGroups((gs) => gs.map((g) => (g.tableId !== tableId ? g : { ...g, seats: g.seats.includes(n) ? g.seats.filter((x) => x !== n) : [...g.seats, n].sort((a, b) => a - b) })));
+  const addTable = (id) => id && setGroups((gs) => [...gs, { tableId: id, seats: [] }]);
+  const dropTable = (id) => setGroups((gs) => gs.filter((g) => g.tableId !== id));
+  // Auto-pick `n` free seats: this table first, then the next tables in order.
+  const autoPick = (n) => {
+    if (!n) return;
+    const order = [seating, ...tables.filter((t) => t.id !== seating.id)];
+    let left = n; const next = [];
+    for (const t of order) { if (left <= 0) break; const take = freeSeatsOf(t).slice(0, left); if (take.length) { next.push({ tableId: t.id, seats: take }); left -= take.length; } }
+    setGroups(next.length ? next : [{ tableId: seating.id, seats: [] }]);
+  };
   const takenSeats = (t) => t.bookings.flatMap((b) => b.seats);
   const toggleSeat = (n) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, b) => a - b)));
 
   const seatGuests = async () => {
     setBusy(true);
     try {
-      const r = await staffApi.post(`/staff/tables/${seating.id}/bookings`, { seats: picked, customerName: name.trim() || undefined, customerPhone: phone.trim() || undefined });
+      const used = groups.filter((g) => g.seats.length);
+      const [first, ...rest] = used;
+      const r = await staffApi.post(`/staff/tables/${first.tableId}/bookings`, {
+        seats: first.seats,
+        extraTables: rest.length ? rest : undefined,
+        partySize: partySize ? Number(partySize) : undefined,
+        sponsorPays: sponsor || undefined,
+        customerName: name.trim() || undefined,
+        customerPhone: phone.trim() || undefined,
+      });
       nav(`/staff/booking/${r.id}`);
     } catch (e) { setErr(e.message); }
     setBusy(false);
@@ -68,11 +93,11 @@ export default function Tables() {
               </div>
 
               <div className="mt-4 space-y-2">
-                {t.bookings.map((b) => (
-                  <Link key={b.id} to={`/staff/booking/${b.id}`} className="block rounded-2xl bg-white/[0.06] p-3 transition active:scale-[.98]">
+                {[...t.bookings].sort((a, b) => (b.session?.status === 'BILLING') - (a.session?.status === 'BILLING')).map((b) => (
+                  <Link key={b.id} to={`/staff/booking/${b.id}`} className={`block rounded-2xl p-3 transition active:scale-[.98] ${b.session?.status === 'BILLING' ? 'border border-amber-glow/70 bg-amber-glow/10 animate-pulseGlow' : 'bg-white/[0.06]'}`}>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}</div>
-                      <span className="chip border-white/15 text-white/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Billing' : '● Open') : 'Not scanned'}</span>
+                      <div className="font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-violet-200">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
+                      <span className="chip border-white/15 text-white/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : 'Not scanned'}</span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <Count n={b.draft} label="draft" cls="border-white/20 text-white/90" />
@@ -93,24 +118,51 @@ export default function Tables() {
         })}
       </div>
 
-      <Sheet open={!!seating} onClose={() => setSeating(null)} title={seating && `Seat guests · ${seating.name}`}>
+      <Sheet open={!!seating} onClose={() => setSeating(null)} title={seating && 'Seat guests'}>
         {seating && (
-          <div className="space-y-4">
-            <div>
-              <div className="mb-2 text-sm font-semibold text-white/80">Pick their seat(s)</div>
-              <div className="flex flex-wrap gap-2">
-                {Array.from({ length: seating.seats }, (_, i) => i + 1).map((n) => {
-                  const busySeat = takenSeats(seating).includes(n);
-                  const on = picked.includes(n);
-                  return (
-                    <button key={n} disabled={busySeat} onClick={() => toggleSeat(n)} className={`grid h-14 w-14 place-items-center rounded-2xl text-lg font-bold transition active:scale-95 ${busySeat ? 'bg-white/[0.03] text-white/45 line-through' : on ? 'bg-gradient-to-br from-violet-500 to-cyan-400 text-white' : 'bg-white/[0.08] text-white/80'}`}>{n}</button>
-                  );
-                })}
-              </div>
+          <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+            <div className="flex items-center gap-2">
+              <input className="input !min-h-[48px] !text-base" inputMode="numeric" placeholder="Party size (optional)" value={partySize} onChange={(e) => setPartySize(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+              <button className="btn-ghost !w-auto !min-h-[48px] !px-4 !text-base" disabled={!partySize} onClick={() => autoPick(Number(partySize))}>Auto-pick seats</button>
             </div>
-            <input className="input" placeholder="Customer name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+
+            {groups.map((g, idx) => {
+              const t = tableOf(g.tableId);
+              return (
+                <div key={g.tableId} className="rounded-2xl bg-white/[0.05] p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="font-bold">{t.name} <span className="text-sm font-normal text-white/70">· pick seat(s)</span></div>
+                    {idx > 0 && <button className="min-h-[40px] px-2 text-sm font-semibold text-rose-glow" onClick={() => dropTable(g.tableId)}>Remove</button>}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
+                      const busySeat = takenSeats(t).includes(n);
+                      const on = g.seats.includes(n);
+                      return (
+                        <button key={n} disabled={busySeat} onClick={() => toggleIn(g.tableId, n)} className={`grid h-14 w-14 place-items-center rounded-2xl text-lg font-bold transition active:scale-95 ${busySeat ? 'bg-white/[0.03] text-white/20 line-through' : on ? 'bg-gradient-to-br from-violet-500 to-cyan-400 text-white' : 'bg-white/[0.08] text-white/80'}`}>{n}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            {tables.some((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0) && (
+              <select className="input !min-h-[48px] !text-base" value="" onChange={(e) => addTable(e.target.value)}>
+                <option value="">＋ Add another table (big group)…</option>
+                {tables.filter((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0).map((t) => <option key={t.id} value={t.id}>{t.name} · {freeSeatsOf(t).length} free</option>)}
+              </select>
+            )}
+
+            <label className="flex min-h-[52px] items-center gap-3 rounded-2xl bg-white/[0.06] px-3 font-semibold">
+              <input type="checkbox" className="h-6 w-6 accent-violet-500" checked={sponsor} onChange={(e) => setSponsor(e.target.checked)} />
+              One person (sponsor) pays the whole bill
+            </label>
+            <input className="input" placeholder={sponsor ? 'Sponsor name (optional)' : 'Customer name (optional)'} value={name} onChange={(e) => setName(e.target.value)} />
             <input className="input" placeholder="Mobile number (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <button className="btn-primary" disabled={busy || !picked.length} onClick={seatGuests}>{picked.length ? `Seat on ${picked.length > 1 ? 'seats' : 'seat'} ${picked.join(', ')}` : 'Pick a seat'}</button>
+            <button className="btn-primary" disabled={busy || !pickedCount} onClick={seatGuests}>
+              {pickedCount ? `Seat ${pickedCount} seat${pickedCount > 1 ? 's' : ''}${groups.filter((g) => g.seats.length).length > 1 ? ` on ${groups.filter((g) => g.seats.length).length} tables` : ''}` : 'Pick a seat'}
+            </button>
           </div>
         )}
       </Sheet>

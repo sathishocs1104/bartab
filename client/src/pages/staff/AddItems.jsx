@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../../lib/api.js';
-import { CATEGORY_ICON, iconFor, rupees, timeOf } from '../../lib/format.js';
+import { CATEGORY_ICON, iconFor, layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive, useStaff } from '../../components/StaffContext.jsx';
 import { ErrorToast, Sheet, StatusBadge } from '../../components/ui.jsx';
 import CodeScanner from '../../components/CodeScanner.jsx';
+import PrintBill, { UpiQr } from '../../components/PrintBill.jsx';
 
 export default function AddItems() {
   const { bookingId } = useParams();
@@ -67,12 +68,21 @@ export default function AddItems() {
     else { setQrJoin(false); setQrToken(r.token); } // first order: customer must scan to start the tab
   });
   const [paying, setPaying] = useState(false);
+  const [payBill, setPayBill] = useState(null); // printable bill, loaded when the payment sheet opens (amount + UPI QR)
+  const [showQr, setShowQr] = useState(false);
+  const [printId, setPrintId] = useState(null); // session whose bill is being printed
+  const [paidNote, setPaidNote] = useState(false); // true right after payment was recorded -> offer the receipt
+  useEffect(() => { if (paying && tab) { setShowQr(false); staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(setPayBill).catch(() => {}); } }, [paying]); // eslint-disable-line react-hooks/exhaustive-deps
   const [escaping, setEscaping] = useState(false);
   const [escReason, setEscReason] = useState('');
   // Verify = the customer's own code, scanned (camera) or typed. Bound to this batch: another batch's code is refused.
   const verifyWithCode = (code) => { if (!busy) run(async () => { await staffApi.post('/staff/rounds/ack', { code, roundId: verifying.id }); setVerifying(null); setFlash('✓ Batch verified'); setTimeout(() => setFlash(''), 1800); await load(); }); };
   const markEscaped = () => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/escaped`, { reason: escReason.trim() }); nav('/staff'); });
-  const closeTab = (method) => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/close`, { method }); nav('/staff'); });
+  const closeTab = (method) => run(async () => {
+    const id = tab.session.id;
+    await staffApi.post(`/staff/sessions/${id}/close`, { method });
+    setPaying(false); setPaidNote(true); setPrintId(id); // offer the receipt before leaving the screen
+  });
   const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
   const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: text }); setVoiding(null); setText(''); });
   const submitNote = () => run(async () => { await staffApi.post(`/staff/items/${noting.id}/note`, { note: text }); setNoting(null); setText(''); await load(); });
@@ -187,9 +197,9 @@ export default function AddItems() {
       <div className="mb-4 flex items-center gap-3">
         <Link to="/staff" className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-xl">←</Link>
         <div className="flex-1">
-          <h1 className="text-2xl font-bold sm:text-3xl">{data ? `${data.booking.table.name} · Seat ${data.booking.seats.join(', ')}` : 'Loading…'}</h1>
+          <h1 className="text-2xl font-bold sm:text-3xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
           <div className="text-sm text-white/70">
-            {data?.booking.customerName && `👤 ${data.booking.customerName} `}{data?.booking.customerPhone && <a className="underline" href={`tel:${data.booking.customerPhone}`}>📞 {data.booking.customerPhone}</a>}
+            {data?.booking.partySize && `👥 ${data.booking.partySize}${data.booking.sponsorPays ? ' (sponsor pays all)' : ''} `}{data?.booking.customerName && `👤 ${data.booking.customerName} `}{data?.booking.customerPhone && <a className="underline" href={`tel:${data.booking.customerPhone}`}>📞 {data.booking.customerPhone}</a>}
             {(data?.booking.customerName || data?.booking.customerPhone) && ' · '}
             {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
           </div>
@@ -204,9 +214,12 @@ export default function AddItems() {
       {data?.joinToken && !billing && (
         <button className="btn-ghost mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setQrJoin(true); setQrToken(data.joinToken); }}>📲 Show QR again (customer lost it)</button>
       )}
+      {tab && tab.session.status !== 'CLOSED' && (
+        <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}>🖨 Print bill</button>
+      )}
       {billing && (
         <div className="mb-4 grid gap-2">
-          <button className="btn-green !min-h-[52px]" disabled={busy || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Record payment & close</button>
+          <button className="btn-green !min-h-[52px]" disabled={busy || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Collect payment & close</button>
           {tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED') && <p className="text-center text-sm text-white/70">Resolve disputed / void-pending items first.</p>}
         </div>
       )}
@@ -266,14 +279,29 @@ export default function AddItems() {
         <button className="btn-danger" disabled={busy || escReason.trim().length < 3} onClick={markEscaped}>Close as unpaid</button>
       </Sheet>
 
-      <Sheet open={paying} onClose={() => setPaying(false)} title="Record payment">
-        <p className="mb-4 text-white/80">Amount due <b className="text-white">{tab && rupees(tab.totals.confirmedTotal)}</b> (confirmed items only). How did the customer pay?</p>
+      <Sheet open={paying} onClose={() => setPaying(false)} title="Collect payment">
+        <p className="mb-3 text-white/80">Amount due <b className="text-xl text-white">{payBill ? rupees(payBill.total) : tab && rupees(tab.totals.confirmedTotal)}</b> <span className="text-sm">(confirmed items only)</span></p>
+        {payBill?.upiUri && (
+          <div className="mb-3">
+            <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => setShowQr((v) => !v)}>{showQr ? 'Hide UPI QR' : '📱 Show UPI QR for the customer'}</button>
+            {showQr && <div className="mt-3 text-center"><UpiQr uri={payBill.upiUri} /><p className="mt-2 text-xs text-white/75">Customer scans this with their UPI app. Confirm in your bank app, then record it below.</p></div>}
+          </div>
+        )}
+        <p className="mb-2 text-sm font-semibold text-white/80">How did the customer pay?</p>
         <div className="grid gap-3">
           {[['CASH', '💵 Cash'], ['UPI', '📱 UPI'], ['CARD', '💳 Card']].map(([m, label]) => (
             <button key={m} className="btn-ghost" disabled={busy} onClick={() => closeTab(m)}>{label}</button>
           ))}
         </div>
       </Sheet>
+
+      <PrintBill
+        sessionId={printId || tab?.session.id}
+        open={!!printId}
+        title={paidNote ? 'Payment recorded' : 'Print bill'}
+        note={paidNote ? '✓ Payment recorded and the table is free. Print the receipt for the customer.' : undefined}
+        onClose={() => { setPrintId(null); if (paidNote) { setPaidNote(false); nav('/staff'); } }}
+      />
 
       <Sheet open={!!voiding} onClose={() => setVoiding(null)} title="Request void">
         <p className="mb-3 text-sm text-white/80">The customer must approve. A reason is required.</p>

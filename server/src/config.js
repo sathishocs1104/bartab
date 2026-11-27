@@ -26,4 +26,10 @@ export const config = {
   cookieSecure: process.env.COOKIE_SECURE === 'true',
   upiId: upiId || 'bartab@upi',
   upiName: process.env.UPI_NAME || 'Easy Bar',
+  business: {
+    name: process.env.BUSINESS_NAME || 'Easy Bar',
+    address: process.env.BUSINESS_ADDRESS || '',
+    phone: process.env.BUSINESS_PHONE || '',
+    gstin: process.env.BUSINESS_GSTIN || '',
+  },
 };

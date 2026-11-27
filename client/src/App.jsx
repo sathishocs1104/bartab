@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { CustomerProvider } from './components/CustomerContext.jsx';
+import JoinRequestModal from './components/JoinRequestModal.jsx';
 import { RequireStaff, StaffProvider } from './components/StaffContext.jsx';
 import StaffShell from './components/StaffShell.jsx';
 import ScanPage from './pages/customer/ScanPage.jsx';
@@ -16,7 +17,7 @@ import Sessions from './pages/admin/Sessions.jsx';
 import AuditLog from './pages/admin/AuditLog.jsx';
 
 // Customer and staff trees are separate providers: a customer page never touches a staff token.
-const CustomerLayout = () => <CustomerProvider><Outlet /></CustomerProvider>;
+const CustomerLayout = () => <CustomerProvider><Outlet /><JoinRequestModal /></CustomerProvider>;
 const StaffLayout = () => <StaffProvider><Outlet /></StaffProvider>;
 
 export default function App() {

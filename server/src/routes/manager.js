@@ -9,6 +9,7 @@ import * as sessions from '../services/sessionService.js';
 import * as rounds from '../services/roundService.js';
 import { computeBill, totals } from '../services/billService.js';
 import { fastConfirmCounts, flagsFor, repeatOwnerCounts, reportCounts, REPEAT_OWNER_MIN } from '../services/detectionService.js';
+import { layoutOf, tableNames } from '../services/layout.js';
 import * as tableService from '../services/tableService.js';
 import { publishSession, publishStaff } from '../socket/index.js';
 
@@ -80,11 +81,11 @@ router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) =
   if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00`).getTime() + 86_400_000) }) };
   const rows = await prisma.session.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100, include: { table: true, booking: true, items: true, members: true } });
   const ids = rows.map((s) => s.id);
-  const [fast, repeat, reports] = await Promise.all([fastConfirmCounts(ids), repeatOwnerCounts(14), reportCounts(ids)]);
+  const [fast, repeat, reports, names] = await Promise.all([fastConfirmCounts(ids), repeatOwnerCounts(14), reportCounts(ids), tableNames()]);
   res.json({
     sessions: rows.map((s) => ({
       flags: flagsFor(s, { fast, repeat }), reports: reports[s.id] || 0,
-      id: s.id, table: s.table.name, tableId: s.tableId, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
+      id: s.id, table: s.table.name, tableId: s.tableId, seats: s.booking?.seats ?? [], layout: s.booking ? layoutOf(s.booking, names) : [], partySize: s.booking?.partySize ?? null, sponsorPays: s.booking?.sponsorPays ?? false, customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
       status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
       members: s.members.filter((m) => m.approved).length, totals: totals(s.items),
       unresolved: s.items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED').length,
@@ -101,12 +102,12 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
   if (!s) throw new HttpError(404, 'Session not found');
   const staff = await prisma.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { id: true, name: true } });
   const who = Object.fromEntries(staff.map((x) => [x.id, x.name]));
-  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length);
-  const [fast, repeat, reports] = await Promise.all([fastConfirmCounts([s.id]), repeatOwnerCounts(14), reportCounts([s.id])]);
+  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays });
+  const [fast, repeat, reports, names] = await Promise.all([fastConfirmCounts([s.id]), repeatOwnerCounts(14), reportCounts([s.id]), tableNames()]);
   res.json({
     flags: flagsFor(s, { fast, repeat }), reports: reports[s.id] || 0,
     session: {
-      id: s.id, table: s.table.name, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
+      id: s.id, table: s.table.name, seats: s.booking?.seats ?? [], layout: s.booking ? layoutOf(s.booking, names) : [], partySize: s.booking?.partySize ?? null, sponsorPays: s.booking?.sponsorPays ?? false, customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
       status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
       members: s.members.filter((m) => m.approved).map((m) => m.name),
     },

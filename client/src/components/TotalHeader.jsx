@@ -1,5 +1,5 @@
 import { useT } from '../lib/i18n.jsx';
-import { rupees } from '../lib/format.js';
+import { layoutLabel, rupees } from '../lib/format.js';
 import { LangToggle, useCountUp } from './ui.jsx';
 import { useTab } from './CustomerContext.jsx';
 
@@ -13,12 +13,13 @@ export default function TotalHeader({ tab, onInvite }) {
     <header className="sticky top-0 z-40 px-4 pt-safe pb-3">
       <div className="glass mx-auto max-w-5xl rounded-3xl px-4 py-3 sm:rounded-4xl sm:px-5 sm:py-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="chip border-violet-400/40 bg-violet-400/10 text-violet-200">🪑 {t('table')} {tab.session.table}{tab.session.seats?.length ? ` · ${t('seat')} ${tab.session.seats.join(', ')}` : ''}</span>
+          <span className="chip border-violet-400/40 bg-violet-400/10 text-violet-200">🪑 {t('table')} {layoutLabel(tab.session.layout, t('seat'))}</span>
           <div className="flex items-center gap-2">
             <button onClick={toggleVoice} aria-label={voiceOn ? t('voiceOn') : t('voiceOff')} aria-pressed={voiceOn} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/10 text-lg">{voiceOn ? '🔊' : '🔇'}</button>
             <LangToggle />
           </div>
         </div>
+        {tab.session.partySize && <div className="mt-1 text-sm font-semibold text-white/85">👥 {tab.session.partySize}{tab.session.sponsorPays ? ' · ' + t('sponsorPays') : ''}</div>}
         {(tab.booking?.name || tab.booking?.phone || onInvite) && (
           <div className="mt-2 flex items-center justify-between gap-2">
             <div className="min-w-0 text-sm text-white/85">

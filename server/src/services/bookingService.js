@@ -1,26 +1,45 @@
 import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
 import { audit } from './audit.js';
+import { groupsOf, layoutOf, occupancy, tableNames } from './layout.js';
 
 const ACTIVE = ['OPEN', 'BILLING'];
 
-// Waiter seats a party on specific seats. This is NOT a session: only the customer's scan creates that.
-// Seats may never overlap another ACTIVE booking on the same table (checked under a per-table lock).
-export function createBooking(staff, tableId, { seats, customerName, customerPhone }) {
+// Waiter seats a party. A party may span several tables (birthday group: T1 seats 1-4 + T2 seats 1-2) and still be ONE
+// booking -> one session -> one bill. This is NOT a session: only the customer's scan creates that.
+// Seats may never overlap another ACTIVE booking on ANY table (checked under per-table locks, taken in a fixed order).
+export function createBooking(staff, tableId, { seats, extraTables = [], partySize, sponsorPays = false, customerName, customerPhone }) {
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tableId}))`;
-    const table = await tx.table.findUnique({ where: { id: tableId } });
-    if (!table || !table.active) throw new HttpError(404, 'Table not available');
-    const uniq = [...new Set(seats)].sort((a, b) => a - b);
-    if (uniq.some((s) => s < 1 || s > table.seats)) throw new HttpError(400, `Seats must be between 1 and ${table.seats}`);
-    const busy = (await tx.booking.findMany({ where: { tableId, status: 'ACTIVE' } })).flatMap((b) => b.seats);
-    const clash = uniq.filter((s) => busy.includes(s));
-    if (clash.length) throw new HttpError(409, `Seat ${clash.join(', ')} already taken`);
+    const groups = [{ tableId, seats }, ...extraTables];
+    const ids = groups.map((g) => g.tableId);
+    if (new Set(ids).size !== ids.length) throw new HttpError(400, 'Each table can appear only once in a party');
+    for (const id of [...ids].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+
+    const tables = await tx.table.findMany({ where: { id: { in: ids } } });
+    const byId = Object.fromEntries(tables.map((t) => [t.id, t]));
+    const occ = await occupancy(tx);
+    const clean = groups.map((g) => {
+      const t = byId[g.tableId];
+      if (!t || !t.active) throw new HttpError(404, 'Table not available');
+      const uniq = [...new Set(g.seats)].sort((a, b) => a - b);
+      if (uniq.some((n) => n < 1 || n > t.seats)) throw new HttpError(400, `${t.name}: seats must be between 1 and ${t.seats}`);
+      const taken = uniq.filter((n) => occ.get(t.id)?.has(n));
+      if (taken.length) throw new HttpError(409, `${t.name} seat ${taken.join(', ')} already taken`);
+      return { tableId: t.id, seats: uniq };
+    });
+
+    const [first, ...rest] = clean;
     const booking = await tx.booking.create({
-      data: { tableId, seats: uniq, customerName: customerName || null, customerPhone: customerPhone || null, createdByStaffId: staff.id },
+      data: {
+        tableId: first.tableId, seats: first.seats, extraTables: rest, partySize: partySize ?? null, sponsorPays,
+        customerName: customerName || null, customerPhone: customerPhone || null, createdByStaffId: staff.id,
+      },
     });
     // Phone number is kept out of the audit log on purpose.
-    await audit(tx, { actorType: 'STAFF', actorId: staff.id, action: 'BOOKING_CREATED', data: { bookingId: booking.id, table: table.name, seats: uniq, named: !!customerName } });
+    await audit(tx, {
+      actorType: 'STAFF', actorId: staff.id, action: 'BOOKING_CREATED',
+      data: { bookingId: booking.id, layout: clean.map((g) => `${byId[g.tableId].name}: ${g.seats.join(',')}`), partySize: partySize ?? null, sponsorPays, named: !!customerName },
+    });
     return booking;
   });
 }
@@ -37,39 +56,44 @@ export function cancelBooking(staff, bookingId) {
 }
 
 export async function listTablesForStaff() {
-  const tables = await prisma.table.findMany({
-    where: { active: true },
-    include: {
-      bookings: {
-        where: { status: 'ACTIVE' },
-        orderBy: { createdAt: 'asc' },
-        include: { session: { include: { items: true, members: true } }, rounds: { where: { status: { in: ['DRAFT', 'SENT'] } }, select: { status: true } } },
-      },
-    },
-  });
+  const [tables, bookings, names] = await Promise.all([
+    prisma.table.findMany({ where: { active: true } }),
+    prisma.booking.findMany({
+      where: { status: 'ACTIVE' },
+      orderBy: { createdAt: 'asc' },
+      include: { session: { include: { items: true, members: true } }, rounds: { where: { status: { in: ['DRAFT', 'SENT'] } }, select: { status: true } } },
+    }),
+    tableNames(),
+  ]);
   tables.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   return tables.map((t) => ({
     id: t.id,
     name: t.name,
     seats: t.seats,
-    bookings: t.bookings.map((b) => {
-      const s = b.session && ACTIVE.includes(b.session.status) ? b.session : null;
-      const count = (st) => (s ? s.items.filter((i) => i.status === st).length : 0);
-      return {
-        id: b.id,
-        seats: b.seats,
-        customerName: b.customerName,
-        customerPhone: b.customerPhone,
-        draft: b.rounds.filter((r) => r.status === 'DRAFT').length,
-        awaitingScan: b.rounds.filter((r) => r.status === 'SENT').length,
-        session: s && {
-          id: s.id,
-          status: s.status,
-          members: s.members.filter((m) => m.approved).length,
-          counts: { PENDING: count('PENDING'), CONFIRMED: count('CONFIRMED'), DISPUTED: count('DISPUTED'), VOID_REQUESTED: count('VOID_REQUESTED') },
-        },
-      };
-    }),
+    bookings: bookings
+      .filter((b) => groupsOf(b).some((g) => g.tableId === t.id))
+      .map((b) => {
+        const s = b.session && ACTIVE.includes(b.session.status) ? b.session : null;
+        const count = (st) => (s ? s.items.filter((i) => i.status === st).length : 0);
+        return {
+          id: b.id,
+          seats: groupsOf(b).find((g) => g.tableId === t.id).seats, // seats of this party ON THIS TABLE
+          layout: layoutOf(b, names),
+          partySize: b.partySize,
+          sponsorPays: b.sponsorPays,
+          primary: b.tableId === t.id,
+          customerName: b.customerName,
+          customerPhone: b.customerPhone,
+          draft: b.rounds.filter((r) => r.status === 'DRAFT').length,
+          awaitingScan: b.rounds.filter((r) => r.status === 'SENT').length,
+          session: s && {
+            id: s.id,
+            status: s.status,
+            members: s.members.filter((m) => m.approved).length,
+            counts: { PENDING: count('PENDING'), CONFIRMED: count('CONFIRMED'), DISPUTED: count('DISPUTED'), VOID_REQUESTED: count('VOID_REQUESTED') },
+          },
+        };
+      }),
   }));
 }
 
@@ -84,6 +108,7 @@ export async function bookingOverview(bookingId) {
     },
   });
   if (!b) throw new HttpError(404, 'Booking not found');
+  const names = await tableNames();
   const active = b.session && ACTIVE.includes(b.session.status);
   // Re-show-QR for a customer who lost the page / cleared the browser: the claimed round's QR keeps working as a
   // JOIN link while the tab is open (a new phone becomes a pending member and the owner approves it).
@@ -95,7 +120,7 @@ export async function bookingOverview(bookingId) {
     items: r.items.map((i) => ({ id: i.id, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, waiterNote: i.waiterNote })),
   });
   return {
-    booking: { id: b.id, status: b.status, seats: b.seats, customerName: b.customerName, customerPhone: b.customerPhone, table: b.table },
+    booking: { id: b.id, status: b.status, seats: b.seats, layout: layoutOf(b, names), partySize: b.partySize, sponsorPays: b.sponsorPays, customerName: b.customerName, customerPhone: b.customerPhone, table: b.table },
     sessionId: active ? b.session.id : null,
     joinToken: joinRound?.token ?? null,
     draft: b.rounds.filter((r) => r.status === 'DRAFT').map(shape)[0] ?? null,

@@ -40,3 +40,18 @@ h1 { font-weight: 700; }
 .pb-safe { padding-bottom: calc(var(--safe-b) + 1rem); }
 .pt-safe { padding-top: calc(var(--safe-t) + .75rem); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---- Bill printing: the receipt lives in #print-area (portal on <body>); only it is printed ---- */
+#print-area { display: none; }
+.receipt { font-family: ui-monospace, 'SF Mono', 'Courier New', monospace; color: #000; background: #fff; line-height: 1.35; }
+.receipt-80 { width: 72mm; font-size: 12px; }
+.receipt-58 { width: 48mm; font-size: 10.5px; }
+.receipt-a4 { width: 170mm; font-size: 14px; }
+.receipt .rule { border-top: 1px dashed #000; margin: 6px 0; }
+.receipt .row { display: flex; justify-content: space-between; gap: 8px; }
+@media print {
+  html, body { background: #fff !important; }
+  #root, .aurora { display: none !important; }
+  #print-area { display: block !important; }
+  #print-area, #print-area * { color: #000 !important; background: transparent !important; text-shadow: none !important; box-shadow: none !important; }
+}

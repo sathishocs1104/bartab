@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
-import { rupees, timeOf } from '../../lib/format.js';
+import { layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive } from '../../components/StaffContext.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
+import PrintBill from '../../components/PrintBill.jsx';
 
 const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-white/10 text-white/70' };
 
@@ -18,6 +19,7 @@ export default function Sessions() {
   const [fTo, setFTo] = useState('');
   const [detail, setDetail] = useState(null);
   const [esc, setEsc] = useState(null);
+  const [printId, setPrintId] = useState(null);
   const [escReason, setEscReason] = useState('');
   const [reset, setReset] = useState(null);
   const [reason, setReason] = useState('');
@@ -72,7 +74,7 @@ export default function Sessions() {
                   {s.reports > 0 && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">🚩 {s.reports} customer report{s.reports > 1 ? 's' : ''}</span>}
                 </div>
               )}
-              <div className="mt-1 text-sm text-white/70">Seats {s.seats.join(', ') || '—'} · Started {timeOf(s.createdAt)} · 👥 {s.members}</div>
+              <div className="mt-1 text-sm text-white/70">{s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`}{s.partySize ? ` · 👥 ${s.partySize}` : ''}{s.sponsorPays ? ' · sponsor' : ''} · Started {timeOf(s.createdAt)} · 👥 {s.members}</div>
               {(s.customerName || s.customerPhone) && <div className="text-sm text-white/80">👤 {s.customerName || 'Guest'}{s.customerPhone ? ` · 📞 ${s.customerPhone}` : ''}</div>}
               <div className="mt-3 text-3xl font-extrabold gradient-text">{rupees(s.totals.confirmedTotal)}</div>
               {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' && <div className="text-sm font-bold text-rose-glow">🚪 Escaped · unpaid {rupees(s.unpaidTotal || 0)}</div>}
@@ -91,9 +93,10 @@ export default function Sessions() {
         </div>
       </section>
 
-      <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail && `Bill · ${detail.session.table}${detail.session.seats.length ? ` · Seat ${detail.session.seats.join(', ')}` : ''}`}>
+      <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail && `Bill · ${detail.session.layout?.length ? layoutLabel(detail.session.layout) : detail.session.table}`}>
         {detail && (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+            <button className="btn-primary !min-h-[52px]" onClick={() => setPrintId(detail.session.id)}>🖨 Print bill</button>
             {(detail.flags?.length > 0 || detail.reports > 0) && (
               <div className="rounded-2xl border border-amber-glow/50 bg-amber-glow/10 p-3 text-sm">
                 <div className="mb-1 font-bold text-amber-glow">Needs a look</div>
@@ -131,6 +134,8 @@ export default function Sessions() {
           </div>
         )}
       </Sheet>
+
+      <PrintBill sessionId={printId} open={!!printId} onClose={() => setPrintId(null)} />
 
       <Sheet open={!!esc} onClose={() => setEsc(null)} title={esc && `Customer escaped · ${esc.table}`}>
         <p className="mb-3 text-white/85">Closes the tab and frees the seats. Confirmed items {esc && <b className="text-white">{rupees(esc.totals.confirmedTotal)}</b>} are logged as unpaid. A reason is required.</p>

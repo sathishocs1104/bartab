@@ -84,3 +84,11 @@ export async function publishSession(sessionId) {
 export function publishStaff() {
   io?.to('staff').emit('tables:update');
 }
+
+// "Customer asked for the bill": every logged-in staff phone gets an alert to process it.
+export async function notifyBillRequested(sessionId) {
+  if (!io) return;
+  const s = await prisma.session.findUnique({ where: { id: sessionId }, include: { table: true, booking: true } });
+  if (!s) return;
+  io.to('staff').emit('bill:requested', { sessionId: s.id, bookingId: s.bookingId, table: s.table.name, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null });
+}

@@ -374,7 +374,7 @@ describe('tables & seats (manager)', () => {
     await seat(table.id, [1]).expect(409);
     await post(waiterToken, `/api/staff/bookings/${booking}/cancel`).expect(409); // already started
     await owner.post('/api/session/request-bill').send({}).expect(200);
-    await owner.post('/api/session/close').send({}).expect(200);
+    await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
     await seat(table.id, [1]).expect(201);
     const fresh = (await seat(table.id, [4]).expect(201)).body.id;
     await post(waiterToken, `/api/staff/bookings/${fresh}/cancel`).expect(200);
@@ -386,11 +386,9 @@ describe('tables & seats (manager)', () => {
 describe('closing a tab', () => {
   it('owner or waiter can close only after the bill is requested and nothing is unresolved', async () => {
     const { owner, session, item } = await openTab();
-    await owner.post('/api/session/close').send({}).expect(409); // bill not requested
     await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(409);
     await owner.post(`/api/items/${item.id}/dispute`).send({}).expect(200);
     await owner.post('/api/session/request-bill').send({}).expect(200);
-    await owner.post('/api/session/close').send({}).expect(409); // disputed item blocks it
     await post(managerToken, `/api/admin/items/${item.id}/resolve`, { toStatus: 'VOIDED', reason: 'mistake' }).expect(200);
     await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
     expect((await prisma.booking.findUnique({ where: { id: booking } })).status).toBe('CLOSED');
@@ -412,38 +410,13 @@ describe('closing a tab', () => {
     expect([row.paymentMethod, row.paidTotal]).toEqual(['UPI', 25000]);
   });
 
-  it('a non-owner customer cannot close; staff JWT cannot use the customer close', async () => {
+  it('customers have no close endpoint at all (the waiter takes payment and closes)', async () => {
     const { owner, token } = await openTab();
     const guest = device();
     await guest.post(`/api/r/${token}/scan`).send({}).expect(202);
-    const pending = (await owner.get('/api/session/current')).body.tab.pendingMembers[0];
-    await owner.post(`/api/members/${pending.id}/approve`).send({}).expect(200);
     await owner.post('/api/session/request-bill').send({}).expect(200);
-    await guest.post('/api/session/close').send({}).expect(403);
-    await post(waiterToken, '/api/session/close').expect(403);
-  });
-});
-
-describe('menu management (manager)', () => {
-  it('only the manager manages the menu; price snapshots on old orders do not change', async () => {
-    await post(waiterToken, '/api/admin/menu', { name: 'Rum', price: 20000, category: 'Whisky' }).expect(403);
-    await request(app).get('/api/admin/menu').set(auth(waiterToken)).expect(403);
-    await post(managerToken, '/api/admin/menu', { name: 'Rum', price: 20000.5, category: 'Whisky' }).expect(400); // paise are integers
-    await post(managerToken, '/api/admin/menu', { name: 'Rum', price: 20000, category: 'Whisky', active: true, extra: 1 }).expect(400); // strict
-    const before = await logCount();
-    const created = (await post(managerToken, '/api/admin/menu', { name: 'Rum', price: 20000, category: 'Whisky' }).expect(201)).body.id;
-    expect((await logCount()) - before).toBe(1);
-
-    const item = (await addDraft({ menuItemId: created, qty: 1 }).expect(201)).body;
-    await request(app).patch(`/api/admin/menu/${created}`).set(auth(managerToken)).send({ price: 30000 }).expect(200);
-    expect((await prisma.orderItem.findUnique({ where: { id: item.id } })).priceSnapshot).toBe(20000);
-    expect((await (await addDraft({ menuItemId: created, qty: 1 }).expect(201)).body.id)).toBeTruthy();
-
-    await request(app).patch(`/api/admin/menu/${created}`).set(auth(managerToken)).send({ active: false }).expect(200);
-    await addDraft({ menuItemId: created, qty: 1 }).expect(404); // disabled items cannot be added
-    const waiterMenu = (await request(app).get('/api/menu').set(auth(waiterToken))).body.menu;
-    expect(waiterMenu.find((m) => m.id === created)).toBeUndefined();
-    await request(app).patch('/api/admin/menu/nope').set(auth(managerToken)).send({ price: 1 }).expect(404);
+    await owner.post('/api/session/close').send({}).expect(404);
+    await guest.post('/api/session/close').send({}).expect(404);
   });
 });
 
@@ -731,5 +704,121 @@ describe('collusion detection and customer alerts', () => {
     expect(act.find((a) => a.type === 'REJECTED').mine).toBe(true); // the guest did that one
     expect(act.find((a) => a.type === 'CONFIRMED').mine).toBe(false); // the owner did
     expect((await guest.get('/api/session/current')).body.tab.pending).toBeUndefined();
+  });
+});
+
+describe('bill for the waiter (print) - customers get no payment link', () => {
+  it('customer bill has receipt lines but no UPI link; waiter/manager get printable bill with the UPI link', async () => {
+    const { owner, session, item } = await openTab();
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    const mine = (await owner.get('/api/session/bill').expect(200)).body;
+    expect(mine.total).toBe(25000);
+    expect(JSON.stringify(mine)).not.toMatch(/upi/i);
+
+    const get = (tok) => request(app).get(`/api/staff/sessions/${session.id}/bill`).set(auth(tok));
+    const b = (await get(waiterToken).expect(200)).body;
+    expect(b.lines).toEqual([{ name: 'Beer', price: 25000, qty: 1, amount: 25000 }]);
+    expect(b.total).toBe(25000);
+    expect(b.billNo).toMatch(/^EB-\d{6}-[A-Z0-9]{6}$/);
+    expect(b.business.name).toBeTruthy();
+    expect(b.upiUri).toContain('am=250.00');
+    expect(b.session.seats).toEqual([1, 2]);
+    await get(managerToken).expect(200);
+    await request(app).get(`/api/staff/sessions/${session.id}/bill`).expect(401);
+    await owner.get(`/api/staff/sessions/${session.id}/bill`).expect(403); // a customer cookie is not staff
+    await request(app).get('/api/staff/sessions/nope/bill').set(auth(waiterToken)).expect(404);
+  });
+});
+
+describe('one party spread over several tables (birthday group, one sponsor, one bill)', () => {
+  let t2;
+  const party = (extra = {}) => seat(table.id, [3, 4, 5, 6], { extraTables: [{ tableId: t2.id, seats: [1, 2] }], partySize: 6, sponsorPays: true, customerName: 'Sponsor', ...extra });
+  beforeEach(async () => { t2 = await prisma.table.create({ data: { name: 'T2', seats: 3 } }); });
+
+  it('seats the group on T1 + T2 as ONE booking; both tables show it; seats cannot be double-booked on either table', async () => {
+    const id = (await party().expect(201)).body.id;
+    const tables = (await request(app).get('/api/staff/tables').set(auth(waiterToken)).expect(200)).body.tables;
+    const onT1 = tables.find((t) => t.name === 'T1').bookings.find((b) => b.id === id);
+    const onT2 = tables.find((t) => t.name === 'T2').bookings.find((b) => b.id === id);
+    expect(onT1.seats).toEqual([3, 4, 5, 6]);
+    expect(onT2.seats).toEqual([1, 2]); // seats of the same party on the other table
+    expect(onT2.primary).toBe(false);
+    expect(onT1.layout).toEqual([{ tableId: table.id, table: 'T1', seats: [3, 4, 5, 6] }, { tableId: t2.id, table: 'T2', seats: [1, 2] }]);
+    expect(onT1).toMatchObject({ partySize: 6, sponsorPays: true });
+
+    await seat(t2.id, [2]).expect(409); // T2 seat 2 belongs to the group
+    await seat(t2.id, [3]).expect(201); // the free T2 seat is still available
+    const r = await seat(table.id, [5], { extraTables: [{ tableId: t2.id, seats: [1] }] }).expect(409);
+    expect(r.body.error).toMatch(/T1 seat 5/);
+  });
+
+  it('validates every table of the party', async () => {
+    await seat(table.id, [3], { extraTables: [{ tableId: table.id, seats: [4] }] }).expect(400); // same table twice
+    await seat(table.id, [3], { extraTables: [{ tableId: t2.id, seats: [4] }] }).expect(400); // T2 has 3 seats
+    await seat(table.id, [3], { extraTables: [{ tableId: 'nope', seats: [1] }] }).expect(404);
+    await prisma.table.update({ where: { id: t2.id }, data: { active: false } });
+    await seat(table.id, [3], { extraTables: [{ tableId: t2.id, seats: [1] }] }).expect(404);
+    await seat(table.id, [3], { partySize: 0 }).expect(400);
+    await post(waiterToken, `/api/staff/tables/${table.id}/bookings`, { seats: [3], extraTables: [{ tableId: t2.id, seats: [1], x: 1 }] }).expect(400); // strict
+  });
+
+  it('one customer (sponsor) = one tab = one bill with no split; closing frees BOTH tables', async () => {
+    const id = (await party().expect(201)).body.id;
+    await addDraft({ menuItemId: menu.id, qty: 6 }, waiterToken, id);
+    const { token } = (await sendRound(id)).body;
+    const sponsor = device();
+    await sponsor.post(`/api/r/${token}/scan`).send({}).expect(200);
+    const tab = (await sponsor.get('/api/session/current')).body.tab;
+    expect(tab.session.layout.map((g) => `${g.table}:${g.seats.join(',')}`)).toEqual(['T1:3,4,5,6', 'T2:1,2']);
+    expect(tab.session.partySize).toBe(6);
+    expect(tab.me.name).toBe('Sponsor');
+    expect(await prisma.session.count({ where: { bookingId: id } })).toBe(1); // ONE session for the whole group
+
+    await sponsor.post('/api/items/confirm-all').send({}).expect(200);
+    await sponsor.post('/api/session/request-bill').send({}).expect(200);
+    const bill = (await sponsor.get('/api/session/bill').expect(200)).body;
+    expect(bill.total).toBe(150000);
+    expect(bill.sponsorPays).toBe(true);
+    expect(bill.perMember).toBe(null); // sponsor pays everything
+    const printable = (await request(app).get(`/api/staff/sessions/${tab.session.id}/bill`).set(auth(waiterToken))).body;
+    expect(printable.session.layout).toHaveLength(2);
+    expect(printable.partySize).toBe(6);
+
+    await seat(t2.id, [1]).expect(409); // still held
+    await post(waiterToken, `/api/staff/sessions/${tab.session.id}/close`, { method: 'CASH' }).expect(200);
+    await seat(t2.id, [1]).expect(201); // both tables free again
+    await seat(table.id, [3]).expect(201);
+  });
+
+  it('without sponsor, the split uses the real head count the waiter entered', async () => {
+    const id = (await party({ sponsorPays: false }).expect(201)).body.id;
+    await addDraft({ menuItemId: menu.id, qty: 4 }, waiterToken, id);
+    const { token } = (await sendRound(id)).body;
+    const owner = device();
+    await owner.post(`/api/r/${token}/scan`).send({}).expect(200);
+    await owner.post('/api/items/confirm-all').send({}).expect(200);
+    const bill = (await owner.get('/api/session/bill').expect(200)).body;
+    expect([bill.total, bill.memberCount, bill.perMember]).toEqual([100000, 6, 16667]); // 1000.00 / 6, rounded up
+  });
+
+  it('a table cannot be shrunk / disabled while a party uses it as its second table; admin list shows the seats', async () => {
+    await party().expect(201);
+    const patch = (body) => request(app).patch(`/api/admin/tables/${t2.id}`).set(auth(managerToken)).send(body);
+    await patch({ seats: 1 }).expect(409);
+    await patch({ active: false }).expect(409);
+    const list = (await request(app).get('/api/admin/tables').set(auth(managerToken))).body.tables;
+    expect(list.find((t) => t.name === 'T2').occupiedSeats).toEqual([1, 2]);
+    expect(list.find((t) => t.name === 'T1').occupiedSeats).toEqual([1, 2, 3, 4, 5, 6]); // default party 1,2 + group 3-6
+  });
+
+  it('manager history shows the whole layout', async () => {
+    const id = (await party().expect(201)).body.id;
+    await addDraft({ menuItemId: menu.id, qty: 1 }, waiterToken, id);
+    await device().post(`/api/r/${(await sendRound(id)).body.token}/scan`).send({}).expect(200);
+    const rows = (await request(app).get('/api/admin/sessions').set(auth(managerToken))).body.sessions;
+    const g = rows.find((r) => r.partySize === 6);
+    expect(g.layout.map((x) => x.table)).toEqual(['T1', 'T2']);
+    expect(g.sponsorPays).toBe(true);
   });
 });

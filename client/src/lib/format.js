@@ -16,3 +16,7 @@ const ICONS = [
 ];
 export const iconFor = (s) => ICONS.find(([re]) => re.test(s))?.[1] ?? '🍽️';
 export const CATEGORY_ICON = { Beer: '🍺', Whisky: '🥃', Cocktails: '🍸', Starters: '🍗', Snacks: '🍟', Soft: '🥤' };
+
+// "T1 · Seat 3, 4, 5, 6 + T2 · Seat 1, 2" for a party that spans several tables.
+export const layoutLabel = (layout = [], seatWord = 'Seat') =>
+  layout.map((g) => (g.seats?.length ? `${g.table} · ${seatWord} ${g.seats.join(', ')}` : g.table)).join(' + ');

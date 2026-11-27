@@ -5,6 +5,7 @@ import { prisma } from '../db.js';
 import { HttpError, asyncHandler } from '../errors.js';
 import { requireStaff, requireWaiter, signStaffToken } from '../middleware/requireStaff.js';
 import { audit } from '../services/audit.js';
+import { buildPrintableBill } from '../services/billService.js';
 import { config } from '../config.js';
 import * as items from '../services/itemService.js';
 import * as rounds from '../services/roundService.js';
@@ -63,10 +64,14 @@ router.get('/staff/tables', requireStaff, asyncHandler(async (_req, res) => {
 const phone = z.string().trim().transform((v) => v.replace(/[\s-]/g, '')).pipe(z.string().regex(/^\+?\d{7,15}$/, 'Enter a valid mobile number'));
 const optional = (schema) => z.preprocess((v) => (v === '' || v === null ? undefined : v), schema.optional());
 
-// Seat a party. Name and mobile are optional.
+// Seat a party (one or several tables). Name, mobile, head count are optional.
+const seatList = z.array(z.number().int().min(1).max(100)).min(1).max(100);
 router.post('/staff/tables/:tableId/bookings', ...requireWaiter, asyncHandler(async (req, res) => {
   const body = z.object({
-    seats: z.array(z.number().int().min(1).max(100)).min(1).max(100),
+    seats: seatList,
+    extraTables: z.array(z.object({ tableId: z.string().min(1), seats: seatList }).strict()).max(10).optional(),
+    partySize: optional(z.number().int().min(1).max(200)),
+    sponsorPays: z.boolean().optional(),
     customerName: optional(z.string().trim().min(1).max(40)),
     customerPhone: optional(phone),
   }).strict().parse(req.body);
@@ -106,6 +111,11 @@ router.post('/staff/bookings/:id/send', ...requireWaiter, asyncHandler(async (re
 }));
 
 // Waiter closes the tab after payment (bill must be requested, nothing disputed).
+// Receipt data for printing (waiter and manager).
+router.get('/staff/sessions/:id/bill', requireStaff, asyncHandler(async (req, res) => {
+  res.json(await buildPrintableBill(req.params.id));
+}));
+
 router.post('/staff/sessions/:id/close', ...requireWaiter, asyncHandler(async (req, res) => {
   const { method } = z.object({ method: z.enum(['CASH', 'UPI', 'CARD']) }).strict().parse(req.body ?? {});
   await sessions.closeSession({ type: 'STAFF', id: req.staff.id, label: req.staff.name }, req.params.id, method);

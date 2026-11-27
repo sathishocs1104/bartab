@@ -23,7 +23,10 @@ model Booking {
   id               String        @id @default(cuid())
   tableId          String
   table            Table         @relation(fields: [tableId], references: [id])
-  seats            Int[]
+  seats            Int[] // seats on the first table (tableId)
+  extraTables      Json          @default("[]") // [{ tableId, seats }]: the same party also sits on these tables
+  partySize        Int? // head count, e.g. 6
+  sponsorPays      Boolean       @default(false) // one person pays the whole bill: no split
   customerName     String?
   customerPhone    String?
   status           BookingStatus @default(ACTIVE)

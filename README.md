@@ -1,75 +1,208 @@
-# Easy Bar — local run
+# 🍸 Easy Bar
+
+**Easy Bar** is a bar order-verification system. The waiter adds items to a party's tab; the customer sees **every item live on their own phone** (a web page: no app, no login) and confirms or rejects it. The bill contains **only what the customer confirmed**, and the system is built so that staff cannot cheat and a drunk customer cannot be tricked.
+
+> Stack: React + Vite + Tailwind · Node.js + Express + Socket.io · PostgreSQL + Prisma · zod · JWT. Dark, mobile-first UI (phone / tablet / desktop). English + Tamil.
+
+---
+
+## Table of contents
+1. [Golden rules](#golden-rules)
+2. [Feature list](#feature-list)
+3. [How an evening works](#how-an-evening-works)
+4. [Quick start (local)](#quick-start-local)
+5. [Configuration](#configuration)
+6. [Security rules → where enforced](#security-rules--where-enforced)
+7. [Fraud detection](#fraud-detection)
+8. [Tests](#tests)
+9. [Deploy](#deploy)
+10. [Codespaces demo](#codespaces-demo)
+11. [Project structure](#project-structure)
+12. [Known limits](#known-limits)
+
+---
+
+## Golden rules
+- **Waiter** can only **add** items and **request** voids (plus take payment and close the tab at the end).
+- **Customer (tab owner)** is the only one who can **confirm** items, **approve** voids and **request the bill**.
+- **Manager** is the only one who can **resolve disputes**, **reset** tabs and manage tables/menu.
+- Enforced **on the server**, never only in the UI.
+
+---
+
+## Feature list
+
+### 👤 Customer (web page, no app, no login)
+- **Start a tab by scanning the waiter's order QR**: the first phone to scan becomes the **owner**. Identity is a random device id in an `httpOnly` cookie.
+- **Live tab** (Socket.io): items appear instantly, grouped by batch ("Round 1, 2…"), with status badges: *Check this* (pending), *Confirmed*, *Disputed*, *Cancel?*, *Cancelled*.
+- **Reject** any item (one tap), or **Confirm all**: a review sheet lists every item and the total first, tags **NEW** items, flags **⚠ Check quantity** for big lines (≥ 6 qty or ≥ ₹2,000) and says *"Nothing is billed until YOU confirm."* **5-second undo** after confirming/rejecting.
+- **Join by friends**: the owner taps **👥 Invite friends** and shows a QR → friends scan and are in **instantly** (10 min, max 5 people). A join through the waiter's QR needs the owner's approval via a **full-screen popup** (voice + vibration; "Not now" closes it and shows the page underneath).
+- **Request bill** (owner) → everyone is taken to the **overall bill**: consolidated receipt (same item merged across batches), server-calculated total, equal split (or none when one sponsor pays), and "Your waiter has been notified". **No UPI QR and no self-close on the customer side**: the waiter takes payment.
+- **Waiter verification code**: once every item in a batch is confirmed, the owner's page shows a QR + 6-digit code for the waiter to scan.
+- **Activity feed + alerts**: who joined, who confirmed, who rejected, new batches, cancel requests. **🚩 Report a problem** (even from the "waiting for approval" screen, which names the host) goes to the manager.
+- **Voice + chime announcements** (Web Speech API, offline): welcome, new batch (with a *large quantity* warning), "Careful! X joined your tab…", join request, cancel request, bill, tab closed by someone else. English, or Tamil when the phone has a Tamil voice. 🔊/🔇 toggle; starts after the first tap (browser rule).
+- Shows what the waiter entered when seating the party: name, mobile (masked for non-owners), party size, "one person pays the whole bill".
+- **Tamil / English** toggle, haptic feedback, 56 px+ buttons, high-contrast dark UI, tested at 360 px.
+
+### 🧑‍🍳 Waiter (PIN login)
+- **Tables screen**: seat map per table, free seats, bill-request highlights, live counts (pending / confirmed / disputed / void?).
+- **Seat guests**: pick seats, optional **name + mobile**, optional **party size**, **Auto-pick seats**, and **one party over several tables** (e.g. 6 friends on T1 seats 1-4 + T2 seats 1-2). A party is **one booking → one tab → one bill**. Optional **"sponsor pays the whole bill"**. Seats can never be double-booked on any table.
+- **Take the order**: categories, **search**, big tap targets, qty quick buttons (1-6) with a *big quantity, sure?* check, **notes** per item. Items sit in a draft until **Send**.
+  - First batch → shows a **QR** the customer scans (that scan starts the tab).
+  - Later batches → go **straight to the open tab** (items stay *pending* until the owner confirms).
+  - **Show QR again** if a customer lost the page; new phones become *pending members* the owner approves.
+- **Live item status**, **request void** (reason required; owner must approve), **notes** on disputed items.
+- **Verify** each batch by **scanning the customer's code with the camera** or **typing the 6-digit code** (bound to that batch; there is no scan-less shortcut).
+- **Bill requested** → chime + voice + vibration + a banner on every staff phone; the table pulses on the Tables screen.
+- **Collect payment** → Cash / UPI / Card (optional UPI QR for the customer to scan on the waiter's screen), then the tab closes and the seats free up.
+- **🖨 Print bill** (80 mm / 58 mm thermal or A4), also offered right after payment.
+- **🚪 Customer left without paying**: closes the tab with a mandatory reason; what was owed is recorded as *unpaid*.
+- Cancel a booking the customer never started; **change own PIN**.
+
+### 🧑‍💼 Manager (PIN login)
+- **Tables & seats**: add a table or **add many** at once, edit name/seats, disable (never deleted).
+- **Menu & prices**: add / edit / hide / show items, search; price changes affect **new orders only** (old orders keep their snapshot).
+- **Disputes**: charge or void a disputed item, **reason required**.
+- **Sessions & bill history**: filter by table / status / date / *Escaped (unpaid)*; party layout (T1 + T2), party size, sponsor; **View bill** (receipt, items *not* on the bill, batches with who added what, payment method and amount); **🖨 Print**.
+- **Close** (record Cash/UPI/Card), **Customer escaped**, **Reset** a stuck tab (reason required), **Override verify** (customer phone lost; reason required).
+- **Audit log** (every status change), with flags and a **Waiter report** (see [Fraud detection](#fraud-detection)).
+
+### 🛠 Platform
+- Every mutation writes an **AuditLog row in the same DB transaction**. No `DELETE` on order items anywhere.
+- **Money is integer paise**, formatted only in the UI. Item name and price are **snapshotted** at add time.
+- Per-table / per-booking **advisory locks** (no double seat, no two owners).
+- Staff PINs bcrypt-hashed, JWT 12 h, login throttling, in-app **Change PIN** (weak PINs refused).
+- **Printable bill** from the server (business header, bill no., items, total, payment status), via the browser print dialog: pick any connected printer.
+- Production safety checks (refuses to start with weak `JWT_SECRET`, default UPI id, insecure cookies, weak seed PINs).
+
+---
+
+## How an evening works
+1. **Manager** (once): adds tables (name + seats) and the menu.
+2. **Waiter** seats the guests → **Seat guests** → seats (+ name/mobile/party size) → takes the order → **Send & show QR**.
+3. **Customer** scans the QR (first scan = owner) → sees the items → **Reject** anything wrong → **Confirm all** → sees a code → the waiter **Verifies** it.
+4. Later rounds: the waiter adds items → **Send to customer** → they appear on the open tab → confirm → verify.
+5. **Customer** taps **Request bill** → all phones open the bill; staff phones ring. The **waiter** collects payment, records Cash/UPI/Card, closes the tab and can **print** the receipt.
+6. **Manager** reviews history, disputes, flags and the waiter report.
+
+**Big group (birthday party):** one booking over several tables with a sponsor: *Seat guests → party size 6 → Auto-pick seats → tick "One person pays the whole bill"*. One QR, one owner (the sponsor), one bill; the rest of the group can join with the sponsor's invite QR.
+
+---
+
+## Quick start (local)
+Requires Node 20+, Docker.
 
 ```bash
 npm install
-npm run db:up      # Postgres in Docker (port 5433)
-npm run db:setup   # schema + seed
-npm run dev        # API :4100 + web :5173 (LAN-reachable for phones)
-npm test           # vitest/supertest tests against bartab_test DB
+cp server/.env.example server/.env
+npm run db:up        # PostgreSQL in Docker (port 5433)
+npm run db:setup     # schema + seed (wait ~10 s after db:up)
+npm run dev          # API :4100 + web :5173 (reachable from phones on the LAN)
+npm test             # 58 vitest/supertest tests (separate bartab_test DB)
 ```
 
-Logins: waiter `Venky / 1234`, manager `Admin / 9999`.
-## Setup
-Manager (`Admin / 9999`) → **Tables** → add tables (name + seats) or "Add many". No tables are seeded.
+- Dev logins: waiter `Venky / 1234`, manager `Admin / 9999` (local only).
+- Open the staff app via the PC's **LAN address** (not `localhost`) so the QR points somewhere a phone can reach.
+- The waiter's phone is blocked from scanning customer QRs; for one-browser testing set `ALLOW_STAFF_SCAN=true` (already in `.env.example`; ignored in production).
+- Camera scanning needs **https** or `localhost`. Over plain LAN http, type the 6-digit code.
+- No tables are seeded: the manager adds them (**Admin → Tables**).
 
-## Order flow (no table sticker)
-0. Waiter: **Seat guests** → pick seat(s) (e.g. T2 seat 5,6), optional name + mobile. One table can hold several parties; seats can't overlap.
-1. Waiter: open the party → add items (+ 📝 notes) → **Send to customer** → QR appears on waiter's phone.
-2. Customer scans it with the phone camera → first scanner becomes owner and sees the items → confirms/disputes each.
-3. Once nothing is pending, the customer's page shows a "show your waiter" QR + 6-digit code → waiter taps **Verify** and scans (or types) it.
-4. Close: after the bill is requested, the owner ("I've paid"), the waiter, or the manager can close the tab → seats free up. Blocked while any item is disputed / void-pending.
-5. 10 minutes later: new round → new QR → owner scans again; other devices that scan become *pending* until the owner approves.
-Open the staff app via the PC's LAN address (not `localhost`) so the QR points to something the phone can reach.
+---
+
+## Configuration
+`server/.env` (see `server/.env.example`). In production these live in your host's dashboard.
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | 32+ random chars (required in production) |
+| `COOKIE_SECURE` | `true` in production (device cookie must be Secure) |
+| `UPI_ID`, `UPI_NAME` | Bar's UPI id (shown to the **waiter** for UPI payments) and payee name |
+| `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_GSTIN` | Header of the printed bill |
+| `MANAGER_PIN`, `WAITER_PIN`, `MANAGER_NAME`, `WAITER_NAME` | Seed accounts (production refuses weak PINs; seed never overwrites a changed PIN) |
+| `SEED_SAMPLE_MENU` | `true` to seed a demo menu in production |
+| `ALLOW_STAFF_SCAN` | Dev/demo only |
+
+---
 
 ## Security rules → where enforced
 | Rule | Enforcement |
 |---|---|
-| 1-3 sessions/owner/approval | `roundService.claimRound` (advisory lock per table; only a customer scan of a waiter-sent QR starts a session), `approveMember` |
-| 4 staff ↔ customer split | `requireCustomer` (403 on Authorization header), `requireStaff` (403 on customer cookie) |
-| 5-6 no prices from staff, snapshots | `itemService.addItem`, zod strips unknown fields |
-| 7 no OrderItem delete | no DELETE route; test greps source |
-| 8 audit in same tx | `audit(tx, …)` inside every `$transaction` |
-| 9 no auto-confirm | only `transition()` PENDING→CONFIRMED by OWNER |
-| 10 server totals | `billService.computeBill` |
-| 11 no add in BILLING/CLOSED | `addItem` → 409 |
-| 12 reset | manager role + zod `min(1)` reason |
-| 14 device cookie | httpOnly, sameSite=lax, `secure` when `COOKIE_SECURE=true` (set it behind HTTPS) |
+| Tabs start only when a **customer** scans a waiter-minted QR; first scanner = owner; others need approval | `roundService.claimRound` (advisory lock), `sessionService.approveMember`, invite flow |
+| Staff JWT ↔ customer cookie separation | `requireCustomer` (403 on `Authorization`), `requireStaff` (403 on customer cookie) |
+| A phone that logged in as staff can't act as a customer | `staffDevice` cookie + `blockStaffDevice` |
+| Staff never send prices; snapshots | `roundService.addToRound`, zod strips unknown fields |
+| No delete of OrderItem | no DELETE route; a test greps the source |
+| Audit row in the same transaction | `audit(tx, …)` inside every `$transaction` |
+| No auto-confirm | only `transition()` PENDING→CONFIRMED by the OWNER |
+| Total from CONFIRMED items only, on the server | `billService.computeBill` |
+| No items on a BILLING/CLOSED tab | `addToRound` / `sendRound` → 409 |
+| Reset / dispute resolve need manager + reason | zod `min(1)` + role gate |
+| Status machine, all others → 409 | `itemService.transition()` |
+| A batch is verified only with the customer's own code | `acknowledgeRound` (batch-bound); manager override logged with reason |
+| Customers get no payment link or close endpoint | `/session/bill` strips UPI; no customer close route |
 
-Notes: add-item uses zod's default strip (not `.strict()`) because rule 5 says extra fields are *ignored*; all other bodies are `.strict()`.
+---
 
+## Fraud detection
+Signals only point the manager at something worth a look (nothing is blocked):
+- **Same phone started 3+ tabs** in 14 days (an accomplice who keeps owning the waiter's tabs).
+- **Batch confirmed within 12 s** of reaching the customer (blind confirm).
+- **Customer reports** ("Report a problem").
+- **Waiter report** (Audit page, last 7 days): items added, **% rejected by customers**, billed amount, void requests, escaped tabs, manual verifies, repeat owner phones, instant confirms; outliers get **⚠ Review**.
+- Customers see an Activity feed and an alert when someone joins their tab.
 
-## Deploy (one host: Render)
-The Docker image builds the client and Express serves client + API + Socket.io on one https origin
-(cookies, sockets and the waiter's camera scan all need that).
+---
 
-1. Push this folder to a GitHub repo (`server/.env` is git-ignored — never commit it).
-2. Render → **New → Blueprint** → select the repo (uses `render.yaml`: web service + Postgres).
-3. Fill the prompted values: `UPI_ID` (real), `UPI_NAME`, `MANAGER_PIN`, `WAITER_PIN` (4-6 digits, not 1234/9999/0000).
-   `JWT_SECRET` is generated; `COOKIE_SECURE=true` is preset.
-4. First boot runs `prisma db push` + seed (creates the two staff accounts only; the manager builds tables and menu in the app).
-5. Open `https://<service>.onrender.com/staff/login` → manager → Tables, Menu.
+## Tests
+`npm test` runs 58 vitest + supertest tests against a throw-away `bartab_test` database: role separation, price snapshots, no-delete, status machine, billing totals, audit-row-per-mutation, seats/tables/menu management, multi-table parties, invites, scan-only verification, escaped customers, detection flags, printable bill, PIN change, and more.
 
-The server **refuses to start** in production if `JWT_SECRET` is short/placeholder, `UPI_ID` is the default,
-or `COOKIE_SECURE` is not `true`. Staff can change their own PIN in the app (avatar on phone / "Change PIN" on desktop).
-Plans in `render.yaml` are paid (always-on web, persistent DB) — the free tiers sleep / expire.
+---
 
-## Fraud controls (client report)
-- Only items the customer confirmed are billed; "Confirm all" first shows every item + total (new batch items tagged NEW).
-- A phone that ever logged in as staff is blocked from scanning order/invite QRs (a waiter can't pose as the customer).
-  `ALLOW_STAFF_SCAN=true` (dev/demo only, ignored in production) lets one browser be both for testing.
-- A batch is verified ONLY by scanning/typing the customer's own code (bound to that batch). No waiter shortcut; manager can override with a reason (customer phone lost).
-- Manager → Audit → **Waiter report**: items added, % rejected by customers, voids, escaped tabs, manual verifies; flags outliers.
-- Customers see the name/mobile the waiter entered (mobile masked for non-owners).
-- Friends join instantly by scanning the **owner's** "Invite friends" QR (10 min, max 5); waiter-QR joins still need owner approval.
+## Deploy
+One host, one https origin (cookies, sockets and the waiter's camera scan all need it). The `Dockerfile` builds the client and Express serves client + API + Socket.io.
+
+1. Push to GitHub (`server/.env` is git-ignored).
+2. Render → **New → Blueprint** → select the repo (uses `render.yaml`: web service `easy-bar` + Postgres).
+3. Fill the prompted values: `UPI_ID`, `UPI_NAME`, `MANAGER_PIN`, `WAITER_PIN` (4-6 digits, not 1234/9999/0000). `JWT_SECRET` is generated; `COOKIE_SECURE=true` is preset. Optionally `BUSINESS_*` for the printed bill.
+4. First boot runs `prisma db push` + seed (creates the two staff accounts; the manager builds tables and menu in the app).
+5. Open `https://<service>.onrender.com/staff/login`.
+
+Plans in `render.yaml` are paid (always-on web, persistent DB): the free tiers sleep / expire. `db push` is non-destructive here (it aborts instead of dropping data); move to `prisma migrate` before production data matters.
+
+---
 
 ## Codespaces demo
-`.devcontainer/` auto-starts everything on every (re)start: Postgres, schema, seed, `npm run dev` (log: `/tmp/bartab-dev.log`).
-After "Restart codespace": wait ~1 min, then Ports -> 5173 -> Port Visibility -> Public. Idle timeout can be raised to 4h at
-github.com/settings/codespaces. This is for demos only; use the Render deploy for real customers.
+`.devcontainer/` auto-starts everything on every (re)start: Postgres, schema, seed, `npm run dev` (logs: `/tmp/bartab-start.log`, `/tmp/bartab-dev.log`). After "Restart codespace": wait ~1 min, then **Ports → 5173 → Port Visibility → Public**. Raise the idle timeout (max 4 h) at github.com/settings/codespaces. Demo only: customers see GitHub's one-time warning page, and Codespaces stop when idle. Use the Render deploy for real customers.
 
-## Collusion detection (waiter + accomplice) — no SMS
-Flags only point the manager at a tab/waiter; nothing is blocked. Manager → Sessions (flag chips) and Audit → Waiter report.
-- **Same phone started 3+ tabs** in 14 days (a "friend" who keeps owning the waiter's tabs).
-- **Batch confirmed within 12 s** of reaching the customer (blind confirm).
-- **Customer reports**: any member (even one waiting for approval) can tap "Report a problem"; the waiting screen shows who the host is.
-- Customers see an **Activity** feed (joins, who confirmed, rejects, new batches) and an alert when someone joins their tab.
+---
+
+## Project structure
+```
+/client                  React + Vite + Tailwind
+  /src/pages/customer    TabPage, JoinWaiting, BillPage, ScanPage
+  /src/pages/staff       Login, Tables, AddItems (order screen)
+  /src/pages/admin       Disputes, Sessions, ManageTables, ManageMenu, AuditLog
+  /src/components        ItemCard, PrintBill, JoinRequestModal, CodeScanner, StaffShell, …
+  /src/lib               api, socket, i18n (EN/TA), voice, format
+/server
+  /src/routes            customer.js, staff.js, manager.js
+  /src/middleware        requireCustomer, requireStaff, requireManager
+  /src/services          roundService, bookingService, sessionService, itemService,
+                         billService, tableService, tabService, detectionService, layout, audit
+  /src/socket            Socket.io rooms + live push
+  /prisma                schema.prisma, seed.js
+  /tests                 vitest + supertest
+/.devcontainer           Codespaces auto-start
+Dockerfile, render.yaml, docker-compose.yml
+```
+
+---
+
+## Known limits
+- **No payment gateway / payment verification**: the waiter takes the payment and records the method; the app does not confirm that money arrived.
+- Bill has **no GST/service-charge/discount/tip** calculation (the GSTIN is printed if set); the split is equal only.
+- Items still *pending* when the waiter closes the tab are simply **not billed**.
+- Detection **points, it does not prevent**: a patient accomplice on a fresh phone can still confirm fake items. SMS OTP on the booked mobile number would be the strongest fix (not built).
+- One waiter + one manager are seeded; there is no staff-management screen yet.
+- Printing uses the browser's print dialog (the browser cannot list printers itself).

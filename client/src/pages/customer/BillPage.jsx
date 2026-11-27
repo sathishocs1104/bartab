@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../lib/api.js';
-import { markSelfClose } from '../../lib/voice.js';
 import { useT } from '../../lib/i18n.jsx';
 import { rupees } from '../../lib/format.js';
 import { useTab } from '../../components/CustomerContext.jsx';
@@ -33,8 +31,6 @@ export default function BillPage() {
   const pending = items.filter((i) => i.status === 'PENDING');
   const unresolved = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED');
   const closed = tab.session.status === 'CLOSED';
-  const canClose = me.isOwner && !closed && pending.length === 0 && unresolved.length === 0;
-  const closeTab = () => { if (window.confirm(t('closeAsk'))) { markSelfClose(); api.post('/session/close').catch((e) => setErr(e.message)); } };
 
   const dispute = (item) => queue(item.id, { label: item.name, kind: 'dispute' }, () => api.post(`/items/${item.id}/dispute`));
   const confirmAll = () => queue('all', { label: `${t('confirmAll')} (${pending.length})`, kind: 'confirm' }, () => api.post('/items/confirm-all'));
@@ -89,7 +85,7 @@ export default function BillPage() {
           <div className="glass rounded-4xl p-6 text-center animate-rise">
             <div className="text-sm font-semibold uppercase tracking-widest text-white/70">{t('paid')}</div>
             <div className="mt-1 text-6xl font-black gradient-text">{bill ? rupees(bill.total) : '…'}</div>
-            {bill && bill.memberCount > 1 && (
+            {bill && !bill.sponsorPays && bill.memberCount > 1 && (
               <div className="mt-4 rounded-2xl bg-white/[0.06] p-4">
                 <div className="text-sm text-white/75">{t('perPerson')} ({bill.memberCount} {t('people')})</div>
                 <div className="text-3xl font-extrabold">{rupees(bill.perMember)}</div>
@@ -97,16 +93,14 @@ export default function BillPage() {
             )}
           </div>
 
-          {bill && bill.total > 0 && bill.blockers === 0 && pending.length === 0 && !closed && (
-            <div className="glass rounded-4xl p-6 text-center animate-rise">
-              <div className="font-bold">{t('payUpi')}</div>
-              <div className="mx-auto mt-4 w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={bill.upiUri} size={190} /></div>
-              <p className="mt-3 text-sm text-white/75">{t('scanPay')}</p>
-              <p className="mt-1 text-xs text-white/70">{t('billSoon')}</p>
+          {!closed && (
+            <div className="glass rounded-4xl border border-mint/40 p-6 text-center animate-rise">
+              <div className="text-4xl">🧑‍🍳</div>
+              <div className="mt-2 text-lg font-bold">{t('billWaiter')}</div>
+              <p className="mt-1 text-sm text-white/80">{t('billWaiterBody')}</p>
             </div>
           )}
 
-          {canClose && <button className="btn-green" onClick={closeTab}>✓ {t('closeTab')}</button>}
           <Link to="/tab" className="btn-ghost hidden lg:flex">{t('back')}</Link>
         </aside>
       </main>

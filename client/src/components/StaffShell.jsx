@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { speakPlain, unlockVoice } from '../lib/voice.js';
 import ChangePin from './ChangePin.jsx';
 import { useStaff } from './StaffContext.jsx';
 import { Aurora, OfflineBanner } from './ui.jsx';
@@ -21,7 +22,24 @@ const Brand = ({ small }) => (
 
 // App-like shell: bottom tab bar on phones/tablets, glass sidebar on desktop.
 export default function StaffShell() {
-  const { staff, online, logout } = useStaff();
+  const { staff, online, logout, socket } = useStaff();
+  const nav = useNavigate();
+  const [billAlerts, setBillAlerts] = useState([]);
+
+  // A customer asked for the bill -> chime + voice + vibrate + a banner that stays until handled.
+  useEffect(() => {
+    const unlock = () => unlockVoice();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    if (!socket) return () => window.removeEventListener('pointerdown', unlock);
+    const onBill = (ev) => {
+      setBillAlerts((a) => [...a.filter((x) => x.sessionId !== ev.sessionId), ev]);
+      navigator.vibrate?.([300, 120, 300]);
+      speakPlain(`Table ${ev.table}${ev.seats.length ? `, seat ${ev.seats.join(' and ')}` : ''} wants the bill.`, 'alert');
+    };
+    socket.on('bill:requested', onBill);
+    return () => { socket.off('bill:requested', onBill); window.removeEventListener('pointerdown', unlock); };
+  }, [socket]);
+  const openAlert = (ev) => { setBillAlerts((a) => a.filter((x) => x.sessionId !== ev.sessionId)); nav(staff.role === 'MANAGER' ? '/admin/sessions' : `/staff/booking/${ev.bookingId}`); };
   const [pinOpen, setPinOpen] = useState(false);
   const items = NAV[staff.role];
   const link = ({ isActive }) =>
@@ -51,6 +69,19 @@ export default function StaffShell() {
       </aside>
 
       <div className="min-w-0 pb-32 lg:pb-8">
+        <div className="fixed inset-x-0 top-0 z-[90] mx-auto flex max-w-xl flex-col gap-2 px-3 pt-safe">
+          {billAlerts.map((ev) => (
+            <div key={ev.sessionId} className="glass-strong flex items-center gap-3 rounded-3xl border border-amber-glow/70 p-3 animate-rise animate-pulseGlow" role="alert">
+              <div className="text-3xl">🧾</div>
+              <div className="min-w-0 flex-1">
+                <div className="font-extrabold leading-tight">{ev.table}{ev.seats.length ? ` · Seat ${ev.seats.join(', ')}` : ''} wants the bill</div>
+                {ev.customerName && <div className="truncate text-sm text-white/80">{ev.customerName}</div>}
+              </div>
+              <button className="btn-green !min-h-[48px] !w-auto !px-4 !text-base" onClick={() => openAlert(ev)}>Open</button>
+              <button aria-label="Dismiss" className="grid h-12 w-10 place-items-center text-xl text-white/80" onClick={() => setBillAlerts((a) => a.filter((x) => x.sessionId !== ev.sessionId))}>✕</button>
+            </div>
+          ))}
+        </div>
         <OfflineBanner show={!online} text="Offline — reconnecting. Adding items is disabled." />
         <header className="sticky top-0 z-30 border-b border-white/10 bg-ink/80 backdrop-blur-xl pt-safe lg:hidden">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">

@@ -71,3 +71,11 @@ export function unlockVoice() {
   pending = null;
   p?.();
 }
+
+// Staff-side alerts ("Table 1 wants the bill"): chime + English speech, same first-tap rule.
+export function speakPlain(text, kind = 'alert') {
+  if (!voiceEnabled()) return;
+  const go = () => { chime(kind); setTimeout(() => speakNow(text, 'en'), 450); };
+  if (!unlocked) { pending = go; return; }
+  go();
+}

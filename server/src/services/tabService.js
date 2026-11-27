@@ -1,5 +1,6 @@
 import { prisma } from '../db.js';
 import { totals } from './billService.js';
+import { layoutOf, tableNames } from './layout.js';
 
 // Pull everything once; render a per-viewer view from it (customers must never see more than their role allows).
 export async function loadSessionData(sessionId) {
@@ -15,7 +16,8 @@ export async function loadSessionData(sessionId) {
   const activityLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ACT } }, orderBy: { createdAt: 'asc' } });
   const actorStaff = await prisma.staff.findMany({ where: { id: { in: [...new Set(activityLogs.map((l) => l.actorId))] } }, select: { id: true, name: true } });
   const voidLogs = await prisma.auditLog.findMany({ where: { sessionId, action: 'ITEM_VOID_REQUESTED' }, orderBy: { createdAt: 'asc' } });
-  return { session, rounds, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
+  const names = await tableNames();
+  return { session, names, rounds, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
 }
 
 const publicItem = (i, d) => ({
@@ -65,7 +67,11 @@ function buildActivity(d, meId) {
 export function viewTab(data, viewer) {
   if (!data) return null;
   const { session } = data;
-  const base = { id: session.id, status: session.status, table: session.table.name, seats: session.booking?.seats ?? [] };
+  const base = {
+    id: session.id, status: session.status, table: session.table.name, seats: session.booking?.seats ?? [],
+    layout: session.booking ? layoutOf(session.booking, data.names) : [{ table: session.table.name, seats: [] }],
+    partySize: session.booking?.partySize ?? null, sponsorPays: session.booking?.sponsorPays ?? false,
+  };
 
   if (viewer.kind === 'staff') {
     const items = session.items.map((i) => publicItem(i, data));
