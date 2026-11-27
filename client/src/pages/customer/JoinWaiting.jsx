@@ -2,6 +2,7 @@ import { Navigate } from 'react-router-dom';
 import { useT } from '../../lib/i18n.jsx';
 import { useTab } from '../../components/CustomerContext.jsx';
 import { Aurora, LangToggle, OfflineBanner, Spinner } from '../../components/ui.jsx';
+import ReportButton from '../../components/ReportButton.jsx';
 import { NoTab } from './TabPage.jsx';
 
 export default function JoinWaiting() {
@@ -24,7 +25,7 @@ export default function JoinWaiting() {
         <h1 className="mt-6 text-2xl font-black">{t('waitingTitle')}</h1>
         <p className="mt-2 text-white/80">{tab.host ? `${t('waitingFor')} ${tab.host} ${t('toApprove')}.` : t('waitingBody')}</p>
         {tab.host && <p className="mt-1 text-sm text-white/70">{t('waitingBody')}</p>}
-        <div className="mt-6 flex justify-center"><LangToggle /></div>
+        <div className="mt-6 flex flex-col items-center gap-1"><LangToggle /><ReportButton className="mt-2" /></div>
       </div>
     </div>
   );

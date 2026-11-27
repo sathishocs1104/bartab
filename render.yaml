@@ -2,7 +2,7 @@
 # Dashboard -> New -> Blueprint -> pick this repo. You will be asked for the `sync: false` values.
 services:
   - type: web
-    name: bartab
+    name: easy-bar
     runtime: docker
     plan: starter            # always-on; the free plan sleeps and would drop live sockets
     healthCheckPath: /api/health

@@ -11,8 +11,11 @@ export async function loadSessionData(sessionId) {
   const staffIds = [...new Set(session.items.map((i) => i.addedByStaffId))];
   const staff = await prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } });
   const rounds = await prisma.round.findMany({ where: { sessionId, status: 'CLAIMED' }, orderBy: { claimedAt: 'asc' } });
+  const ACT = ['MEMBER_JOIN_REQUESTED', 'MEMBER_APPROVED', 'MEMBER_JOINED_BY_INVITE', 'ITEM_CONFIRMED', 'ITEM_DISPUTED', 'ITEM_VOID_REQUESTED', 'ROUND_ACKNOWLEDGED', 'BILL_REQUESTED', 'ROUND_SENT'];
+  const activityLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ACT } }, orderBy: { createdAt: 'asc' } });
+  const actorStaff = await prisma.staff.findMany({ where: { id: { in: [...new Set(activityLogs.map((l) => l.actorId))] } }, select: { id: true, name: true } });
   const voidLogs = await prisma.auditLog.findMany({ where: { sessionId, action: 'ITEM_VOID_REQUESTED' }, orderBy: { createdAt: 'asc' } });
-  return { session, rounds, staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
+  return { session, rounds, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
 }
 
 const publicItem = (i, d) => ({
@@ -31,6 +34,32 @@ const publicItem = (i, d) => ({
 const roundsView = (d, withCode) => d.rounds.map((r, n) => ({ id: r.id, n: n + 1, claimedAt: r.claimedAt, ackedAt: r.ackedAt, ackCode: withCode && !r.ackedAt ? r.ackCode : null }));
 
 const maskPhone = (p) => (p ? `${p.slice(0, 2)}${'•'.repeat(Math.max(0, p.length - 4))}${p.slice(-2)}` : null);
+
+// What happened on the tab, newest first: lets customers notice anything they did not do themselves.
+function buildActivity(d, meId) {
+  const out = [];
+  for (const l of d.activityLogs) {
+    const by = d.actorName[l.actorId] || '—';
+    const base = { id: l.id, at: l.createdAt, mine: l.actorId === meId };
+    switch (l.action) {
+      case 'MEMBER_JOIN_REQUESTED': out.push({ ...base, type: 'JOIN_REQ', by: l.data?.name || by }); break;
+      case 'MEMBER_JOINED_BY_INVITE': case 'MEMBER_APPROVED': out.push({ ...base, type: 'JOINED', by: l.data?.name || by }); break;
+      case 'ITEM_CONFIRMED': {
+        const last = out[out.length - 1];
+        if (last?.type === 'CONFIRMED' && last._actor === l.actorId && l.createdAt - last._t < 10_000) last.n += 1;
+        else out.push({ ...base, type: 'CONFIRMED', by, n: 1, _actor: l.actorId, _t: l.createdAt });
+        break;
+      }
+      case 'ITEM_DISPUTED': out.push({ ...base, type: 'REJECTED', by, name: l.data?.name }); break;
+      case 'ITEM_VOID_REQUESTED': out.push({ ...base, type: 'VOID_ASK', by, name: l.data?.name }); break;
+      case 'ROUND_ACKNOWLEDGED': out.push({ ...base, type: 'VERIFIED', by }); break;
+      case 'BILL_REQUESTED': out.push({ ...base, type: 'BILL', by }); break;
+      case 'ROUND_SENT': if (l.data?.direct) out.push({ ...base, type: 'BATCH', by, n: l.data.items }); break;
+      default:
+    }
+  }
+  return out.slice(-12).reverse().map(({ _actor, _t, ...x }) => x);
+}
 
 /** viewer: { kind: 'customer', deviceId } | { kind: 'staff' } */
 export function viewTab(data, viewer) {
@@ -56,6 +85,7 @@ export function viewTab(data, viewer) {
     pendingMembers: me.isOwner ? session.members.filter((m) => !m.approved).map(({ id, name }) => ({ id, name })) : [],
     // What the waiter entered when seating the party, shown so the customer can check it (full number for the owner only).
     booking: { name: session.booking?.customerName ?? null, phone: me.isOwner ? session.booking?.customerPhone ?? null : maskPhone(session.booking?.customerPhone) },
+    activity: buildActivity(data, me.id),
     rounds: roundsView(data, me.isOwner), // only the owner ever sees the code that the waiter verifies
     items: session.items.map((i) => publicItem(i, data)),
     totals: totals(session.items),

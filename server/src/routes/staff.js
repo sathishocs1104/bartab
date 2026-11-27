@@ -121,16 +121,9 @@ router.post('/staff/sessions/:id/escaped', ...requireWaiter, asyncHandler(async 
   res.json({ ok: true });
 }));
 
-router.post('/staff/rounds/:id/verify', ...requireWaiter, asyncHandler(async (req, res) => {
-  z.object({}).strict().parse(req.body ?? {});
-  const round = await rounds.verifyRoundManually(req.staff, req.params.id);
-  await publishSession(round.sessionId);
-  res.json({ ok: true });
-}));
-
 router.post('/staff/rounds/ack', ...requireWaiter, asyncHandler(async (req, res) => {
-  const { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).strict().parse(req.body);
-  const round = await rounds.acknowledgeRound(req.staff, code);
+  const { code, roundId } = z.object({ code: z.string().regex(/^\d{6}$/), roundId: z.string().min(1).optional() }).strict().parse(req.body);
+  const round = await rounds.acknowledgeRound(req.staff, code, roundId);
   await publishSession(round.sessionId);
   res.json({ ok: true, table: round.table.name });
 }));

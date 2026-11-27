@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../lib/api.js';
+import { markSelfClose } from '../../lib/voice.js';
 import { useT } from '../../lib/i18n.jsx';
 import { rupees } from '../../lib/format.js';
 import { useTab } from '../../components/CustomerContext.jsx';
@@ -33,7 +34,7 @@ export default function BillPage() {
   const unresolved = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED');
   const closed = tab.session.status === 'CLOSED';
   const canClose = me.isOwner && !closed && pending.length === 0 && unresolved.length === 0;
-  const closeTab = () => { if (window.confirm(t('closeAsk'))) api.post('/session/close').catch((e) => setErr(e.message)); };
+  const closeTab = () => { if (window.confirm(t('closeAsk'))) { markSelfClose(); api.post('/session/close').catch((e) => setErr(e.message)); } };
 
   const dispute = (item) => queue(item.id, { label: item.name, kind: 'dispute' }, () => api.post(`/items/${item.id}/dispute`));
   const confirmAll = () => queue('all', { label: `${t('confirmAll')} (${pending.length})`, kind: 'confirm' }, () => api.post('/items/confirm-all'));

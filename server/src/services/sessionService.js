@@ -126,3 +126,12 @@ export async function joinByInvite(token, deviceId, name) {
     return { session: s, member };
   });
 }
+
+// Any member (even one still waiting for approval) can flag "this is not my table / something is wrong" to the manager.
+export async function reportProblem(member, note) {
+  return prisma.$transaction(async (tx) => {
+    const recent = await tx.auditLog.findFirst({ where: { sessionId: member.sessionId, actorId: member.id, action: 'CUSTOMER_REPORT', createdAt: { gte: new Date(Date.now() - 5 * 60_000) } } });
+    if (recent) return; // idempotent: one report per member per 5 minutes
+    await audit(tx, { sessionId: member.sessionId, actorType: 'CUSTOMER', actorId: member.id, action: 'CUSTOMER_REPORT', data: { member: member.name, waitingForApproval: !member.approved, note: note || null } });
+  });
+}

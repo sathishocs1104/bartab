@@ -498,24 +498,33 @@ describe('consolidated bill & bill history', () => {
   });
 });
 
-describe('verify from the order screen (customer lost the code)', () => {
-  it('waiter verifies a batch directly once nothing is pending; logged as manual; bill untouched', async () => {
+describe('verify only with the customer\'s scan', () => {
+  it('waiter cannot verify a batch without scanning the customer code; wrong-batch code refused', async () => {
     const { owner, item } = await openTab();
     const round = (await owner.get('/api/session/current')).body.tab.rounds[0];
-    const verify = (id, tok = waiterToken) => post(tok, `/api/staff/rounds/${id}/verify`);
-    await verify(round.id).expect(409); // customer has not confirmed yet
+    const code = round.ackCode;
+    await post(waiterToken, `/api/staff/rounds/${round.id}/verify`).expect(404); // the no-scan shortcut no longer exists
+    await post(waiterToken, '/api/staff/rounds/ack', { code, roundId: round.id }).expect(409); // customer has not confirmed yet
     await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
-    await verify(round.id, managerToken).expect(403);
-    await owner.post(`/api/staff/rounds/${round.id}/verify`).send({}).expect(403); // customers can't
-    await verify('nope').expect(404);
+    await post(waiterToken, '/api/staff/rounds/ack', { code, roundId: 'some-other-batch' }).expect(409); // belongs to a different batch
     const before = await logCount();
-    await verify(round.id).expect(200);
+    await post(waiterToken, '/api/staff/rounds/ack', { code, roundId: round.id }).expect(200); // the scan
     expect((await logCount()) - before).toBe(1);
-    expect((await prisma.auditLog.findFirst({ where: { action: 'ROUND_ACKNOWLEDGED' } })).data.manual).toBe(true);
-    await verify(round.id).expect(409); // only once
+    expect((await prisma.auditLog.findFirst({ where: { action: 'ROUND_ACKNOWLEDGED' } })).data.manual).toBeUndefined();
     expect((await owner.get('/api/session/bill')).body.total).toBe(25000);
-    const staffView = (await request(app).get(`/api/staff/bookings/${booking}`).set(auth(waiterToken))).body.tab;
-    expect(staffView.rounds[0].ackedAt).toBeTruthy();
+  });
+
+  it('manager override (customer phone lost): reason mandatory, logged as manual, waiter cannot', async () => {
+    const { owner, item } = await openTab();
+    const round = (await owner.get('/api/session/current')).body.tab.rounds[0];
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await post(waiterToken, `/api/admin/rounds/${round.id}/verify`, { reason: 'phone lost' }).expect(403);
+    await post(managerToken, `/api/admin/rounds/${round.id}/verify`, {}).expect(400);
+    await post(managerToken, `/api/admin/rounds/${round.id}/verify`, { reason: 'x' }).expect(400);
+    await post(managerToken, `/api/admin/rounds/${round.id}/verify`, { reason: 'customer phone lost' }).expect(200);
+    const log = await prisma.auditLog.findFirst({ where: { action: 'ROUND_ACKNOWLEDGED' } });
+    expect(log.data).toMatchObject({ manual: true, reason: 'customer phone lost' });
+    await post(managerToken, `/api/admin/rounds/${round.id}/verify`, { reason: 'again please' }).expect(409);
   });
 
   it('waiter can re-show a join QR for a started tab; a new phone only becomes a pending member', async () => {
@@ -654,5 +663,73 @@ describe('customer page shows what the waiter entered; smart join by owner invit
     await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
     expect((await guest.get('/api/session/current')).body.tab.pending).toBeUndefined();
     expect(await prisma.member.count({ where: { sessionId: (await prisma.session.findFirst()).id } })).toBe(2);
+  });
+});
+
+describe('collusion detection and customer alerts', () => {
+  it('one phone owning 3+ of a waiter\'s tabs, with instant confirms, is flagged on the session list and in the waiter report', async () => {
+    const phone = device(); // the "friend"
+    const sessions = [];
+    for (const seatNo of [1, 3, 4]) {
+      const b = seatNo === 1 ? booking : (await seat(table.id, [seatNo])).body.id;
+      await addDraft({ menuItemId: menu.id, qty: 1 }, waiterToken, b);
+      const { token } = (await sendRound(b)).body;
+      await phone.post(`/api/r/${token}/scan`).send({}).expect(200);
+      const item = await prisma.orderItem.findFirst({ where: { round: { bookingId: b } } });
+      await phone.post(`/api/items/${item.id}/confirm`).send({}).expect(200); // instant: well under 12s
+      sessions.push(b);
+    }
+    const list = (await request(app).get('/api/admin/sessions').set(auth(managerToken)).expect(200)).body.sessions;
+    expect(list).toHaveLength(3);
+    for (const s of list) expect(s.flags).toEqual(expect.arrayContaining(['REPEAT_OWNER_DEVICE', 'FAST_CONFIRM']));
+    expect(list[0].ownerDeviceId).toBeUndefined(); // the device id never leaves the server
+
+    const w = (await request(app).get('/api/admin/reports/waiters').set(auth(managerToken))).body.waiters.find((x) => x.name === 'Ravi');
+    expect(w.repeatOwnerDevices).toBe(1);
+    expect(w.fastConfirms).toBe(3);
+    expect(w.flagged).toBe(true);
+    const d = (await request(app).get(`/api/admin/sessions/${list[0].id}/bill`).set(auth(managerToken))).body;
+    expect(d.flags).toContain('REPEAT_OWNER_DEVICE');
+  });
+
+  it('an ordinary single tab is not flagged', async () => {
+    await openTab();
+    const s = (await request(app).get('/api/admin/sessions').set(auth(managerToken))).body.sessions[0];
+    expect(s.flags).not.toContain('REPEAT_OWNER_DEVICE');
+    expect(s.reports).toBe(0);
+  });
+
+  it('any member, even one waiting for approval, can report a problem; manager sees it; staff/no-cookie cannot', async () => {
+    const { owner, token } = await openTab();
+    const guest = device();
+    await guest.post(`/api/r/${token}/scan`).send({}).expect(202); // pending
+    await guest.post('/api/session/report').send({ note: 'host is not my friend' }).expect(200);
+    await guest.post('/api/session/report').send({}).expect(200); // idempotent within 5 min
+    expect(await prisma.auditLog.count({ where: { action: 'CUSTOMER_REPORT' } })).toBe(1);
+    await owner.post('/api/session/report').send({ extra: 1 }).expect(400);
+    await device().post('/api/session/report').send({}).expect(401);
+    await post(waiterToken, '/api/session/report').expect(403);
+    const s = (await request(app).get('/api/admin/sessions').set(auth(managerToken))).body.sessions[0];
+    expect(s.reports).toBe(1);
+  });
+
+  it('the customer sees an activity feed: joins, who confirmed, rejects, new batches', async () => {
+    const { owner, token, item } = await openTab();
+    const guest = device();
+    await guest.post(`/api/r/${token}/scan`).send({}).expect(202);
+    let act = (await owner.get('/api/session/current')).body.tab.activity;
+    expect(act[0]).toMatchObject({ type: 'JOIN_REQ', mine: false });
+    const pend = (await owner.get('/api/session/current')).body.tab.pendingMembers[0];
+    await owner.post(`/api/members/${pend.id}/approve`).send({}).expect(200);
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await addDraft(); await sendRound(); // direct batch
+    await guest.post(`/api/items/${(await prisma.orderItem.findFirst({ where: { status: 'PENDING' } })).id}/dispute`).send({}).expect(200);
+    act = (await guest.get('/api/session/current')).body.tab.activity;
+    const types = act.map((a) => a.type);
+    expect(types).toEqual(expect.arrayContaining(['JOINED', 'CONFIRMED', 'BATCH', 'REJECTED']));
+    expect(act.find((a) => a.type === 'BATCH').by).toBe('Ravi');
+    expect(act.find((a) => a.type === 'REJECTED').mine).toBe(true); // the guest did that one
+    expect(act.find((a) => a.type === 'CONFIRMED').mine).toBe(false); // the owner did
+    expect((await guest.get('/api/session/current')).body.tab.pending).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db.js';
-import { asyncHandler } from '../errors.js';
+import { HttpError, asyncHandler } from '../errors.js';
 import { blockStaffDevice, requireCustomer, requireCustomerOrCreate } from '../middleware/requireCustomer.js';
 import * as sessions from '../services/sessionService.js';
 import { claimRound } from '../services/roundService.js';
@@ -97,6 +97,15 @@ router.post('/session/close', requireCustomer, asyncHandler(async (req, res) => 
   const owner = await sessions.requireMembership(req.deviceId, { owner: true });
   await sessions.closeSession({ type: 'CUSTOMER', id: owner.id, label: owner.name }, owner.sessionId, 'CUSTOMER_REPORTED');
   await publishSession(owner.sessionId);
+  res.json({ ok: true });
+}));
+
+router.post('/session/report', requireCustomer, asyncHandler(async (req, res) => {
+  const { note } = z.object({ note: z.string().trim().max(200).optional() }).strict().parse(req.body ?? {});
+  const m = await sessions.findMembership(req.deviceId); // any member, approved or not
+  if (!m) throw new HttpError(404, 'No active tab');
+  await sessions.reportProblem(m, note);
+  await publishSession(m.sessionId); // refreshes the manager's Sessions page
   res.json({ ok: true });
 }));
 

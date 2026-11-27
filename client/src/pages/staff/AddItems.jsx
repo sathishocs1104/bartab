@@ -5,6 +5,7 @@ import { staffApi } from '../../lib/api.js';
 import { CATEGORY_ICON, iconFor, rupees, timeOf } from '../../lib/format.js';
 import { useLive, useStaff } from '../../components/StaffContext.jsx';
 import { ErrorToast, Sheet, StatusBadge } from '../../components/ui.jsx';
+import CodeScanner from '../../components/CodeScanner.jsx';
 
 export default function AddItems() {
   const { bookingId } = useParams();
@@ -18,6 +19,7 @@ export default function AddItems() {
   const [pick, setPick] = useState(null);
   const [qty, setQty] = useState(1);
   const [qrToken, setQrToken] = useState(null);
+  const [verifying, setVerifying] = useState(null); // the batch whose customer code is being scanned
   const [qrJoin, setQrJoin] = useState(false); // true = re-showing the tab's join QR (customer lost it)
   const [voiding, setVoiding] = useState(null);
   const [noting, setNoting] = useState(null);
@@ -67,7 +69,8 @@ export default function AddItems() {
   const [paying, setPaying] = useState(false);
   const [escaping, setEscaping] = useState(false);
   const [escReason, setEscReason] = useState('');
-  const verifyBatch = (roundId) => run(async () => { await staffApi.post(`/staff/rounds/${roundId}/verify`); setFlash('✓ Batch verified'); setTimeout(() => setFlash(''), 1800); await load(); });
+  // Verify = the customer's own code, scanned (camera) or typed. Bound to this batch: another batch's code is refused.
+  const verifyWithCode = (code) => { if (!busy) run(async () => { await staffApi.post('/staff/rounds/ack', { code, roundId: verifying.id }); setVerifying(null); setFlash('✓ Batch verified'); setTimeout(() => setFlash(''), 1800); await load(); }); };
   const markEscaped = () => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/escaped`, { reason: escReason.trim() }); nav('/staff'); });
   const closeTab = (method) => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/close`, { method }); nav('/staff'); });
   const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
@@ -149,7 +152,7 @@ export default function AddItems() {
                 <div className="text-sm font-semibold uppercase tracking-widest text-white/75">Batch {r.n} · {timeOf(r.claimedAt)}</div>
                 {r.ackedAt ? <span className="chip border-mint/40 bg-mint/10 text-mint">✓ Verified</span>
                   : pendingN > 0 ? <span className="chip border-amber-glow/50 bg-amber-glow/10 text-amber-glow">{pendingN} not confirmed yet</span>
-                  : <button className="btn-green !w-auto !min-h-[44px] !px-4 !text-base" disabled={busy} onClick={() => verifyBatch(r.id)}>✓ Verify</button>}
+                  : <button className="btn-green !w-auto !min-h-[44px] !px-4 !text-base" disabled={busy} onClick={() => setVerifying(r)}>📷 Verify</button>}
               </div>
               {list.map((i) => (
                 <div key={i.id} className="glass mb-3 rounded-3xl p-4 animate-rise">
@@ -247,6 +250,11 @@ export default function AddItems() {
         </div>
       </Sheet>
 
+      <Sheet open={!!verifying} onClose={() => setVerifying(null)} title={verifying ? `Verify · Batch ${verifying.n}` : ''}>
+        <p className="mb-3 text-sm text-white/85">Scan the QR on the customer's phone, or type the 6-digit code shown there. The customer's page shows it once every item is confirmed.</p>
+        {verifying && <CodeScanner busy={busy} onCode={verifyWithCode} />}
+      </Sheet>
+
       <Sheet open={escaping} onClose={() => setEscaping(false)} title="Customer left without paying">
         <p className="mb-3 text-white/85">This closes the tab and frees the seats. Confirmed items <b className="text-white">{tab && rupees(tab.totals.confirmedTotal)}</b> are recorded as <b className="text-rose-glow">unpaid</b> and the manager is notified in the log.</p>
         <div className="mb-3 flex flex-wrap gap-2">
@@ -278,7 +286,7 @@ export default function AddItems() {
         <button className="btn-primary" disabled={busy || !text.trim()} onClick={submitNote}>Save note</button>
       </Sheet>
 
-      {flash && <div className="fixed left-1/2 top-6 z-[90] -translate-x-1/2 rounded-full bg-mint px-5 py-3 font-bold text-[#04140d] shadow-xl animate-rise">{flash}</div>}
+      {flash && <div className="fixed inset-x-0 top-6 z-[90] mx-auto w-fit max-w-[92vw] rounded-full bg-mint px-5 py-3 font-bold text-[#04140d] shadow-xl animate-rise">{flash}</div>}
       <ErrorToast message={err} onDone={() => setErr('')} />
     </div>
   );

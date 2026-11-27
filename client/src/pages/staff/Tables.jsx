@@ -118,7 +118,7 @@ export default function Tables() {
       <Sheet open={scan} onClose={() => setScan(false)} title="Verify customer's confirmed order">
         <CodeScanner busy={busy} onCode={verify} />
       </Sheet>
-      {msg && <div className="fixed left-1/2 top-6 z-[80] -translate-x-1/2 rounded-full bg-mint px-5 py-3 font-bold text-[#04140d] shadow-xl animate-rise">{msg}</div>}
+      {msg && <div className="fixed inset-x-0 top-6 z-[80] mx-auto w-fit max-w-[92vw] rounded-full bg-mint px-5 py-3 font-bold text-[#04140d] shadow-xl animate-rise">{msg}</div>}
       <ErrorToast message={err} onDone={() => setErr('')} />
     </div>
   );

@@ -5,6 +5,7 @@ import { api } from '../../lib/api.js';
 import { rupees, timeOf } from '../../lib/format.js';
 import { useT } from '../../lib/i18n.jsx';
 import { useTab } from '../../components/CustomerContext.jsx';
+import ReportButton from '../../components/ReportButton.jsx';
 import TotalHeader from '../../components/TotalHeader.jsx';
 import ItemCard from '../../components/ItemCard.jsx';
 import { Aurora, ErrorToast, OfflineBanner, Sheet, Spinner } from '../../components/ui.jsx';
@@ -48,6 +49,7 @@ export default function TabPage() {
   const [err, setErr] = useState('');
   const [review, setReview] = useState(false);
   const [invite, setInvite] = useState(null);
+  const [dismissed, setDismissed] = useState(() => new Set());
   const { queued, queue, undo } = useUndoable(setErr);
 
   // Bill requested (by the owner) -> everyone is taken to the overall bill. Only on the transition, so "Back to tab" still works.
@@ -71,6 +73,8 @@ export default function TabPage() {
   const decideVoid = (item, approve) => api.post(`/items/${item.id}/void-decision`, { approve }).catch((e) => setErr(e.message));
   const approveMember = (id) => api.post(`/members/${id}/approve`).catch((e) => setErr(e.message));
   const billing = session.status === 'BILLING';
+  const alerts = (tab.activity || []).filter((a) => !a.mine && ['JOINED', 'VOID_ASK'].includes(a.type) && Date.now() - new Date(a.at) < 120_000 && !dismissed.has(a.id));
+  const actText = (a) => t(`a_${a.type}`, { by: a.by, n: String(a.n ?? ''), name: a.name ?? '' });
   const newestRound = tab.rounds[tab.rounds.length - 1]?.id;
   const openInvite = () => api.post('/session/invite').then(setInvite).catch((e) => setErr(e.message));
 
@@ -94,6 +98,13 @@ export default function TabPage() {
 
       <main className="mx-auto grid max-w-5xl gap-5 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="space-y-3">
+          {alerts.map((a) => (
+            <div key={a.id} className="glass flex items-center gap-3 rounded-3xl border border-amber-glow/60 bg-amber-glow/10 p-4 animate-rise" role="alert">
+              <div className="text-2xl">⚠️</div>
+              <div className="flex-1 font-semibold">{actText(a)}</div>
+              <button className="min-h-[44px] rounded-xl bg-white/10 px-3 text-sm font-semibold" onClick={() => setDismissed((d) => new Set(d).add(a.id))}>{t('dismiss')}</button>
+            </div>
+          ))}
           {tab.pendingMembers.map((m) => (
             <div key={m.id} className="glass flex items-center gap-3 rounded-3xl border border-violet-400/40 p-4 animate-rise">
               <div className="text-3xl">🙋</div>
@@ -139,6 +150,20 @@ export default function TabPage() {
               </div>
             );
           })}
+          {tab.activity?.length > 0 && (
+            <details className="glass rounded-3xl p-4">
+              <summary className="cursor-pointer text-sm font-semibold uppercase tracking-widest text-white/80">{t('activity')}</summary>
+              <ul className="mt-3 space-y-2">
+                {tab.activity.slice(0, 8).map((a) => (
+                  <li key={a.id} className="flex items-start justify-between gap-3 text-sm text-white/90">
+                    <span>{actText(a)}{a.mine && <span className="ml-1 text-white/60">({t('you')})</span>}</span>
+                    <span className="shrink-0 text-white/60">{timeOf(a.at)}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <div className="text-center"><ReportButton /></div>
         </section>
 
         <aside className="hidden lg:block">

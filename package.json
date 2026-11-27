@@ -1,5 +1,5 @@
 {
-  "name": "bartab-verify",
+  "name": "easy-bar",
   "private": true,
   "type": "module",
   "workspaces": ["client", "server"],

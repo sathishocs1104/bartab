@@ -31,7 +31,7 @@ export default function Login() {
       <form onSubmit={submit} className="glass w-full max-w-sm space-y-4 rounded-4xl p-7 animate-rise">
         <div className="text-center">
           <div className="text-6xl">🍸</div>
-          <h1 className="mt-2 text-3xl font-black gradient-text">BarTab Staff</h1>
+          <h1 className="mt-2 text-3xl font-black gradient-text">Easy Bar Staff</h1>
           <p className="text-sm text-white/70">Sign in with your name and PIN</p>
         </div>
         <input className="input" placeholder="Name" autoCapitalize="words" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />

@@ -6,7 +6,9 @@ import { audit } from '../services/audit.js';
 import { requireManager } from '../middleware/requireStaff.js';
 import * as items from '../services/itemService.js';
 import * as sessions from '../services/sessionService.js';
+import * as rounds from '../services/roundService.js';
 import { computeBill, totals } from '../services/billService.js';
+import { fastConfirmCounts, flagsFor, repeatOwnerCounts, reportCounts, REPEAT_OWNER_MIN } from '../services/detectionService.js';
 import * as tableService from '../services/tableService.js';
 import { publishSession, publishStaff } from '../socket/index.js';
 
@@ -41,6 +43,13 @@ router.post('/admin/sessions/:id/reset', ...requireManager, asyncHandler(async (
   res.json({ ok: true });
 }));
 
+router.post('/admin/rounds/:id/verify', ...requireManager, asyncHandler(async (req, res) => {
+  const { reason: why } = z.object({ reason: z.string().trim().min(3).max(200) }).strict().parse(req.body);
+  const round = await rounds.verifyRoundByManager({ id: req.staff.id }, req.params.id, why);
+  await publishSession(round.sessionId);
+  res.json({ ok: true });
+}));
+
 router.post('/admin/sessions/:id/escaped', ...requireManager, asyncHandler(async (req, res) => {
   const { reason: why } = z.object({ reason: z.string().trim().min(3).max(200) }).strict().parse(req.body);
   await sessions.closeAsEscaped({ type: 'MANAGER', id: req.staff.id, label: req.staff.name }, req.params.id, why);
@@ -70,8 +79,11 @@ router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) =
   if (q.status) where.status = q.status === 'ACTIVE' ? { in: ['OPEN', 'BILLING'] } : q.status;
   if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00`).getTime() + 86_400_000) }) };
   const rows = await prisma.session.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100, include: { table: true, booking: true, items: true, members: true } });
+  const ids = rows.map((s) => s.id);
+  const [fast, repeat, reports] = await Promise.all([fastConfirmCounts(ids), repeatOwnerCounts(14), reportCounts(ids)]);
   res.json({
     sessions: rows.map((s) => ({
+      flags: flagsFor(s, { fast, repeat }), reports: reports[s.id] || 0,
       id: s.id, table: s.table.name, tableId: s.tableId, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
       status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
       members: s.members.filter((m) => m.approved).length, totals: totals(s.items),
@@ -90,7 +102,9 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
   const staff = await prisma.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { id: true, name: true } });
   const who = Object.fromEntries(staff.map((x) => [x.id, x.name]));
   const bill = computeBill(s.items, s.members.filter((m) => m.approved).length);
+  const [fast, repeat, reports] = await Promise.all([fastConfirmCounts([s.id]), repeatOwnerCounts(14), reportCounts([s.id])]);
   res.json({
+    flags: flagsFor(s, { fast, repeat }), reports: reports[s.id] || 0,
     session: {
       id: s.id, table: s.table.name, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
       status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
@@ -98,7 +112,7 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
     },
     bill: { lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember },
     notBilled: s.items.filter((i) => i.status !== 'CONFIRMED').map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status })),
-    batches: s.rounds.map((r, n) => ({ n: n + 1, claimedAt: r.claimedAt, verifiedAt: r.ackedAt, items: s.items.filter((i) => i.roundId === r.id).map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status, by: who[i.addedByStaffId] || '—', note: i.waiterNote })) })),
+    batches: s.rounds.map((r, n) => ({ id: r.id, n: n + 1, claimedAt: r.claimedAt, verifiedAt: r.ackedAt, items: s.items.filter((i) => i.roundId === r.id).map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status, by: who[i.addedByStaffId] || '—', note: i.waiterNote })) })),
   });
 }));
 
@@ -108,9 +122,12 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
   const since = new Date(Date.now() - q.days * 86_400_000);
   const [staff, items, logs] = await Promise.all([
     prisma.staff.findMany({ where: { role: 'WAITER' }, select: { id: true, name: true } }),
-    prisma.orderItem.findMany({ where: { createdAt: { gte: since }, NOT: { sessionId: null } }, select: { id: true, addedByStaffId: true, qty: true, priceSnapshot: true, status: true } }),
+    prisma.orderItem.findMany({ where: { createdAt: { gte: since }, NOT: { sessionId: null } }, select: { id: true, sessionId: true, addedByStaffId: true, qty: true, priceSnapshot: true, status: true } }),
     prisma.auditLog.findMany({ where: { createdAt: { gte: since }, action: { in: ['ITEM_DISPUTED', 'ITEM_VOID_REQUESTED', 'SESSION_ESCAPED', 'ROUND_ACKNOWLEDGED'] } }, select: { action: true, actorId: true, data: true } }),
   ]);
+  const sessionIds = [...new Set(items.map((i) => i.sessionId))];
+  const [sess, fast] = await Promise.all([prisma.session.findMany({ where: { id: { in: sessionIds } }, select: { id: true, ownerDeviceId: true } }), fastConfirmCounts(sessionIds)]);
+  const sessionOwner = Object.fromEntries(sess.map((x) => [x.id, x.ownerDeviceId]));
   const byItem = Object.fromEntries(items.map((i) => [i.id, i.addedByStaffId]));
   const rows = staff.map((w) => {
     const mine = items.filter((i) => i.addedByStaffId === w.id);
@@ -123,7 +140,12 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
       voidRequests: logs.filter((l) => l.action === 'ITEM_VOID_REQUESTED' && l.actorId === w.id).length,
       escapedTabs: escaped, manualVerifies: logs.filter((l) => l.action === 'ROUND_ACKNOWLEDGED' && l.actorId === w.id && l.data?.manual).length,
     };
-    return { ...row, flagged: (mine.length >= 5 && rejectRate >= 0.2) || escaped >= 2 };
+    const mySessions = [...new Set(items.filter((i) => i.addedByStaffId === w.id).map((i) => i.sessionId))];
+    const owners = {};
+    for (const sid of mySessions) { const od = sessionOwner[sid]; if (od) owners[od] = (owners[od] || 0) + 1; }
+    const repeatOwnerDevices = Object.values(owners).filter((n) => n >= REPEAT_OWNER_MIN).length;
+    const fastConfirms = mySessions.reduce((n, sid) => n + (fast[sid] || 0), 0);
+    return { ...row, repeatOwnerDevices, fastConfirms, flagged: (mine.length >= 5 && rejectRate >= 0.2) || escaped >= 2 || repeatOwnerDevices > 0 || fastConfirms >= 3 };
   });
   res.json({ days: q.days, waiters: rows });
 }));

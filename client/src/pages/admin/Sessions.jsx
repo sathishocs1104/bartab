@@ -7,6 +7,8 @@ import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 
 const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-white/10 text-white/70' };
 
+const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Batch confirmed within seconds' };
+
 export default function Sessions() {
   const [rows, setRows] = useState(null);
   const [tables, setTables] = useState([]);
@@ -29,6 +31,7 @@ export default function Sessions() {
   useEffect(() => { staffApi.get('/admin/tables').then((r) => setTables(r.tables)).catch(() => {}); }, []);
   useLive('tables:update', load);
   useEffect(() => { load(); }, [fTable, fStatus, fFrom, fTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const overrideVerify = (b) => { const reason = window.prompt('Reason (e.g. customer phone lost). The waiter normally verifies by scanning the customer code.'); if (reason && reason.trim().length >= 3) staffApi.post(`/admin/rounds/${b.id}/verify`, { reason: reason.trim() }).then(() => openBill(detail.session)).catch((e) => setErr(e.message)); };
   const openBill = (s) => staffApi.get(`/admin/sessions/${s.id}/bill`).then(setDetail).catch((e) => setErr(e.message));
 
   const [paying, setPaying] = useState(null);
@@ -63,6 +66,12 @@ export default function Sessions() {
                 <div className="text-3xl font-black">{s.table}</div>
                 <span className={`chip ${TONE[s.status]}`}>{s.status}</span>
               </div>
+              {(s.flags?.length > 0 || s.reports > 0) && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {s.flags.map((f) => <span key={f} className="chip border-amber-glow/60 bg-amber-glow/15 text-amber-glow">⚠ {FLAG_TEXT[f]}</span>)}
+                  {s.reports > 0 && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">🚩 {s.reports} customer report{s.reports > 1 ? 's' : ''}</span>}
+                </div>
+              )}
               <div className="mt-1 text-sm text-white/70">Seats {s.seats.join(', ') || '—'} · Started {timeOf(s.createdAt)} · 👥 {s.members}</div>
               {(s.customerName || s.customerPhone) && <div className="text-sm text-white/80">👤 {s.customerName || 'Guest'}{s.customerPhone ? ` · 📞 ${s.customerPhone}` : ''}</div>}
               <div className="mt-3 text-3xl font-extrabold gradient-text">{rupees(s.totals.confirmedTotal)}</div>
@@ -85,6 +94,13 @@ export default function Sessions() {
       <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail && `Bill · ${detail.session.table}${detail.session.seats.length ? ` · Seat ${detail.session.seats.join(', ')}` : ''}`}>
         {detail && (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+            {(detail.flags?.length > 0 || detail.reports > 0) && (
+              <div className="rounded-2xl border border-amber-glow/50 bg-amber-glow/10 p-3 text-sm">
+                <div className="mb-1 font-bold text-amber-glow">Needs a look</div>
+                {detail.flags.map((f) => <div key={f}>⚠ {FLAG_TEXT[f]}</div>)}
+                {detail.reports > 0 && <div>🚩 {detail.reports} report(s) from customers at this table — see the audit trail for notes.</div>}
+              </div>
+            )}
             <div className="text-sm text-white/80">
               {detail.session.customerName && <>👤 {detail.session.customerName} </>}{detail.session.customerPhone && <>📞 {detail.session.customerPhone} </>}
               <div>Opened {new Date(detail.session.createdAt).toLocaleString()}{detail.session.closedAt && <> · Closed {new Date(detail.session.closedAt).toLocaleString()}</>}</div>
@@ -107,7 +123,7 @@ export default function Sessions() {
               <div className="mb-1 text-sm font-semibold uppercase tracking-widest text-white/75">Batches</div>
               {detail.batches.map((b) => (
                 <div key={b.n} className="mb-2 rounded-2xl bg-white/[0.05] p-3 text-sm">
-                  <div className="mb-1 font-semibold">Batch {b.n} · {timeOf(b.claimedAt)}{b.verifiedAt ? ' · ✓ waiter verified' : ''}</div>
+                  <div className="mb-1 flex items-center justify-between gap-2 font-semibold"><span>Batch {b.n} · {timeOf(b.claimedAt)}{b.verifiedAt ? ' · ✓ verified' : ''}</span>{!b.verifiedAt && ['OPEN', 'BILLING'].includes(detail.session.status) && <button className="chip min-h-[36px] border-white/25 bg-white/10 px-3 text-xs text-white" onClick={() => overrideVerify(b)}>Override verify</button>}</div>
                   {b.items.map((i, k) => <div key={k} className="flex justify-between text-white/85"><span>{i.qty} × {i.name}{i.note ? ` (${i.note})` : ''} <span className="text-white/60">· {i.by}</span></span><span>{i.status.replace('_', ' ').toLowerCase()}</span></div>)}
                 </div>
               ))}

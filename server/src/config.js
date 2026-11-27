@@ -25,5 +25,5 @@ export const config = {
   jwtSecret: jwtSecret || 'dev-secret-change-me',
   cookieSecure: process.env.COOKIE_SECURE === 'true',
   upiId: upiId || 'bartab@upi',
-  upiName: process.env.UPI_NAME || 'BarTab',
+  upiName: process.env.UPI_NAME || 'Easy Bar',
 };

@@ -71,7 +71,7 @@ export function ErrorToast({ message, onDone }) {
   }, [message, onDone]);
   if (!message) return null;
   return (
-    <div className="fixed left-1/2 -translate-x-1/2 bottom-28 z-[80] w-[min(92vw,420px)] animate-rise">
+    <div className="fixed inset-x-0 top-20 z-[95] mx-auto w-[min(92vw,420px)] animate-rise">
       <div className="glass-strong rounded-2xl px-4 py-3 text-rose-glow font-semibold text-center">{message}</div>
     </div>
   );

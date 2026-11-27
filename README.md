@@ -1,11 +1,11 @@
-# BarTab Verify — local run
+# Easy Bar — local run
 
 ```bash
 npm install
 npm run db:up      # Postgres in Docker (port 5433)
 npm run db:setup   # schema + seed
 npm run dev        # API :4100 + web :5173 (LAN-reachable for phones)
-npm test           # 17 vitest/supertest tests against bartab_test DB
+npm test           # vitest/supertest tests against bartab_test DB
 ```
 
 Logins: waiter `Venky / 1234`, manager `Admin / 9999`.
@@ -57,6 +57,7 @@ Plans in `render.yaml` are paid (always-on web, persistent DB) — the free tier
 - Only items the customer confirmed are billed; "Confirm all" first shows every item + total (new batch items tagged NEW).
 - A phone that ever logged in as staff is blocked from scanning order/invite QRs (a waiter can't pose as the customer).
   `ALLOW_STAFF_SCAN=true` (dev/demo only, ignored in production) lets one browser be both for testing.
+- A batch is verified ONLY by scanning/typing the customer's own code (bound to that batch). No waiter shortcut; manager can override with a reason (customer phone lost).
 - Manager → Audit → **Waiter report**: items added, % rejected by customers, voids, escaped tabs, manual verifies; flags outliers.
 - Customers see the name/mobile the waiter entered (mobile masked for non-owners).
 - Friends join instantly by scanning the **owner's** "Invite friends" QR (10 min, max 5); waiter-QR joins still need owner approval.
@@ -65,3 +66,10 @@ Plans in `render.yaml` are paid (always-on web, persistent DB) — the free tier
 `.devcontainer/` auto-starts everything on every (re)start: Postgres, schema, seed, `npm run dev` (log: `/tmp/bartab-dev.log`).
 After "Restart codespace": wait ~1 min, then Ports -> 5173 -> Port Visibility -> Public. Idle timeout can be raised to 4h at
 github.com/settings/codespaces. This is for demos only; use the Render deploy for real customers.
+
+## Collusion detection (waiter + accomplice) — no SMS
+Flags only point the manager at a tab/waiter; nothing is blocked. Manager → Sessions (flag chips) and Audit → Waiter report.
+- **Same phone started 3+ tabs** in 14 days (a "friend" who keeps owning the waiter's tabs).
+- **Batch confirmed within 12 s** of reaching the customer (blind confirm).
+- **Customer reports**: any member (even one waiting for approval) can tap "Report a problem"; the waiting screen shows who the host is.
+- Customers see an **Activity** feed (joins, who confirmed, rejects, new batches) and an alert when someone joins their tab.

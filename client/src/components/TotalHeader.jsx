@@ -1,10 +1,12 @@
 import { useT } from '../lib/i18n.jsx';
 import { rupees } from '../lib/format.js';
 import { LangToggle, useCountUp } from './ui.jsx';
+import { useTab } from './CustomerContext.jsx';
 
 // Pinned at the top of every customer screen: "₹2,340 · 7 items".
 export default function TotalHeader({ tab, onInvite }) {
   const { t } = useT();
+  const { voiceOn, toggleVoice } = useTab();
   const { confirmedTotal, confirmedCount, pendingTotal, pendingCount } = tab.totals;
   const shown = useCountUp(confirmedTotal);
   return (
@@ -12,7 +14,10 @@ export default function TotalHeader({ tab, onInvite }) {
       <div className="glass mx-auto max-w-5xl rounded-3xl px-4 py-3 sm:rounded-4xl sm:px-5 sm:py-4">
         <div className="flex items-center justify-between gap-2">
           <span className="chip border-violet-400/40 bg-violet-400/10 text-violet-200">🪑 {t('table')} {tab.session.table}{tab.session.seats?.length ? ` · ${t('seat')} ${tab.session.seats.join(', ')}` : ''}</span>
-          <LangToggle />
+          <div className="flex items-center gap-2">
+            <button onClick={toggleVoice} aria-label={voiceOn ? t('voiceOn') : t('voiceOff')} aria-pressed={voiceOn} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/10 text-lg">{voiceOn ? '🔊' : '🔇'}</button>
+            <LangToggle />
+          </div>
         </div>
         {(tab.booking?.name || tab.booking?.phone || onInvite) && (
           <div className="mt-2 flex items-center justify-between gap-2">
