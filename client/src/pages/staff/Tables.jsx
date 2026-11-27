@@ -4,6 +4,7 @@ import { staffApi } from '../../lib/api.js';
 import { useLive } from '../../components/StaffContext.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 import CodeScanner from '../../components/CodeScanner.jsx';
+import Select from '../../components/Select.jsx';
 
 const Count = ({ n, label, cls }) => n > 0 && <span className={`chip ${cls}`}>{n} {label}</span>;
 
@@ -148,10 +149,13 @@ export default function Tables() {
             })}
 
             {tables.some((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0) && (
-              <select className="input !min-h-[48px] !text-base" value="" onChange={(e) => addTable(e.target.value)}>
-                <option value="">＋ Add another table (big group)…</option>
-                {tables.filter((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0).map((t) => <option key={t.id} value={t.id}>{t.name} · {freeSeatsOf(t).length} free</option>)}
-              </select>
+              <Select
+                value=""
+                onChange={addTable}
+                placeholder="＋ Add another table (big group)…"
+                ariaLabel="Add another table"
+                options={tables.filter((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0).map((t) => ({ value: t.id, label: t.name, hint: `${freeSeatsOf(t).length} free` }))}
+              />
             )}
 
             <label className="flex min-h-[52px] items-center gap-3 rounded-2xl bg-white/[0.06] px-3 font-semibold">

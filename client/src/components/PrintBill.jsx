@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../lib/api.js';
 import { layoutLabel, rupees } from '../lib/format.js';
 import { Sheet } from './ui.jsx';
+import Select from './Select.jsx';
 
 const FORMATS = {
   '80': { label: '80 mm thermal receipt', page: '80mm auto', margin: '3mm', cls: 'receipt-80' },
@@ -82,9 +83,7 @@ export default function PrintBill({ sessionId, open, onClose, title = 'Print bil
         {note && <p className="mb-3 rounded-2xl bg-mint/15 px-3 py-2 font-semibold text-mint">{note}</p>}
         {err && <p className="mb-3 text-rose-glow">{err}</p>}
         <label className="mb-1 block text-sm font-semibold text-white/80">Paper / printer type</label>
-        <select className="input mb-3 !text-base" value={format} onChange={(e) => setFormat(e.target.value)}>
-          {Object.entries(FORMATS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
-        </select>
+        <Select className="mb-3" ariaLabel="Paper type" value={format} onChange={setFormat} options={Object.entries(FORMATS).map(([k, f]) => ({ value: k, label: f.label }))} />
         <div className="mb-3 max-h-[42vh] overflow-auto rounded-2xl bg-white p-3">
           {bill ? <div className="mx-auto w-fit"><Receipt bill={bill} format={format} /></div> : <div className="py-8 text-center text-gray-500">Loading…</div>}
         </div>

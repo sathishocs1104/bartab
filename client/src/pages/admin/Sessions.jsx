@@ -5,6 +5,7 @@ import { layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive } from '../../components/StaffContext.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 import PrintBill from '../../components/PrintBill.jsx';
+import Select from '../../components/Select.jsx';
 
 const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-white/10 text-white/70' };
 
@@ -51,13 +52,8 @@ export default function Sessions() {
       <section>
         <PageHeader title="Sessions" subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)." />
         <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4">
-          <select className="input !text-base" value={fTable} onChange={(e) => setFTable(e.target.value)}>
-            <option value="">All tables</option>
-            {tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-          <select className="input !text-base" value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
-            <option value="">Any status</option><option value="ACTIVE">Active</option><option value="CLOSED">Closed (history)</option><option value="ESCAPED">Escaped (unpaid)</option>
-          </select>
+          <Select ariaLabel="Table" value={fTable} onChange={setFTable} placeholder="All tables" options={[{ value: '', label: 'All tables' }, ...tables.map((t) => ({ value: t.id, label: t.name }))]} />
+          <Select ariaLabel="Status" value={fStatus} onChange={setFStatus} options={[{ value: '', label: 'Any status' }, { value: 'ACTIVE', label: 'Active' }, { value: 'CLOSED', label: 'Closed (history)' }, { value: 'ESCAPED', label: 'Escaped (unpaid)' }]} />
           <input className="input !text-base" type="date" aria-label="From" value={fFrom} onChange={(e) => setFFrom(e.target.value)} />
           <input className="input !text-base" type="date" aria-label="To" value={fTo} onChange={(e) => setFTo(e.target.value)} />
         </div>
