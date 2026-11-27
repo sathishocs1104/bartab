@@ -1,0 +1,29 @@
+import { useT } from '../lib/i18n.jsx';
+import { rupees } from '../lib/format.js';
+import { LangToggle, useCountUp } from './ui.jsx';
+
+// Pinned at the top of every customer screen: "₹2,340 · 7 items".
+export default function TotalHeader({ tab }) {
+  const { t } = useT();
+  const { confirmedTotal, confirmedCount, pendingTotal, pendingCount } = tab.totals;
+  const shown = useCountUp(confirmedTotal);
+  return (
+    <header className="sticky top-0 z-40 px-4 pt-safe pb-3">
+      <div className="glass mx-auto max-w-5xl rounded-3xl px-4 py-3 sm:rounded-4xl sm:px-5 sm:py-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="chip border-violet-400/40 bg-violet-400/10 text-violet-200">🪑 {t('table')} {tab.session.table}{tab.session.seats?.length ? ` · ${t('seat')} ${tab.session.seats.join(', ')}` : ''}</span>
+          <LangToggle />
+        </div>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+          <span className="text-4xl font-extrabold tracking-tight gradient-text sm:text-6xl">{rupees(shown)}</span>
+          <span className="text-base font-semibold text-white/80 sm:text-xl">· {confirmedCount} {confirmedCount === 1 ? t('item') : t('items')}</span>
+        </div>
+        {pendingCount > 0 && (
+          <div className="mt-1.5 inline-flex items-center gap-2 rounded-full bg-amber-glow/15 px-3 py-1 text-sm font-semibold text-amber-glow">
+            ● +{rupees(pendingTotal)} {t('awaiting')} ({pendingCount})
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}

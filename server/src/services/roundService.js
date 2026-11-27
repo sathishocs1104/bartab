@@ -1,0 +1,148 @@
+import crypto from 'node:crypto';
+import { prisma } from '../db.js';
+import { HttpError } from '../errors.js';
+import { audit } from './audit.js';
+
+const ACTIVE = ['OPEN', 'BILLING'];
+const TOKEN_TTL_MS = 3 * 60 * 60 * 1000;
+
+const lockKey = (tx, key) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+const bookingSession = (tx, bookingId) => tx.session.findUnique({ where: { bookingId } });
+
+async function loadBooking(tx, bookingId) {
+  const b = await tx.booking.findUnique({ where: { id: bookingId }, include: { table: true } });
+  if (!b) throw new HttpError(404, 'Booking not found');
+  if (b.status !== 'ACTIVE') throw new HttpError(409, 'This booking is closed');
+  return b;
+}
+
+// ---- Waiter side -----------------------------------------------------------------------------
+
+// Rule 5/6: only menuItemId+qty are accepted; name & price are snapshotted from the menu now.
+// Items sit in a DRAFT round (invisible to customers, not billable) until the customer claims it.
+export function addToRound(staff, bookingId, { menuItemId, qty }) {
+  return prisma.$transaction(async (tx) => {
+    await lockKey(tx, bookingId);
+    const booking = await loadBooking(tx, bookingId);
+    const session = await bookingSession(tx, bookingId);
+    if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session'); // rule 11
+    const menu = await tx.menuItem.findUnique({ where: { id: menuItemId } });
+    if (!menu || !menu.active) throw new HttpError(404, 'Menu item not available');
+
+    let round = await tx.round.findFirst({ where: { bookingId, status: 'DRAFT' } });
+    if (!round) round = await tx.round.create({ data: { tableId: booking.tableId, bookingId, createdByStaffId: staff.id } });
+    const item = await tx.orderItem.create({
+      data: { roundId: round.id, menuItemId, nameSnapshot: menu.name, priceSnapshot: menu.price, qty, addedByStaffId: staff.id },
+    });
+    await audit(tx, {
+      sessionId: session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'ITEM_ADDED',
+      data: { itemId: item.id, roundId: round.id, table: booking.table.name, seats: booking.seats, name: menu.name, price: menu.price, qty },
+    });
+    return item;
+  });
+}
+
+async function newAckCode(tx) {
+  // 6 digits; unique among unacknowledged rounds so the waiter's scan is unambiguous.
+  for (let i = 0; i < 20; i++) {
+    const c = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    if (!(await tx.round.findFirst({ where: { ackCode: c, ackedAt: null } }))) return c;
+  }
+  throw new HttpError(500, 'Could not allocate a code, try again');
+}
+
+/**
+ * "Send to customer".
+ *  - tab already OPEN  -> the batch goes straight onto the customer's tab (items stay PENDING until the owner confirms).
+ *  - no tab yet        -> freezes the draft and mints the one-time QR; only the customer's scan can start the session (rule 1).
+ */
+export function sendRound(staff, bookingId) {
+  return prisma.$transaction(async (tx) => {
+    await lockKey(tx, bookingId);
+    await loadBooking(tx, bookingId);
+    const round = await tx.round.findFirst({ where: { bookingId, status: 'DRAFT' }, include: { items: true } });
+    if (!round || round.items.length === 0) throw new HttpError(409, 'Nothing to send');
+    const session = await bookingSession(tx, bookingId);
+    if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session');
+
+    if (session?.status === 'OPEN') {
+      await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { sessionId: session.id } });
+      await tx.round.update({ where: { id: round.id }, data: { status: 'CLAIMED', sessionId: session.id, sentAt: new Date(), claimedAt: new Date(), ackCode: await newAckCode(tx) } });
+      await audit(tx, { sessionId: session.id, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_SENT', data: { roundId: round.id, items: round.items.length, direct: true } });
+      return { round, released: true, sessionId: session.id };
+    }
+
+    const token = crypto.randomBytes(18).toString('base64url');
+    const sent = await tx.round.update({ where: { id: round.id }, data: { status: 'SENT', token, sentAt: new Date() } });
+    await audit(tx, { sessionId: null, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_SENT', data: { roundId: round.id, items: round.items.length } });
+    return { round: sent, released: false, token };
+  });
+}
+
+// Waiter scans the customer's "confirmed" code. Only valid once nothing is left PENDING.
+export function acknowledgeRound(staff, code) {
+  return prisma.$transaction(async (tx) => {
+    const round = await tx.round.findFirst({
+      where: { ackCode: code, status: 'CLAIMED', ackedAt: null, session: { status: { in: ACTIVE } } },
+      include: { items: true, table: true },
+    });
+    if (!round) throw new HttpError(404, 'Code not found or already used');
+    if (round.items.some((i) => i.status === 'PENDING')) throw new HttpError(409, 'Customer has not confirmed every item yet');
+    await tx.round.update({ where: { id: round.id }, data: { ackedAt: new Date(), ackedByStaffId: staff.id } });
+    await audit(tx, { sessionId: round.sessionId, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_ACKNOWLEDGED', data: { roundId: round.id, table: round.table.name } });
+    return round;
+  });
+}
+
+// ---- Customer side ---------------------------------------------------------------------------
+
+async function release(tx, round, session, member) {
+  if (session.status !== 'OPEN') throw new HttpError(409, `Cannot add items to a ${session.status} session`);
+  const ackCode = await newAckCode(tx);
+  await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { sessionId: session.id } });
+  await tx.round.update({ where: { id: round.id }, data: { status: 'CLAIMED', sessionId: session.id, claimedAt: new Date(), ackCode } });
+  await audit(tx, { sessionId: session.id, actorType: 'CUSTOMER', actorId: member.id, action: 'ROUND_CLAIMED', data: { roundId: round.id } });
+}
+
+async function requestJoin(tx, session, deviceId, name) {
+  const count = await tx.member.count({ where: { sessionId: session.id } });
+  const member = await tx.member.create({ data: { sessionId: session.id, deviceId, name: name || `Guest ${count}`, isOwner: false, approved: false } });
+  await audit(tx, { sessionId: session.id, actorType: 'CUSTOMER', actorId: member.id, action: 'MEMBER_JOIN_REQUESTED', data: { name: member.name } });
+  return member;
+}
+
+/**
+ * A customer scans a waiter-minted round QR (it belongs to one booking = one party on specific seats).
+ *  - booking has no session yet -> this device starts it and becomes OWNER (rules 1-2), round is released
+ *  - owner scans SENT           -> round released to the tab
+ *  - anyone else                -> pending join request, needs owner approval (rule 3)
+ * Staff cannot hit this route (requireCustomer rejects staff JWTs), so staff can't start sessions.
+ */
+export function claimRound(token, deviceId, name) {
+  return prisma.$transaction(async (tx) => {
+    const round = await tx.round.findUnique({ where: { token } });
+    if (!round) throw new HttpError(404, 'This QR is not valid');
+    await lockKey(tx, round.bookingId);
+    const fresh = await tx.round.findUnique({ where: { id: round.id } });
+    const booking = await tx.booking.findUnique({ where: { id: round.bookingId } });
+    if (booking.status !== 'ACTIVE') throw new HttpError(410, 'This QR is no longer active');
+    let session = await bookingSession(tx, booking.id);
+    if (session && !ACTIVE.includes(session.status)) throw new HttpError(410, 'This QR is no longer active');
+
+    if (fresh.status === 'SENT' && Date.now() - fresh.sentAt.getTime() > TOKEN_TTL_MS) throw new HttpError(410, 'This QR has expired, ask your waiter for a new one');
+    if (fresh.status === 'CLAIMED' && !session) throw new HttpError(410, 'This QR is no longer active');
+
+    if (!session) {
+      session = await tx.session.create({ data: { tableId: booking.tableId, bookingId: booking.id, ownerDeviceId: deviceId } });
+      const member = await tx.member.create({ data: { sessionId: session.id, deviceId, name: name || booking.customerName || 'Owner', isOwner: true, approved: true } });
+      await audit(tx, { sessionId: session.id, actorType: 'CUSTOMER', actorId: member.id, action: 'SESSION_STARTED', data: { via: 'ROUND_QR', roundId: fresh.id, seats: booking.seats } });
+      await release(tx, fresh, session, member);
+      return { session, member, joined: false };
+    }
+
+    const existing = await tx.member.findUnique({ where: { sessionId_deviceId: { sessionId: session.id, deviceId } } });
+    if (!existing) return { session, member: await requestJoin(tx, session, deviceId, name), joined: true };
+    if (existing.isOwner && fresh.status === 'SENT') await release(tx, fresh, session, existing);
+    return { session, member: existing, joined: false };
+  });
+}

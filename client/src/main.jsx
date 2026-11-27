@@ -1,0 +1,17 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App.jsx';
+import { LangProvider } from './lib/i18n.jsx';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/sora';
+import '@fontsource-variable/noto-sans-tamil';
+import './index.css';
+
+createRoot(document.getElementById('root')).render(
+  <BrowserRouter>
+    <LangProvider>
+      <App />
+    </LangProvider>
+  </BrowserRouter>,
+);

@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
+import { api } from '../../lib/api.js';
+import { timeOf } from '../../lib/format.js';
+import { useT } from '../../lib/i18n.jsx';
+import { useTab } from '../../components/CustomerContext.jsx';
+import TotalHeader from '../../components/TotalHeader.jsx';
+import ItemCard from '../../components/ItemCard.jsx';
+import { Aurora, ErrorToast, OfflineBanner, Spinner } from '../../components/ui.jsx';
+import { UndoToasts, useUndoable } from '../../components/undo.jsx';
+
+const ORDER = { PENDING: 0, VOID_REQUESTED: 1, DISPUTED: 2, CONFIRMED: 3, VOIDED: 4 };
+
+export function NoTab() {
+  const { t } = useT();
+  return (
+    <div className="grid min-h-screen place-items-center px-6 text-center">
+      <Aurora />
+      <div className="glass max-w-sm rounded-4xl p-8 animate-rise">
+        <div className="text-6xl">📷</div>
+        <h1 className="mt-4 text-2xl font-black">{t('scanTitle')}</h1>
+        <p className="mt-2 text-white/80">{t('scanBody')}</p>
+        <Link to="/staff" className="mt-6 inline-block text-sm text-white/70 underline">{t('staffLogin')}</Link>
+      </div>
+    </div>
+  );
+}
+
+function ClosedView() {
+  const { t } = useT();
+  return (
+    <div className="grid min-h-screen place-items-center px-6 text-center">
+      <Aurora />
+      <div className="glass max-w-sm rounded-4xl p-8 animate-rise">
+        <div className="text-6xl">🥂</div>
+        <h1 className="mt-4 text-2xl font-black">{t('closedTitle')}</h1>
+        <p className="mt-2 text-white/80">{t('closedBody')}</p>
+      </div>
+    </div>
+  );
+}
+
+export default function TabPage() {
+  const { t } = useT();
+  const { tab, online } = useTab();
+  const [err, setErr] = useState('');
+  const { queued, queue, undo } = useUndoable(setErr);
+
+  if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><Spinner /></div>;
+  if (tab === null) return <NoTab />;
+  if (tab.pending) return <Navigate to="/waiting" replace />;
+  if (tab.session.status === 'CLOSED') return <ClosedView />;
+
+  const { me, items, session } = tab;
+  const sorted = [...items].sort((a, b) => ORDER[a.status] - ORDER[b.status] || new Date(a.createdAt) - new Date(b.createdAt));
+  const act = (kind, item) => queue(item.id, { label: item.name, kind }, () => api.post(`/items/${item.id}/${kind === 'dispute' ? 'dispute' : 'confirm'}`));
+  const decideVoid = (item, approve) => api.post(`/items/${item.id}/void-decision`, { approve }).catch((e) => setErr(e.message));
+  const approveMember = (id) => api.post(`/members/${id}/approve`).catch((e) => setErr(e.message));
+  const billing = session.status === 'BILLING';
+
+  const Action = () => {
+    if (billing) return <Link to="/bill" className="btn-primary">🧾 {t('viewBill')}</Link>;
+    if (me.isOwner) return <button className="btn-primary" disabled={!items.length} onClick={() => api.post('/session/request-bill').catch((e) => setErr(e.message))}>🧾 {t('requestBill')}</button>;
+    return <p className="px-2 text-center text-sm text-white/75">{t('onlyOwner')}</p>;
+  };
+
+  return (
+    <div className="min-h-screen pb-44 lg:pb-12">
+      <Aurora />
+      <OfflineBanner show={!online} text={t('offline')} />
+      <TotalHeader tab={tab} />
+
+      <main className="mx-auto grid max-w-5xl gap-5 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="space-y-3">
+          {tab.pendingMembers.map((m) => (
+            <div key={m.id} className="glass flex items-center gap-3 rounded-3xl border border-violet-400/40 p-4 animate-rise">
+              <div className="text-3xl">🙋</div>
+              <div className="flex-1 font-bold">{m.name} <span className="font-normal text-white/80">{t('wantsJoin')}</span></div>
+              <button className="btn-primary !w-auto" onClick={() => approveMember(m.id)}>{t('approve')}</button>
+            </div>
+          ))}
+
+          {sorted.length === 0 && (
+            <div className="glass rounded-4xl p-10 text-center text-white/80 animate-rise">
+              <div className="text-5xl">🍹</div>
+              <p className="mt-3">{t('noItems')}</p>
+            </div>
+          )}
+
+          {[...tab.rounds].reverse().map((r) => {
+            const list = sorted.filter((i) => i.roundId === r.id);
+            const allDone = list.length > 0 && list.every((i) => i.status !== 'PENDING');
+            return (
+              <div key={r.id} className="space-y-3">
+                <div className="flex items-center gap-2 px-1 pt-2 text-sm font-semibold uppercase tracking-widest text-white/70">
+                  <span>{t('round')} {r.n}</span><span>· {timeOf(r.claimedAt)}</span>
+                  {r.ackedAt && <span className="chip border-mint/40 bg-mint/10 text-mint normal-case tracking-normal">✓ {t('verified')}</span>}
+                </div>
+                {me.isOwner && allDone && r.ackCode && (
+                  <div className="glass rounded-4xl border border-mint/40 p-5 text-center animate-rise">
+                    <div className="font-bold text-mint">{t('showWaiter')}</div>
+                    <div className="mx-auto mt-3 w-fit rounded-3xl bg-white p-3"><QRCodeSVG value={r.ackCode} size={150} /></div>
+                    <div className="mt-3 text-4xl font-black tracking-[.3em]">{r.ackCode}</div>
+                    <p className="mt-1 text-sm text-white/75">{t('showWaiterBody')}</p>
+                  </div>
+                )}
+                {list.map((item) => (
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    me={me}
+                    queued={queued[item.id]?.kind}
+                    onConfirm={() => act('confirm', item)}
+                    onDispute={() => act('dispute', item)}
+                    onVoid={(a) => decideVoid(item, a)}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </section>
+
+        <aside className="hidden lg:block">
+          <div className="glass sticky top-40 space-y-4 rounded-4xl p-5">
+            <h2 className="text-sm font-semibold uppercase tracking-widest text-white/70">{t('members')}</h2>
+            <ul className="space-y-2">
+              {tab.members.map((m) => (
+                <li key={m.id} className="flex items-center gap-2"><span className="text-xl">{m.isOwner ? '👑' : '🧑'}</span>{m.name}{m.id === me.id && <span className="chip border-white/15 text-white/75">{t('you')}</span>}</li>
+              ))}
+            </ul>
+            <Action />
+          </div>
+        </aside>
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
+        <div className="glass-strong mx-auto max-w-lg rounded-t-4xl px-4 pt-4 pb-safe"><Action /></div>
+      </div>
+
+      <UndoToasts queued={queued} undo={undo} />
+      <ErrorToast message={err} onDone={() => setErr('')} />
+    </div>
+  );
+}

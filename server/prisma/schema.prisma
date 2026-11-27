@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Manager-managed. `seats` = how many seats (numbered 1..seats). One table can host several parties at once.
+model Table {
+  id       String    @id @default(cuid())
+  name     String    @unique // "T5"
+  seats    Int       @default(4)
+  active   Boolean   @default(true)
+  sessions Session[]
+  rounds   Round[]
+  bookings Booking[]
+}
+
+// A party seated by a waiter on specific seats (optional name / mobile). The customer's scan turns it into a Session.
+model Booking {
+  id               String        @id @default(cuid())
+  tableId          String
+  table            Table         @relation(fields: [tableId], references: [id])
+  seats            Int[]
+  customerName     String?
+  customerPhone    String?
+  status           BookingStatus @default(ACTIVE)
+  createdByStaffId String
+  createdAt        DateTime      @default(now())
+  session          Session?
+  rounds           Round[]
+}
+
+enum BookingStatus {
+  ACTIVE
+  CLOSED
+  CANCELLED
+}
+
+model MenuItem {
+  id       String  @id @default(cuid())
+  name     String
+  price    Int // in paise
+  category String
+  active   Boolean @default(true)
+}
+
+model Staff {
+  id      String @id @default(cuid())
+  name    String @unique
+  role    Role
+  pinHash String
+}
+
+enum Role {
+  WAITER
+  MANAGER
+}
+
+model Session {
+  id            String        @id @default(cuid())
+  tableId       String
+  table         Table         @relation(fields: [tableId], references: [id])
+  bookingId     String?       @unique
+  booking       Booking?      @relation(fields: [bookingId], references: [id])
+  ownerDeviceId String
+  status        SessionStatus @default(OPEN)
+  createdAt     DateTime      @default(now())
+  closedAt      DateTime?
+  paymentMethod String? // CASH | UPI | CARD | CUSTOMER_REPORTED, recorded at close
+  paidTotal     Int? // paise, server-calculated from CONFIRMED items at close
+  members       Member[]
+  items         OrderItem[]
+  logs          AuditLog[]
+  rounds        Round[]
+}
+
+enum SessionStatus {
+  OPEN
+  BILLING
+  CLOSED
+}
+
+model Member {
+  id        String  @id @default(cuid())
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id])
+  deviceId  String
+  name      String
+  isOwner   Boolean @default(false)
+  approved  Boolean @default(false)
+
+  @@unique([sessionId, deviceId])
+}
+
+model OrderItem {
+  id             String     @id @default(cuid())
+  sessionId      String? // null until the customer claims the round
+  session        Session?   @relation(fields: [sessionId], references: [id])
+  roundId        String?
+  round          Round?     @relation(fields: [roundId], references: [id])
+  menuItemId     String
+  nameSnapshot   String
+  priceSnapshot  Int // paise
+  qty            Int
+  addedByStaffId String
+  status         ItemStatus @default(PENDING)
+  waiterNote     String?
+  createdAt      DateTime   @default(now())
+}
+
+enum ItemStatus {
+  PENDING
+  CONFIRMED
+  DISPUTED
+  VOID_REQUESTED
+  VOIDED
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  sessionId String?
+  session   Session? @relation(fields: [sessionId], references: [id])
+  actorType String // STAFF | CUSTOMER | MANAGER | SYSTEM
+  actorId   String
+  action    String // e.g. ITEM_ADDED, ITEM_CONFIRMED
+  data      Json
+  createdAt DateTime @default(now())
+}
+
+// One batch of items the waiter takes. DRAFT -> SENT (QR shown) -> CLAIMED (customer scanned, items released).
+model Round {
+  id               String      @id @default(cuid())
+  tableId          String
+  table            Table       @relation(fields: [tableId], references: [id])
+  bookingId        String
+  booking          Booking     @relation(fields: [bookingId], references: [id])
+  sessionId        String?
+  session          Session?    @relation(fields: [sessionId], references: [id])
+  status           RoundStatus @default(DRAFT)
+  token            String?     @unique // secret inside the QR
+  ackCode          String? // 6 digits the customer shows the waiter after confirming
+  createdByStaffId String
+  createdAt        DateTime    @default(now())
+  sentAt           DateTime?
+  claimedAt        DateTime?
+  ackedAt          DateTime?
+  ackedByStaffId   String?
+  items            OrderItem[]
+}
+
+enum RoundStatus {
+  DRAFT
+  SENT
+  CLAIMED
+}

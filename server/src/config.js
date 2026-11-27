@@ -1,0 +1,27 @@
+const prod = process.env.NODE_ENV === 'production';
+
+// In production refuse to start with insecure / placeholder settings.
+function required(name, ok = (v) => !!v, why = 'is required') {
+  const v = process.env[name];
+  if (prod && !ok(v)) {
+    console.error(`FATAL: ${name} ${why} in production.`);
+    process.exit(1);
+  }
+  return v;
+}
+
+const jwtSecret = required('JWT_SECRET', (v) => v && v.length >= 32 && !v.includes('change-me'), 'must be a random string of 32+ characters');
+const upiId = required('UPI_ID', (v) => v && v.includes('@') && v !== 'bartab@upi', 'must be your real UPI ID (e.g. name@bank)');
+if (prod && process.env.COOKIE_SECURE !== 'true') {
+  console.error('FATAL: COOKIE_SECURE must be "true" in production (device cookie must be Secure).');
+  process.exit(1);
+}
+
+export const config = {
+  prod,
+  port: Number(process.env.PORT || 4100),
+  jwtSecret: jwtSecret || 'dev-secret-change-me',
+  cookieSecure: process.env.COOKIE_SECURE === 'true',
+  upiId: upiId || 'bartab@upi',
+  upiName: process.env.UPI_NAME || 'BarTab',
+};

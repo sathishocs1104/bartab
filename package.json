@@ -1,0 +1,13 @@
+{
+  "name": "bartab-verify",
+  "private": true,
+  "type": "module",
+  "workspaces": ["client", "server"],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:setup": "npm -w server run db:push && npm -w server run db:seed",
+    "dev": "concurrently -n api,web -c magenta,cyan \"npm -w server run dev\" \"npm -w client run dev\"",
+    "test": "npm -w server test"
+  },
+  "devDependencies": { "concurrently": "^9.0.0" }
+}

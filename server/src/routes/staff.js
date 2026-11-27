@@ -1,0 +1,135 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import bcrypt from 'bcryptjs';
+import { prisma } from '../db.js';
+import { HttpError, asyncHandler } from '../errors.js';
+import { requireStaff, requireWaiter, signStaffToken } from '../middleware/requireStaff.js';
+import { audit } from '../services/audit.js';
+import * as items from '../services/itemService.js';
+import * as rounds from '../services/roundService.js';
+import * as bookings from '../services/bookingService.js';
+import * as sessions from '../services/sessionService.js';
+import { buildTab } from '../services/tabService.js';
+import { publishSession, publishStaff } from '../socket/index.js';
+
+const router = Router();
+
+// Tiny in-memory brute-force guard for PIN login (4-6 digit PINs are guessable).
+const attempts = new Map();
+function throttle(key) {
+  const now = Date.now();
+  const hits = (attempts.get(key) || []).filter((t) => now - t < 60_000);
+  if (hits.length >= 8) throw new HttpError(429, 'Too many attempts, wait a minute');
+  hits.push(now);
+  attempts.set(key, hits);
+}
+
+router.post('/staff/login', asyncHandler(async (req, res) => {
+  const { name, pin } = z.object({ name: z.string().trim().min(1).max(40), pin: z.string().regex(/^\d{4,6}$/) }).strict().parse(req.body);
+  if (process.env.NODE_ENV !== 'test') throttle(`${req.ip}:${name.toLowerCase()}`);
+  const staff = await prisma.staff.findUnique({ where: { name } });
+  // Same error for unknown name / wrong PIN.
+  if (!staff || !(await bcrypt.compare(pin, staff.pinHash))) throw new HttpError(401, 'Wrong name or PIN');
+  res.json({ token: signStaffToken(staff), staff: { id: staff.id, name: staff.name, role: staff.role } });
+}));
+
+// Any staff member can change their own PIN (waiter or manager). Needs the current PIN.
+router.post('/staff/change-pin', requireStaff, asyncHandler(async (req, res) => {
+  const { currentPin, newPin } = z.object({ currentPin: z.string().regex(/^\d{4,6}$/), newPin: z.string().regex(/^\d{4,6}$/) }).strict().parse(req.body);
+  if (process.env.NODE_ENV !== 'test') throttle(`pin:${req.staff.id}`);
+  if (newPin === currentPin) throw new HttpError(400, 'New PIN must be different');
+  if (['0000', '1111', '1234', '9999', '123456', '000000'].includes(newPin)) throw new HttpError(400, 'Choose a less obvious PIN');
+  const me = await prisma.staff.findUnique({ where: { id: req.staff.id } });
+  if (!me || !(await bcrypt.compare(currentPin, me.pinHash))) throw new HttpError(401, 'Current PIN is wrong');
+  const pinHash = await bcrypt.hash(newPin, 10);
+  await prisma.$transaction(async (tx) => {
+    await tx.staff.update({ where: { id: me.id }, data: { pinHash } });
+    await audit(tx, { actorType: me.role === 'MANAGER' ? 'MANAGER' : 'STAFF', actorId: me.id, action: 'STAFF_PIN_CHANGED', data: { name: me.name } });
+  });
+  res.json({ ok: true });
+}));
+
+router.get('/menu', requireStaff, asyncHandler(async (_req, res) => {
+  const menu = await prisma.menuItem.findMany({ where: { active: true }, orderBy: [{ category: 'asc' }, { name: 'asc' }] });
+  res.json({ menu });
+}));
+
+router.get('/staff/tables', requireStaff, asyncHandler(async (_req, res) => {
+  res.json({ tables: await bookings.listTablesForStaff() });
+}));
+
+const phone = z.string().trim().transform((v) => v.replace(/[\s-]/g, '')).pipe(z.string().regex(/^\+?\d{7,15}$/, 'Enter a valid mobile number'));
+const optional = (schema) => z.preprocess((v) => (v === '' || v === null ? undefined : v), schema.optional());
+
+// Seat a party. Name and mobile are optional.
+router.post('/staff/tables/:tableId/bookings', ...requireWaiter, asyncHandler(async (req, res) => {
+  const body = z.object({
+    seats: z.array(z.number().int().min(1).max(100)).min(1).max(100),
+    customerName: optional(z.string().trim().min(1).max(40)),
+    customerPhone: optional(phone),
+  }).strict().parse(req.body);
+  const booking = await bookings.createBooking(req.staff, req.params.tableId, body);
+  publishStaff();
+  res.status(201).json({ id: booking.id });
+}));
+
+router.get('/staff/bookings/:id', requireStaff, asyncHandler(async (req, res) => {
+  const overview = await bookings.bookingOverview(req.params.id);
+  const tab = overview.sessionId ? await buildTab(overview.sessionId, { kind: 'staff' }) : null;
+  res.json({ ...overview, tab });
+}));
+
+router.post('/staff/bookings/:id/cancel', ...requireWaiter, asyncHandler(async (req, res) => {
+  z.object({}).strict().parse(req.body ?? {});
+  await bookings.cancelBooking(req.staff, req.params.id);
+  publishStaff();
+  res.json({ ok: true });
+}));
+
+// Rule 5: ONLY menuItemId + qty are read. Unknown fields (e.g. `price`) are stripped, never used.
+const addSchema = z.object({ menuItemId: z.string().min(1), qty: z.number().int().min(1).max(50) });
+router.post('/staff/bookings/:id/items', ...requireWaiter, asyncHandler(async (req, res) => {
+  const body = addSchema.parse(req.body);
+  const item = await rounds.addToRound(req.staff, req.params.id, body);
+  publishStaff();
+  res.status(201).json({ id: item.id });
+}));
+
+router.post('/staff/bookings/:id/send', ...requireWaiter, asyncHandler(async (req, res) => {
+  z.object({}).strict().parse(req.body ?? {});
+  const r = await rounds.sendRound(req.staff, req.params.id);
+  if (r.released) await publishSession(r.sessionId); // lands live on the customer's phone
+  else publishStaff();
+  res.json({ released: r.released, roundId: r.round.id, token: r.token });
+}));
+
+// Waiter closes the tab after payment (bill must be requested, nothing disputed).
+router.post('/staff/sessions/:id/close', ...requireWaiter, asyncHandler(async (req, res) => {
+  const { method } = z.object({ method: z.enum(['CASH', 'UPI', 'CARD']) }).strict().parse(req.body ?? {});
+  await sessions.closeSession({ type: 'STAFF', id: req.staff.id, label: req.staff.name }, req.params.id, method);
+  await publishSession(req.params.id);
+  res.json({ ok: true });
+}));
+
+router.post('/staff/rounds/ack', ...requireWaiter, asyncHandler(async (req, res) => {
+  const { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).strict().parse(req.body);
+  const round = await rounds.acknowledgeRound(req.staff, code);
+  await publishSession(round.sessionId);
+  res.json({ ok: true, table: round.table.name });
+}));
+
+router.post('/staff/items/:id/request-void', ...requireWaiter, asyncHandler(async (req, res) => {
+  const { reason } = z.object({ reason: z.string().trim().min(1).max(200) }).strict().parse(req.body);
+  const sessionId = await items.requestVoid(req.staff, req.params.id, reason);
+  await publishSession(sessionId);
+  res.json({ ok: true });
+}));
+
+router.post('/staff/items/:id/note', ...requireWaiter, asyncHandler(async (req, res) => {
+  const { note } = z.object({ note: z.string().trim().min(1).max(300) }).strict().parse(req.body);
+  const sessionId = await items.addNote(req.staff, req.params.id, note);
+  await publishSession(sessionId);
+  res.json({ ok: true });
+}));
+
+export default router;

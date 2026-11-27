@@ -1,0 +1,44 @@
+import { useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { staffApi } from '../../lib/api.js';
+import { useStaff } from '../../components/StaffContext.jsx';
+import { Aurora } from '../../components/ui.jsx';
+
+export default function Login() {
+  const { staff, login } = useStaff();
+  const nav = useNavigate();
+  const [name, setName] = useState('');
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (staff) return <Navigate to={staff.role === 'MANAGER' ? '/admin/disputes' : '/staff'} replace />;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try {
+      const r = await staffApi.post('/staff/login', { name: name.trim(), pin });
+      login({ token: r.token, staff: r.staff });
+      nav(r.staff.role === 'MANAGER' ? '/admin/disputes' : '/staff', { replace: true });
+    } catch (e2) { setErr(e2.message); setPin(''); }
+    setBusy(false);
+  };
+
+  return (
+    <div className="grid min-h-screen place-items-center px-5">
+      <Aurora />
+      <form onSubmit={submit} className="glass w-full max-w-sm space-y-4 rounded-4xl p-7 animate-rise">
+        <div className="text-center">
+          <div className="text-6xl">🍸</div>
+          <h1 className="mt-2 text-3xl font-black gradient-text">BarTab Staff</h1>
+          <p className="text-sm text-white/70">Sign in with your name and PIN</p>
+        </div>
+        <input className="input" placeholder="Name" autoCapitalize="words" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input text-center text-3xl tracking-[.6em]" placeholder="••••" type="password" inputMode="numeric" pattern="\d*" maxLength={6} autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+        {err && <div className="rounded-xl bg-rose-glow/15 px-3 py-2 text-center text-sm font-semibold text-rose-glow">{err}</div>}
+        <button className="btn-primary" disabled={busy || !name.trim() || pin.length < 4}>{busy ? '…' : 'Sign in'}</button>
+      </form>
+    </div>
+  );
+}

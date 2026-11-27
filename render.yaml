@@ -1,0 +1,39 @@
+# Render Blueprint: one web service (client + API + sockets) + one Postgres.
+# Dashboard -> New -> Blueprint -> pick this repo. You will be asked for the `sync: false` values.
+services:
+  - type: web
+    name: bartab
+    runtime: docker
+    plan: starter            # always-on; the free plan sleeps and would drop live sockets
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bartab-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: UPI_ID            # your real UPI ID, e.g. mybar@okhdfc
+        sync: false
+      - key: UPI_NAME
+        sync: false
+      - key: MANAGER_PIN       # 4-6 digits, not 1234/9999/0000
+        sync: false
+      - key: WAITER_PIN
+        sync: false
+      - key: MANAGER_NAME
+        value: Admin
+      - key: WAITER_NAME
+        value: Venky
+
+databases:
+  - name: bartab-db
+    plan: basic-256mb        # paid: the free Postgres is deleted after 30 days
+    databaseName: bartab
+    user: bartab

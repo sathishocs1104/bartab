@@ -1,0 +1,49 @@
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { CustomerProvider } from './components/CustomerContext.jsx';
+import { RequireStaff, StaffProvider } from './components/StaffContext.jsx';
+import StaffShell from './components/StaffShell.jsx';
+import ScanPage from './pages/customer/ScanPage.jsx';
+import TabPage, { NoTab } from './pages/customer/TabPage.jsx';
+import JoinWaiting from './pages/customer/JoinWaiting.jsx';
+import BillPage from './pages/customer/BillPage.jsx';
+import Login from './pages/staff/Login.jsx';
+import Tables from './pages/staff/Tables.jsx';
+import AddItems from './pages/staff/AddItems.jsx';
+import Disputes from './pages/admin/Disputes.jsx';
+import ManageTables from './pages/admin/ManageTables.jsx';
+import ManageMenu from './pages/admin/ManageMenu.jsx';
+import Sessions from './pages/admin/Sessions.jsx';
+import AuditLog from './pages/admin/AuditLog.jsx';
+
+// Customer and staff trees are separate providers: a customer page never touches a staff token.
+const CustomerLayout = () => <CustomerProvider><Outlet /></CustomerProvider>;
+const StaffLayout = () => <StaffProvider><Outlet /></StaffProvider>;
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/r/:token" element={<ScanPage />} />
+      <Route element={<CustomerLayout />}>
+        <Route path="/tab" element={<TabPage />} />
+        <Route path="/waiting" element={<JoinWaiting />} />
+        <Route path="/bill" element={<BillPage />} />
+      </Route>
+
+      <Route element={<StaffLayout />}>
+        <Route path="/staff/login" element={<Login />} />
+        <Route element={<RequireStaff><StaffShell /></RequireStaff>}>
+          <Route path="/staff" element={<RequireStaff role="WAITER"><Tables /></RequireStaff>} />
+          <Route path="/staff/booking/:bookingId" element={<RequireStaff role="WAITER"><AddItems /></RequireStaff>} />
+          <Route path="/admin/disputes" element={<RequireStaff role="MANAGER"><Disputes /></RequireStaff>} />
+          <Route path="/admin/tables" element={<RequireStaff role="MANAGER"><ManageTables /></RequireStaff>} />
+          <Route path="/admin/menu" element={<RequireStaff role="MANAGER"><ManageMenu /></RequireStaff>} />
+          <Route path="/admin/sessions" element={<RequireStaff role="MANAGER"><Sessions /></RequireStaff>} />
+          <Route path="/admin/audit" element={<RequireStaff role="MANAGER"><AuditLog /></RequireStaff>} />
+        </Route>
+      </Route>
+
+      <Route path="/" element={<CustomerLayout />}><Route index element={<Navigate to="/tab" replace />} /></Route>
+      <Route path="*" element={<NoTab />} />
+    </Routes>
+  );
+}

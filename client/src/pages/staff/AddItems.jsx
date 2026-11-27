@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
+import { staffApi } from '../../lib/api.js';
+import { CATEGORY_ICON, iconFor, rupees, timeOf } from '../../lib/format.js';
+import { useLive, useStaff } from '../../components/StaffContext.jsx';
+import { ErrorToast, Sheet, StatusBadge } from '../../components/ui.jsx';
+
+export default function AddItems() {
+  const { bookingId } = useParams();
+  const nav = useNavigate();
+  const { online } = useStaff();
+  const [menu, setMenu] = useState([]);
+  const [data, setData] = useState(null); // { table, draft, sent, tab }
+  const [cat, setCat] = useState(null);
+  const [view, setView] = useState('menu'); // phone/tablet: menu | order
+  const [pick, setPick] = useState(null);
+  const [qty, setQty] = useState(1);
+  const [qrToken, setQrToken] = useState(null);
+  const [voiding, setVoiding] = useState(null);
+  const [noting, setNoting] = useState(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [flash, setFlash] = useState('');
+
+  useEffect(() => { staffApi.get('/menu').then((r) => setMenu(r.menu)); }, []);
+  const load = useCallback(() => staffApi.get(`/staff/bookings/${bookingId}`).then(setData).catch((e) => setErr(e.message)), [bookingId]);
+  useLive('tables:update', load); // fires on every change: customer scan, confirm, dispute, void...
+
+  // Close the QR sheet the moment the customer has scanned it (round leaves the "sent" list).
+  useEffect(() => {
+    if (qrToken && data && !data.sent.some((r) => r.token === qrToken)) {
+      setQrToken(null);
+      setFlash('✓ Customer received the order');
+      navigator.vibrate?.(60);
+      setTimeout(() => setFlash(''), 2200);
+    }
+  }, [data, qrToken]);
+
+  const cats = useMemo(() => [...new Set(menu.map((m) => m.category))], [menu]);
+  const activeCat = cat || cats[0];
+  const tab = data?.tab;
+  const billing = tab?.session.status === 'BILLING';
+  const canAdd = online && !billing;
+  const draft = data?.draft;
+  const draftTotal = draft ? draft.items.reduce((n, i) => n + i.price * i.qty, 0) : 0;
+
+  const run = async (fn) => { setBusy(true); try { await fn(); } catch (e) { setErr(e.message); } setBusy(false); };
+
+  // Only menuItemId + qty are ever sent. Prices are decided by the server.
+  const add = () => run(async () => {
+    await staffApi.post(`/staff/bookings/${bookingId}/items`, { menuItemId: pick.id, qty });
+    navigator.vibrate?.(40);
+    setFlash(`Added ${qty} × ${pick.name}`); setTimeout(() => setFlash(''), 1500);
+    setPick(null); setQty(1); await load();
+  });
+  const send = () => run(async () => {
+    const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
+    await load();
+    if (r.released) { setFlash("✓ Sent to the customer's phone"); navigator.vibrate?.(60); setTimeout(() => setFlash(''), 2200); }
+    else setQrToken(r.token); // first order: customer must scan to start the tab
+  });
+  const [paying, setPaying] = useState(false);
+  const closeTab = (method) => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/close`, { method }); nav('/staff'); });
+  const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
+  const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: text }); setVoiding(null); setText(''); });
+  const submitNote = () => run(async () => { await staffApi.post(`/staff/items/${noting.id}/note`, { note: text }); setNoting(null); setText(''); await load(); });
+
+  const MenuPane = (
+    <div>
+      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+        {cats.map((c) => (
+          <button key={c} onClick={() => setCat(c)} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'border-transparent bg-gradient-to-br from-violet-500 to-cyan-400 text-white' : 'border-white/10 bg-white/5 text-white/90'}`}>
+            {CATEGORY_ICON[c] || '🍽️'} {c}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
+        {menu.filter((m) => m.category === activeCat).map((m) => (
+          <button key={m.id} disabled={!canAdd} onClick={() => { setPick(m); setQty(1); }} className="glass flex min-h-[72px] w-full items-center gap-3 rounded-2xl p-3 text-left transition active:scale-[.98] disabled:opacity-40">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-3xl">{iconFor(m.name)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 block break-words text-base font-semibold leading-tight">{m.name}</span>
+              <span className="block font-bold text-cyan-200">{rupees(m.price)}</span>
+            </span>
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-2xl font-bold">+</span>
+          </button>
+        ))}
+        {menu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-white/75 sm:col-span-2 xl:col-span-3">The menu is empty. Ask the manager to add items.</div>}
+      </div>
+    </div>
+  );
+
+  const OrderPane = (
+    <div className="space-y-5">
+      <section>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/70">New order (not sent)</h2>
+        {!draft && <div className="glass rounded-3xl p-6 text-center text-white/75">Pick items from the menu</div>}
+        {draft && (
+          <div className="glass space-y-2 rounded-3xl border border-violet-400/30 p-4">
+            {draft.items.map((i) => (
+              <div key={i.id} className="flex items-center gap-3">
+                <div className="text-2xl">{iconFor(i.name)}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
+                  {i.waiterNote && <div className="text-sm text-white/80">📝 {i.waiterNote}</div>}
+                </div>
+                <div className="font-bold">{rupees(i.price * i.qty)}</div>
+                <button className="grid h-12 w-12 place-items-center rounded-xl bg-white/10" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }} aria-label="Note">📝</button>
+              </div>
+            ))}
+            <div className="flex items-center justify-between border-t border-white/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
+            <button className="btn-primary" disabled={busy || !online} onClick={send}>{tab ? '📲 Send to customer' : '📲 Send & show QR'}</button>
+          </div>
+        )}
+      </section>
+
+      {data?.sent.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/70">Waiting for customer to scan</h2>
+          {data.sent.map((r) => (
+            <button key={r.id} onClick={() => setQrToken(r.token)} className="glass flex w-full items-center gap-3 rounded-3xl border border-violet-400/40 p-4 text-left">
+              <span className="text-3xl">📲</span>
+              <span className="flex-1 font-bold">{r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</span>
+              <span className="chip border-violet-400/40 text-violet-200">Show QR</span>
+            </button>
+          ))}
+        </section>
+      )}
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/70">Live tab {tab && `· ${rupees(tab.totals.confirmedTotal)} confirmed`}</h2>
+        {!tab && <div className="glass rounded-3xl p-6 text-center text-white/75">No tab yet — it opens when the customer scans the first QR.</div>}
+        {tab && [...tab.items].reverse().map((i) => (
+          <div key={i.id} className="glass mb-3 rounded-3xl p-4 animate-rise">
+            <div className="flex items-start gap-3">
+              <div className="text-3xl">{iconFor(i.name)}</div>
+              <div className="min-w-0 flex-1">
+                <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
+                <div className="text-sm text-white/70">{rupees(i.price * i.qty)} · {timeOf(i.createdAt)} · {i.waiter}</div>
+              </div>
+              <StatusBadge status={i.status} />
+            </div>
+            {i.waiterNote && <div className="mt-2 rounded-xl bg-white/5 px-3 py-2 text-sm text-white/90">📝 {i.waiterNote}</div>}
+            {i.voidReason && <div className="mt-2 text-sm text-sky-glow">Void asked: “{i.voidReason}”</div>}
+            <div className="mt-3 flex gap-2">
+              {(i.status === 'PENDING' || i.status === 'CONFIRMED') && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setVoiding(i); setText(''); }}>Request void</button>}
+              {i.status !== 'VOIDED' && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}>📝 Note</button>}
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+
+  const qrUrl = qrToken ? `${window.location.origin}/r/${qrToken}` : '';
+  const localOnly = /localhost|127\.0\.0\.1/.test(window.location.hostname);
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center gap-3">
+        <Link to="/staff" className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-xl">←</Link>
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold sm:text-3xl">{data ? `${data.booking.table.name} · Seat ${data.booking.seats.join(', ')}` : 'Loading…'}</h1>
+          <div className="text-sm text-white/70">
+            {data?.booking.customerName && `👤 ${data.booking.customerName} `}{data?.booking.customerPhone && <a className="underline" href={`tel:${data.booking.customerPhone}`}>📞 {data.booking.customerPhone}</a>}
+            {(data?.booking.customerName || data?.booking.customerPhone) && ' · '}
+            {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
+          </div>
+        </div>
+        {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
+      </div>
+      {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
+
+      {billing && (
+        <div className="mb-4 grid gap-2">
+          <button className="btn-green !min-h-[52px]" disabled={busy || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Record payment & close</button>
+          {tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED') && <p className="text-center text-sm text-white/70">Resolve disputed / void-pending items first.</p>}
+        </div>
+      )}
+      {data && !tab && !data.sent.length && (
+        <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={cancelBooking}>Cancel booking</button>
+      )}
+
+      <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/5 p-1 lg:hidden">
+        {[['menu', '🍽️ Menu'], ['order', `🧾 Order${draft ? ` (${draft.items.length})` : ''}`]].map(([v, label]) => (
+          <button key={v} onClick={() => setView(v)} className={`min-h-[48px] rounded-xl font-bold ${view === v ? 'bg-white/15' : 'text-white/75'}`}>{label}</button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className={`min-w-0 ${view === 'menu' ? '' : 'hidden lg:block'}`}>{MenuPane}</div>
+        <div className={`min-w-0 ${view === 'order' ? '' : 'hidden lg:block'}`}>{OrderPane}</div>
+      </div>
+
+      <Sheet open={!!pick} onClose={() => setPick(null)} title={pick && `${iconFor(pick.name)} ${pick.name}`}>
+        {pick && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-4">
+              <button className="btn-ghost !w-20 !text-3xl" onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
+              <div className="text-6xl font-black">{qty}</div>
+              <button className="btn-ghost !w-20 !text-3xl" onClick={() => setQty((q) => Math.min(50, q + 1))}>+</button>
+            </div>
+            <div className="text-center text-white/75">{rupees(pick.price)} each · menu price</div>
+            <button className="btn-primary" disabled={busy || !canAdd} onClick={add}>{canAdd ? `Add ${qty} to order` : 'Offline'}</button>
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title="Customer scans this">
+        <div className="text-center">
+          <div className="mx-auto w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={qrUrl} size={240} /></div>
+          <div className="mt-4 flex items-center justify-center gap-2 font-semibold text-violet-200"><span className="h-2.5 w-2.5 animate-ping rounded-full bg-violet-300" /> Waiting for scan…</div>
+          {localOnly && <p className="mt-3 rounded-xl bg-amber-glow/10 p-3 text-sm text-amber-glow">You opened this on “localhost”, so a phone can't reach this QR. Open the staff app using the PC's network address (e.g. http://192.168.x.x:5173).</p>}
+          <p className="mt-3 break-all text-xs text-white/60">{qrUrl}</p>
+        </div>
+      </Sheet>
+
+      <Sheet open={paying} onClose={() => setPaying(false)} title="Record payment">
+        <p className="mb-4 text-white/80">Amount due <b className="text-white">{tab && rupees(tab.totals.confirmedTotal)}</b> (confirmed items only). How did the customer pay?</p>
+        <div className="grid gap-3">
+          {[['CASH', '💵 Cash'], ['UPI', '📱 UPI'], ['CARD', '💳 Card']].map(([m, label]) => (
+            <button key={m} className="btn-ghost" disabled={busy} onClick={() => closeTab(m)}>{label}</button>
+          ))}
+        </div>
+      </Sheet>
+
+      <Sheet open={!!voiding} onClose={() => setVoiding(null)} title="Request void">
+        <p className="mb-3 text-sm text-white/80">The customer must approve. A reason is required.</p>
+        <input className="input mb-4" placeholder="Reason" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <button className="btn-primary" disabled={busy || !text.trim()} onClick={submitVoid}>Send request</button>
+      </Sheet>
+
+      <Sheet open={!!noting} onClose={() => setNoting(null)} title="Waiter note">
+        <input className="input mb-4" placeholder="e.g. no ice, extra spicy" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <button className="btn-primary" disabled={busy || !text.trim()} onClick={submitNote}>Save note</button>
+      </Sheet>
+
+      {flash && <div className="fixed left-1/2 top-6 z-[90] -translate-x-1/2 rounded-full bg-mint px-5 py-3 font-bold text-[#04140d] shadow-xl animate-rise">{flash}</div>}
+      <ErrorToast message={err} onDone={() => setErr('')} />
+    </div>
+  );
+}
