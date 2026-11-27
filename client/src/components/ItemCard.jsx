@@ -11,7 +11,7 @@ const FRAME = {
 };
 
 /** Customer-facing item card. `queued` = 'confirm' | 'dispute' while the 5s undo window is open. */
-export default function ItemCard({ item, me, queued, noConfirm, onConfirm, onDispute, onVoid }) {
+export default function ItemCard({ item, me, queued, onDispute, onVoid }) {
   const { t } = useT();
   const shown = queued ? (queued === 'confirm' ? 'CONFIRMED' : 'DISPUTED') : item.status;
   const owner = me.isOwner;
@@ -35,9 +35,7 @@ export default function ItemCard({ item, me, queued, noConfirm, onConfirm, onDis
       {item.waiterNote && <div className="mt-3 rounded-xl bg-white/[0.06] px-3 py-2 text-sm text-white/90">📝 {item.waiterNote}</div>}
 
       {item.status === 'PENDING' && !queued && (
-        <div className={`mt-4 grid gap-3 ${noConfirm ? '' : 'grid-cols-[1.4fr_1fr]'}`}>
-          {noConfirm ? null : owner ? <button className="btn-green" onClick={onConfirm}>✓ {t('confirm')}</button>
-            : <div className="grid place-items-center rounded-2xl bg-white/5 px-3 text-center text-sm text-white/75">{t('waitOwner')}</div>}
+        <div className="mt-4">
           <button className="btn-danger" onClick={onDispute}>✕ {t('dispute')}</button>
         </div>
       )}

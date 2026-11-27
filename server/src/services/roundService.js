@@ -79,6 +79,13 @@ export function sendRound(staff, bookingId) {
   });
 }
 
+async function verify(tx, round, staff, manual) {
+  if (round.status !== 'CLAIMED' || round.ackedAt) throw new HttpError(409, 'This batch is already verified or not with the customer yet');
+  if (round.items.some((i) => i.status === 'PENDING')) throw new HttpError(409, 'Customer has not confirmed every item yet');
+  await tx.round.update({ where: { id: round.id }, data: { ackedAt: new Date(), ackedByStaffId: staff.id } });
+  await audit(tx, { sessionId: round.sessionId, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_ACKNOWLEDGED', data: { roundId: round.id, table: round.table.name, ...(manual && { manual: true }) } });
+}
+
 // Waiter scans the customer's "confirmed" code. Only valid once nothing is left PENDING.
 export function acknowledgeRound(staff, code) {
   return prisma.$transaction(async (tx) => {
@@ -87,9 +94,18 @@ export function acknowledgeRound(staff, code) {
       include: { items: true, table: true },
     });
     if (!round) throw new HttpError(404, 'Code not found or already used');
-    if (round.items.some((i) => i.status === 'PENDING')) throw new HttpError(409, 'Customer has not confirmed every item yet');
-    await tx.round.update({ where: { id: round.id }, data: { ackedAt: new Date(), ackedByStaffId: staff.id } });
-    await audit(tx, { sessionId: round.sessionId, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_ACKNOWLEDGED', data: { roundId: round.id, table: round.table.name } });
+    await verify(tx, round, staff, false);
+    return round;
+  });
+}
+
+// Verify from the order screen when the customer's code is lost / the page was closed. Same rule
+// (nothing PENDING), logged as manual. It never touches the bill: it only records "served & seen".
+export function verifyRoundManually(staff, roundId) {
+  return prisma.$transaction(async (tx) => {
+    const round = await tx.round.findUnique({ where: { id: roundId }, include: { items: true, table: true, session: true } });
+    if (!round || !round.session || !ACTIVE.includes(round.session.status)) throw new HttpError(404, 'Batch not found');
+    await verify(tx, round, staff, true);
     return round;
   });
 }

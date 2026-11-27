@@ -4,13 +4,13 @@ import { staffApi } from '../../lib/api.js';
 import { PageHeader } from '../../components/ui.jsx';
 
 const TONE = (a) =>
-  /DISPUTED|REJECTED|RESET/.test(a) ? 'text-rose-glow border-rose-glow/40' :
+  /DISPUTED|REJECTED|RESET|ESCAPED/.test(a) ? 'text-rose-glow border-rose-glow/40' :
   /CONFIRMED|APPROVED|CLOSED|STARTED/.test(a) ? 'text-mint border-mint/40' :
   /VOID/.test(a) ? 'text-sky-glow border-sky-glow/40' : 'text-white/90 border-white/15';
 
 function summary(l) {
   const d = l.data || {};
-  const bits = [d.name, d.from && d.to && `${d.from} → ${d.to}`, d.reason && `“${d.reason}”`, d.note && `📝 ${d.note}`, d.qty && `×${d.qty}`].filter(Boolean);
+  const bits = [d.name, d.from && d.to && `${d.from} → ${d.to}`, d.reason && `“${d.reason}”`, d.unpaidTotal !== undefined && `unpaid ₹${d.unpaidTotal / 100}`, d.manual && 'manual verify', d.note && `📝 ${d.note}`, d.qty && `×${d.qty}`].filter(Boolean);
   return bits.join(' · ');
 }
 

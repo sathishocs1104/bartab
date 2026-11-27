@@ -84,6 +84,10 @@ export async function bookingOverview(bookingId) {
     },
   });
   if (!b) throw new HttpError(404, 'Booking not found');
+  const active = b.session && ACTIVE.includes(b.session.status);
+  // Re-show-QR for a customer who lost the page / cleared the browser: the claimed round's QR keeps working as a
+  // JOIN link while the tab is open (a new phone becomes a pending member and the owner approves it).
+  const joinRound = active ? await prisma.round.findFirst({ where: { bookingId, status: 'CLAIMED' }, orderBy: { claimedAt: 'desc' }, select: { token: true } }) : null;
   const shape = (r) => ({
     id: r.id,
     status: r.status,
@@ -92,7 +96,8 @@ export async function bookingOverview(bookingId) {
   });
   return {
     booking: { id: b.id, status: b.status, seats: b.seats, customerName: b.customerName, customerPhone: b.customerPhone, table: b.table },
-    sessionId: b.session && ACTIVE.includes(b.session.status) ? b.session.id : null,
+    sessionId: active ? b.session.id : null,
+    joinToken: joinRound?.token ?? null,
     draft: b.rounds.filter((r) => r.status === 'DRAFT').map(shape)[0] ?? null,
     sent: b.rounds.filter((r) => r.status === 'SENT').map(shape),
   };

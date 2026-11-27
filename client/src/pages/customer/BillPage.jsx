@@ -31,7 +31,6 @@ export default function BillPage() {
   const { me, items } = tab;
   const pending = items.filter((i) => i.status === 'PENDING');
   const unresolved = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED');
-  const confirmed = items.filter((i) => i.status === 'CONFIRMED');
   const closed = tab.session.status === 'CLOSED';
   const canClose = me.isOwner && !closed && pending.length === 0 && unresolved.length === 0;
   const closeTab = () => { if (window.confirm(t('closeAsk'))) api.post('/session/close').catch((e) => setErr(e.message)); };
@@ -53,7 +52,7 @@ export default function BillPage() {
             <>
               <p className="px-1 font-semibold text-amber-glow">{t('mustConfirm')}</p>
               {pending.map((i) => (
-                <ItemCard key={i.id} item={i} me={me} noConfirm queued={queued[i.id]?.kind} onDispute={() => dispute(i)} />
+                <ItemCard key={i.id} item={i} me={me} queued={queued[i.id]?.kind} onDispute={() => dispute(i)} />
               ))}
             </>
           )}
@@ -65,7 +64,24 @@ export default function BillPage() {
             </>
           )}
 
-          {confirmed.map((i) => <ItemCard key={i.id} item={i} me={me} />)}
+          {bill && bill.lines.length > 0 && (
+            <div className="glass rounded-4xl p-5 animate-rise">
+              <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-white/75">{t('receipt')}</div>
+              <ul className="divide-y divide-white/10">
+                {bill.lines.map((l) => (
+                  <li key={`${l.name}-${l.price}`} className="flex items-center gap-3 py-3">
+                    <span className="grid h-10 min-w-[2.5rem] place-items-center rounded-xl bg-white/10 px-2 text-lg font-extrabold">{l.qty}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold leading-tight">{l.name}</span>
+                      <span className="text-sm text-white/75">{rupees(l.price)} each</span>
+                    </span>
+                    <span className="text-lg font-bold">{rupees(l.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2 flex items-center justify-between border-t border-white/20 pt-3 text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(bill.total)}</span></div>
+            </div>
+          )}
         </section>
 
         <aside className={`space-y-4 ${pending.length + unresolved.length === 0 ? 'order-first lg:order-none' : ''}`}>

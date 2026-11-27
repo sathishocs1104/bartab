@@ -27,5 +27,19 @@ export function computeBill(items, approvedMemberCount) {
   const upiUri =
     `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}` +
     `&am=${rupees}&cu=INR`;
-  return { total: t.confirmedTotal, itemCount: t.confirmedCount, memberCount: n, perMember, blockers, upiUri, ...t };
+  return { lines: consolidate(items), total: t.confirmedTotal, itemCount: t.confirmedCount, memberCount: n, perMember, blockers, upiUri, ...t };
+}
+
+// Receipt lines: the same item at the same price is merged across batches ("Beer x4").
+export function consolidate(items) {
+  const map = new Map();
+  for (const i of items) {
+    if (i.status !== 'CONFIRMED') continue;
+    const key = `${i.nameSnapshot}|${i.priceSnapshot}`;
+    const line = map.get(key) || { name: i.nameSnapshot, price: i.priceSnapshot, qty: 0, amount: 0 };
+    line.qty += i.qty;
+    line.amount += i.priceSnapshot * i.qty;
+    map.set(key, line);
+  }
+  return [...map.values()].sort((a, b) => b.amount - a.amount);
 }

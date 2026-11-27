@@ -4,7 +4,7 @@ import { createContext, useContext, useState, useCallback } from 'react';
 export const STRINGS = {
   en: {
     items: 'items', item: 'item', awaiting: 'awaiting you', table: 'Table',
-    confirm: 'Confirm', dispute: 'Wrong', confirmAll: 'Confirm all', requestBill: 'Request bill', viewBill: 'View bill',
+    confirm: 'Confirm', dispute: 'Reject', confirmAll: 'Confirm all', requestBill: 'Request bill', viewBill: 'View bill',
     undo: 'Undo', confirming: 'Confirming…', disputing: 'Marking wrong…',
     pending: 'Check this', confirmed: 'Confirmed', disputed: 'Disputed', voidReq: 'Cancel?', voided: 'Cancelled',
     byWaiter: 'by', waitingTitle: 'Waiting for approval', waitingBody: 'The tab owner must let you in. Keep this screen open.',
@@ -18,11 +18,11 @@ export const STRINGS = {
     closedTitle: 'Tab closed', closedBody: 'Thank you! Scan the QR again to start a new tab.',
     offline: 'Offline — reconnecting…', noItems: 'No items yet. Your waiter will add them here.', back: 'Back to tab',
     billNotYet: 'The bill has not been requested yet.', members: 'At the table', owner: 'Owner', you: 'You',
-    seat: 'Seat', closeTab: "I've paid — close tab", closeAsk: 'Close this tab? Seats become free for the next guests.', round: 'Round', showWaiter: 'Show this to your waiter', showWaiterBody: 'All items confirmed. The waiter scans this to verify your order.', verified: 'Waiter verified', reasonNote: 'Reason', paid: 'Confirmed total', staffLogin: 'Staff login', error: 'Something went wrong',
+    seat: 'Seat', closeTab: "I've paid — close tab", closeAsk: 'Close this tab? Seats become free for the next guests.', receipt: 'Receipt', subtotal: 'Total', confirmAllHint: 'Check every item, reject any that is wrong, then confirm.', round: 'Round', showWaiter: 'Show this to your waiter', showWaiterBody: 'All items confirmed. The waiter scans this to verify your order.', verified: 'Waiter verified', reasonNote: 'Reason', paid: 'Confirmed total', staffLogin: 'Staff login', error: 'Something went wrong',
   },
   ta: {
     items: 'பொருட்கள்', item: 'பொருள்', awaiting: 'உங்கள் உறுதிக்காக', table: 'மேசை',
-    confirm: 'உறுதி', dispute: 'தவறு', confirmAll: 'அனைத்தையும் உறுதிசெய்', requestBill: 'பில் கேள்', viewBill: 'பில் பார்',
+    confirm: 'உறுதி', dispute: 'நிராகரி', confirmAll: 'அனைத்தையும் உறுதிசெய்', requestBill: 'பில் கேள்', viewBill: 'பில் பார்',
     undo: 'மீளமை', confirming: 'உறுதிசெய்கிறது…', disputing: 'தவறு என குறிக்கிறது…',
     pending: 'சரிபார்', confirmed: 'உறுதி', disputed: 'மறுக்கப்பட்டது', voidReq: 'ரத்து செய்யவா?', voided: 'ரத்து',
     byWaiter: 'பணியாளர்', waitingTitle: 'அனுமதிக்காக காத்திருக்கிறது', waitingBody: 'மேசை உரிமையாளர் அனுமதிக்க வேண்டும். இந்த திரையை மூட வேண்டாம்.',
@@ -36,7 +36,7 @@ export const STRINGS = {
     closedTitle: 'கணக்கு முடிந்தது', closedBody: 'நன்றி! புதிய கணக்கிற்கு QR-ஐ மீண்டும் ஸ்கேன் செய்யுங்கள்.',
     offline: 'இணைப்பு இல்லை — மீண்டும் இணைக்கிறது…', noItems: 'இன்னும் எதுவும் இல்லை. பணியாளர் இங்கே சேர்ப்பார்.', back: 'கணக்குக்கு திரும்பு',
     billNotYet: 'பில் இன்னும் கேட்கப்படவில்லை.', members: 'மேசையில்', owner: 'உரிமையாளர்', you: 'நீங்கள்',
-    seat: 'இருக்கை', closeTab: 'பணம் செலுத்திவிட்டேன் — கணக்கை மூடு', closeAsk: 'இந்த கணக்கை மூடவா? இருக்கைகள் காலியாகும்.', round: 'சுற்று', showWaiter: 'இதை பணியாளரிடம் காட்டுங்கள்', showWaiterBody: 'அனைத்தும் உறுதி. பணியாளர் இதை ஸ்கேன் செய்து சரிபார்ப்பார்.', verified: 'பணியாளர் சரிபார்த்தார்', reasonNote: 'காரணம்', paid: 'உறுதியான மொத்தம்', staffLogin: 'பணியாளர் உள்நுழைவு', error: 'ஏதோ தவறு நடந்தது',
+    seat: 'இருக்கை', closeTab: 'பணம் செலுத்திவிட்டேன் — கணக்கை மூடு', closeAsk: 'இந்த கணக்கை மூடவா? இருக்கைகள் காலியாகும்.', receipt: 'ரசீது', subtotal: 'மொத்தம்', confirmAllHint: 'ஒவ்வொரு பொருளையும் பார்த்து, தவறானதை நிராகரித்து, உறுதிசெய்யுங்கள்.', round: 'சுற்று', showWaiter: 'இதை பணியாளரிடம் காட்டுங்கள்', showWaiterBody: 'அனைத்தும் உறுதி. பணியாளர் இதை ஸ்கேன் செய்து சரிபார்ப்பார்.', verified: 'பணியாளர் சரிபார்த்தார்', reasonNote: 'காரணம்', paid: 'உறுதியான மொத்தம்', staffLogin: 'பணியாளர் உள்நுழைவு', error: 'ஏதோ தவறு நடந்தது',
   },
 };
 

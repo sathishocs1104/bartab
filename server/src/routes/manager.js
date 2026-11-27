@@ -6,7 +6,7 @@ import { audit } from '../services/audit.js';
 import { requireManager } from '../middleware/requireStaff.js';
 import * as items from '../services/itemService.js';
 import * as sessions from '../services/sessionService.js';
-import { totals } from '../services/billService.js';
+import { computeBill, totals } from '../services/billService.js';
 import * as tableService from '../services/tableService.js';
 import { publishSession, publishStaff } from '../socket/index.js';
 
@@ -41,6 +41,13 @@ router.post('/admin/sessions/:id/reset', ...requireManager, asyncHandler(async (
   res.json({ ok: true });
 }));
 
+router.post('/admin/sessions/:id/escaped', ...requireManager, asyncHandler(async (req, res) => {
+  const { reason: why } = z.object({ reason: z.string().trim().min(3).max(200) }).strict().parse(req.body);
+  await sessions.closeAsEscaped({ type: 'MANAGER', id: req.staff.id, label: req.staff.name }, req.params.id, why);
+  await publishSession(req.params.id);
+  res.json({ ok: true });
+}));
+
 router.post('/admin/sessions/:id/close', ...requireManager, asyncHandler(async (req, res) => {
   const { method } = z.object({ method: z.enum(['CASH', 'UPI', 'CARD']) }).strict().parse(req.body ?? {});
   await sessions.closeSession({ type: 'MANAGER', id: req.staff.id, label: req.staff.name }, req.params.id, method);
@@ -48,14 +55,50 @@ router.post('/admin/sessions/:id/close', ...requireManager, asyncHandler(async (
   res.json({ ok: true });
 }));
 
-router.get('/admin/sessions', ...requireManager, asyncHandler(async (_req, res) => {
-  const rows = await prisma.session.findMany({ orderBy: { createdAt: 'desc' }, take: 50, include: { table: true, booking: true, items: true, members: true } });
+// Bill history: filter by table / status / date range.
+router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) => {
+  const q = z.object({
+    tableId: z.string().optional(),
+    status: z.enum(['OPEN', 'BILLING', 'CLOSED', 'ACTIVE']).optional(),
+    payment: z.enum(['ESCAPED']).optional(),
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  }).parse(req.query);
+  const where = {};
+  if (q.tableId) where.tableId = q.tableId;
+  if (q.payment) where.paymentMethod = q.payment;
+  if (q.status) where.status = q.status === 'ACTIVE' ? { in: ['OPEN', 'BILLING'] } : q.status;
+  if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00`).getTime() + 86_400_000) }) };
+  const rows = await prisma.session.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100, include: { table: true, booking: true, items: true, members: true } });
   res.json({
     sessions: rows.map((s) => ({
-      id: s.id, table: s.table.name, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null, status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal,
+      id: s.id, table: s.table.name, tableId: s.tableId, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
+      status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
       members: s.members.filter((m) => m.approved).length, totals: totals(s.items),
       unresolved: s.items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED').length,
     })),
+  });
+}));
+
+// One session's full bill: consolidated receipt + everything that did NOT make it onto the bill.
+router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (req, res) => {
+  const s = await prisma.session.findUnique({
+    where: { id: req.params.id },
+    include: { table: true, booking: true, items: { orderBy: { createdAt: 'asc' } }, members: true, rounds: { orderBy: { claimedAt: 'asc' } } },
+  });
+  if (!s) throw new HttpError(404, 'Session not found');
+  const staff = await prisma.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { id: true, name: true } });
+  const who = Object.fromEntries(staff.map((x) => [x.id, x.name]));
+  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length);
+  res.json({
+    session: {
+      id: s.id, table: s.table.name, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
+      status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
+      members: s.members.filter((m) => m.approved).map((m) => m.name),
+    },
+    bill: { lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember },
+    notBilled: s.items.filter((i) => i.status !== 'CONFIRMED').map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status })),
+    batches: s.rounds.map((r, n) => ({ n: n + 1, claimedAt: r.claimedAt, verifiedAt: r.ackedAt, items: s.items.filter((i) => i.roundId === r.id).map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status, by: who[i.addedByStaffId] || '—', note: i.waiterNote })) })),
   });
 }));
 

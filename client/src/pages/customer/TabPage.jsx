@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../lib/api.js';
 import { timeOf } from '../../lib/format.js';
@@ -43,9 +43,18 @@ function ClosedView() {
 
 export default function TabPage() {
   const { t } = useT();
+  const nav = useNavigate();
   const { tab, online } = useTab();
   const [err, setErr] = useState('');
   const { queued, queue, undo } = useUndoable(setErr);
+
+  // Bill requested (by the owner) -> everyone is taken to the overall bill. Only on the transition, so "Back to tab" still works.
+  const status = tab?.session?.status;
+  const prevStatus = useRef(status);
+  useEffect(() => {
+    if (prevStatus.current === 'OPEN' && status === 'BILLING') nav('/bill');
+    prevStatus.current = status;
+  }, [status, nav]);
 
   if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><Spinner /></div>;
   if (tab === null) return <NoTab />;
@@ -54,13 +63,21 @@ export default function TabPage() {
 
   const { me, items, session } = tab;
   const sorted = [...items].sort((a, b) => ORDER[a.status] - ORDER[b.status] || new Date(a.createdAt) - new Date(b.createdAt));
-  const act = (kind, item) => queue(item.id, { label: item.name, kind }, () => api.post(`/items/${item.id}/${kind === 'dispute' ? 'dispute' : 'confirm'}`));
+  const pending = items.filter((i) => i.status === 'PENDING');
+  const reject = (item) => queue(item.id, { label: item.name, kind: 'dispute' }, () => api.post(`/items/${item.id}/dispute`));
+  const confirmAll = () => queue('all', { label: `${t('confirmAll')} (${pending.length})`, kind: 'confirm' }, () => api.post('/items/confirm-all'));
   const decideVoid = (item, approve) => api.post(`/items/${item.id}/void-decision`, { approve }).catch((e) => setErr(e.message));
   const approveMember = (id) => api.post(`/members/${id}/approve`).catch((e) => setErr(e.message));
   const billing = session.status === 'BILLING';
 
   const Action = () => {
     if (billing) return <Link to="/bill" className="btn-primary">🧾 {t('viewBill')}</Link>;
+    if (me.isOwner && pending.length > 0) return (
+      <div className="space-y-2">
+        <button className="btn-green" disabled={!!queued.all} onClick={confirmAll}>✓ {t('confirmAll')} ({pending.length})</button>
+        <p className="px-2 text-center text-xs text-white/80">{t('confirmAllHint')}</p>
+      </div>
+    );
     if (me.isOwner) return <button className="btn-primary" disabled={!items.length} onClick={() => api.post('/session/request-bill').catch((e) => setErr(e.message))}>🧾 {t('requestBill')}</button>;
     return <p className="px-2 text-center text-sm text-white/75">{t('onlyOwner')}</p>;
   };
@@ -110,9 +127,8 @@ export default function TabPage() {
                     key={item.id}
                     item={item}
                     me={me}
-                    queued={queued[item.id]?.kind}
-                    onConfirm={() => act('confirm', item)}
-                    onDispute={() => act('dispute', item)}
+                    queued={queued[item.id]?.kind || (queued.all && item.status === 'PENDING' ? 'confirm' : undefined)}
+                    onDispute={() => reject(item)}
                     onVoid={(a) => decideVoid(item, a)}
                   />
                 ))}

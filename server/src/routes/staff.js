@@ -111,6 +111,21 @@ router.post('/staff/sessions/:id/close', ...requireWaiter, asyncHandler(async (r
   res.json({ ok: true });
 }));
 
+// Customer left without paying: waiter closes the tab, reason required, logged and flagged for the manager.
+router.post('/staff/sessions/:id/escaped', ...requireWaiter, asyncHandler(async (req, res) => {
+  const { reason } = z.object({ reason: z.string().trim().min(3).max(200) }).strict().parse(req.body);
+  await sessions.closeAsEscaped({ type: 'STAFF', id: req.staff.id, label: req.staff.name }, req.params.id, reason);
+  await publishSession(req.params.id);
+  res.json({ ok: true });
+}));
+
+router.post('/staff/rounds/:id/verify', ...requireWaiter, asyncHandler(async (req, res) => {
+  z.object({}).strict().parse(req.body ?? {});
+  const round = await rounds.verifyRoundManually(req.staff, req.params.id);
+  await publishSession(round.sessionId);
+  res.json({ ok: true });
+}));
+
 router.post('/staff/rounds/ack', ...requireWaiter, asyncHandler(async (req, res) => {
   const { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).strict().parse(req.body);
   const round = await rounds.acknowledgeRound(req.staff, code);

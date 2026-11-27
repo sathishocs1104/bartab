@@ -463,3 +463,109 @@ describe('staff PIN change', () => {
     expect(JSON.stringify(await prisma.auditLog.findMany())).not.toContain('4821'); // PINs never logged
   });
 });
+
+describe('consolidated bill & bill history', () => {
+  it('same item across batches is merged on the bill; manager can open any session\'s bill', async () => {
+    const { owner, session, item } = await openTab();
+    const more = await moreItems(owner, 2); // 3 beers over 2 batches, 1 left PENDING after
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await owner.post(`/api/items/${more[0]}/confirm`).send({}).expect(200);
+    await owner.post(`/api/items/${more[1]}/dispute`).send({}).expect(200);
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    const bill = (await owner.get('/api/session/bill').expect(200)).body;
+    expect(bill.lines).toEqual([{ name: 'Beer', price: 25000, qty: 2, amount: 50000 }]);
+
+    await request(app).get(`/api/admin/sessions/${session.id}/bill`).set(auth(waiterToken)).expect(403);
+    const d = (await request(app).get(`/api/admin/sessions/${session.id}/bill`).set(auth(managerToken)).expect(200)).body;
+    expect(d.bill.total).toBe(50000);
+    expect(d.notBilled).toHaveLength(1);
+    expect(d.notBilled[0].status).toBe('DISPUTED');
+    expect(d.batches.length).toBeGreaterThanOrEqual(2);
+    expect(d.session.seats).toEqual([1, 2]);
+  });
+
+  it('history filters by table and status', async () => {
+    const other = await prisma.table.create({ data: { name: 'T2', seats: 4 } });
+    const { owner, session } = await openTab();
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    await post(managerToken, `/api/admin/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
+    const get = (qs) => request(app).get(`/api/admin/sessions${qs}`).set(auth(managerToken)).expect(200).then((r) => r.body.sessions);
+    expect(await get(`?tableId=${table.id}&status=CLOSED`)).toHaveLength(1);
+    expect(await get(`?tableId=${other.id}`)).toHaveLength(0);
+    expect(await get('?status=ACTIVE')).toHaveLength(0);
+    expect(await get('?from=2000-01-01&to=2100-01-01')).toHaveLength(1);
+    await request(app).get('/api/admin/sessions?status=BAD').set(auth(managerToken)).expect(400);
+  });
+});
+
+describe('verify from the order screen (customer lost the code)', () => {
+  it('waiter verifies a batch directly once nothing is pending; logged as manual; bill untouched', async () => {
+    const { owner, item } = await openTab();
+    const round = (await owner.get('/api/session/current')).body.tab.rounds[0];
+    const verify = (id, tok = waiterToken) => post(tok, `/api/staff/rounds/${id}/verify`);
+    await verify(round.id).expect(409); // customer has not confirmed yet
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await verify(round.id, managerToken).expect(403);
+    await owner.post(`/api/staff/rounds/${round.id}/verify`).send({}).expect(403); // customers can't
+    await verify('nope').expect(404);
+    const before = await logCount();
+    await verify(round.id).expect(200);
+    expect((await logCount()) - before).toBe(1);
+    expect((await prisma.auditLog.findFirst({ where: { action: 'ROUND_ACKNOWLEDGED' } })).data.manual).toBe(true);
+    await verify(round.id).expect(409); // only once
+    expect((await owner.get('/api/session/bill')).body.total).toBe(25000);
+    const staffView = (await request(app).get(`/api/staff/bookings/${booking}`).set(auth(waiterToken))).body.tab;
+    expect(staffView.rounds[0].ackedAt).toBeTruthy();
+  });
+
+  it('waiter can re-show a join QR for a started tab; a new phone only becomes a pending member', async () => {
+    const { owner } = await openTab();
+    const ov = (await request(app).get(`/api/staff/bookings/${booking}`).set(auth(waiterToken)).expect(200)).body;
+    expect(ov.joinToken).toBeTruthy();
+    const phone2 = device();
+    await phone2.post(`/api/r/${ov.joinToken}/scan`).send({}).expect(202);
+    expect((await phone2.get('/api/session/current')).body.tab.pending).toBe(true);
+    expect((await owner.get('/api/session/current')).body.tab.pendingMembers).toHaveLength(1);
+    // no tab yet -> nothing to rejoin
+    const fresh = (await seat(table.id, [5])).body.id;
+    expect((await request(app).get(`/api/staff/bookings/${fresh}`).set(auth(waiterToken))).body.joinToken).toBe(null);
+  });
+});
+
+describe('customer escaped (left without paying)', () => {
+  it('waiter or manager closes the tab with a reason; unpaid amount recorded; seats free; flagged for the manager', async () => {
+    const { owner, session, item } = await openTab();
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    const more = await moreItems(owner, 1); // second item stays PENDING, unresolved items must not block this
+    await owner.post(`/api/items/${more[0]}/dispute`).send({}).expect(200);
+    const esc = (body, tok = waiterToken, id = session.id) => post(tok, `/api/staff/sessions/${id}/escaped`, body);
+
+    await esc({}).expect(400); // reason is mandatory
+    await esc({ reason: 'ab' }).expect(400); // too short
+    await esc({ reason: 'left without paying', amount: 0 }).expect(400); // strict
+    await owner.post(`/api/staff/sessions/${session.id}/escaped`).send({ reason: 'I left' }).expect(403); // customers can't
+    await esc({ reason: 'left without paying' }, managerToken).expect(403); // wrong route for the manager token
+
+    const before = await logCount();
+    await esc({ reason: 'Left without paying' }).expect(200);
+    expect((await logCount()) - before).toBe(1);
+    const row = await prisma.session.findUnique({ where: { id: session.id } });
+    expect([row.status, row.paymentMethod, row.paidTotal, row.unpaidTotal]).toEqual(['CLOSED', 'ESCAPED', 0, 25000]);
+    const log = await prisma.auditLog.findFirst({ where: { action: 'SESSION_ESCAPED' } });
+    expect(log.data).toMatchObject({ reason: 'Left without paying', unpaidTotal: 25000, unresolved: 1 });
+    expect((await prisma.booking.findUnique({ where: { id: booking } })).status).toBe('CLOSED');
+    await esc({ reason: 'again please' }).expect(409); // already closed
+    await seat(table.id, [1]).expect(201); // seat is free again
+
+    const list = (await request(app).get('/api/admin/sessions?payment=ESCAPED').set(auth(managerToken)).expect(200)).body.sessions;
+    expect(list).toHaveLength(1);
+    expect(list[0].unpaidTotal).toBe(25000);
+  });
+
+  it('manager can mark escaped too, from any state (even BILLING)', async () => {
+    const { owner, session } = await openTab();
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    await post(managerToken, `/api/admin/sessions/${session.id}/escaped`, { reason: 'ran out the back' }).expect(200);
+    await post(waiterToken, `/api/admin/sessions/${session.id}/escaped`, { reason: 'ran out the back' }).expect(403);
+  });
+});

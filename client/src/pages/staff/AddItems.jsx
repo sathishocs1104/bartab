@@ -17,6 +17,7 @@ export default function AddItems() {
   const [pick, setPick] = useState(null);
   const [qty, setQty] = useState(1);
   const [qrToken, setQrToken] = useState(null);
+  const [qrJoin, setQrJoin] = useState(false); // true = re-showing the tab's join QR (customer lost it)
   const [voiding, setVoiding] = useState(null);
   const [noting, setNoting] = useState(null);
   const [text, setText] = useState('');
@@ -30,13 +31,13 @@ export default function AddItems() {
 
   // Close the QR sheet the moment the customer has scanned it (round leaves the "sent" list).
   useEffect(() => {
-    if (qrToken && data && !data.sent.some((r) => r.token === qrToken)) {
+    if (qrToken && !qrJoin && data && !data.sent.some((r) => r.token === qrToken)) {
       setQrToken(null);
       setFlash('✓ Customer received the order');
       navigator.vibrate?.(60);
       setTimeout(() => setFlash(''), 2200);
     }
-  }, [data, qrToken]);
+  }, [data, qrToken, qrJoin]);
 
   const cats = useMemo(() => [...new Set(menu.map((m) => m.category))], [menu]);
   const activeCat = cat || cats[0];
@@ -59,9 +60,13 @@ export default function AddItems() {
     const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
     await load();
     if (r.released) { setFlash("✓ Sent to the customer's phone"); navigator.vibrate?.(60); setTimeout(() => setFlash(''), 2200); }
-    else setQrToken(r.token); // first order: customer must scan to start the tab
+    else { setQrJoin(false); setQrToken(r.token); } // first order: customer must scan to start the tab
   });
   const [paying, setPaying] = useState(false);
+  const [escaping, setEscaping] = useState(false);
+  const [escReason, setEscReason] = useState('');
+  const verifyBatch = (roundId) => run(async () => { await staffApi.post(`/staff/rounds/${roundId}/verify`); setFlash('✓ Batch verified'); setTimeout(() => setFlash(''), 1800); await load(); });
+  const markEscaped = () => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/escaped`, { reason: escReason.trim() }); nav('/staff'); });
   const closeTab = (method) => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/close`, { method }); nav('/staff'); });
   const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
   const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: text }); setVoiding(null); setText(''); });
@@ -120,7 +125,7 @@ export default function AddItems() {
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/70">Waiting for customer to scan</h2>
           {data.sent.map((r) => (
-            <button key={r.id} onClick={() => setQrToken(r.token)} className="glass flex w-full items-center gap-3 rounded-3xl border border-violet-400/40 p-4 text-left">
+            <button key={r.id} onClick={() => { setQrJoin(false); setQrToken(r.token); }} className="glass flex w-full items-center gap-3 rounded-3xl border border-violet-400/40 p-4 text-left">
               <span className="text-3xl">📲</span>
               <span className="flex-1 font-bold">{r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</span>
               <span className="chip border-violet-400/40 text-violet-200">Show QR</span>
@@ -132,24 +137,38 @@ export default function AddItems() {
       <section>
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/70">Live tab {tab && `· ${rupees(tab.totals.confirmedTotal)} confirmed`}</h2>
         {!tab && <div className="glass rounded-3xl p-6 text-center text-white/75">No tab yet — it opens when the customer scans the first QR.</div>}
-        {tab && [...tab.items].reverse().map((i) => (
-          <div key={i.id} className="glass mb-3 rounded-3xl p-4 animate-rise">
-            <div className="flex items-start gap-3">
-              <div className="text-3xl">{iconFor(i.name)}</div>
-              <div className="min-w-0 flex-1">
-                <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
-                <div className="text-sm text-white/70">{rupees(i.price * i.qty)} · {timeOf(i.createdAt)} · {i.waiter}</div>
+        {tab && [...tab.rounds].reverse().map((r) => {
+          const list = tab.items.filter((i) => i.roundId === r.id);
+          const pendingN = list.filter((i) => i.status === 'PENDING').length;
+          return (
+            <div key={r.id} className="mb-5">
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <div className="text-sm font-semibold uppercase tracking-widest text-white/75">Batch {r.n} · {timeOf(r.claimedAt)}</div>
+                {r.ackedAt ? <span className="chip border-mint/40 bg-mint/10 text-mint">✓ Verified</span>
+                  : pendingN > 0 ? <span className="chip border-amber-glow/50 bg-amber-glow/10 text-amber-glow">{pendingN} not confirmed yet</span>
+                  : <button className="btn-green !w-auto !min-h-[44px] !px-4 !text-base" disabled={busy} onClick={() => verifyBatch(r.id)}>✓ Verify</button>}
               </div>
-              <StatusBadge status={i.status} />
+              {list.map((i) => (
+                <div key={i.id} className="glass mb-3 rounded-3xl p-4 animate-rise">
+                  <div className="flex items-start gap-3">
+                    <div className="text-3xl">{iconFor(i.name)}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
+                      <div className="text-sm text-white/70">{rupees(i.price * i.qty)} · {timeOf(i.createdAt)} · {i.waiter}</div>
+                    </div>
+                    <StatusBadge status={i.status} />
+                  </div>
+                  {i.waiterNote && <div className="mt-2 rounded-xl bg-white/5 px-3 py-2 text-sm text-white/90">📝 {i.waiterNote}</div>}
+                  {i.voidReason && <div className="mt-2 text-sm text-sky-glow">Void asked: “{i.voidReason}”</div>}
+                  <div className="mt-3 flex gap-2">
+                    {(i.status === 'PENDING' || i.status === 'CONFIRMED') && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setVoiding(i); setText(''); }}>Request void</button>}
+                    {i.status !== 'VOIDED' && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}>📝 Note</button>}
+                  </div>
+                </div>
+              ))}
             </div>
-            {i.waiterNote && <div className="mt-2 rounded-xl bg-white/5 px-3 py-2 text-sm text-white/90">📝 {i.waiterNote}</div>}
-            {i.voidReason && <div className="mt-2 text-sm text-sky-glow">Void asked: “{i.voidReason}”</div>}
-            <div className="mt-3 flex gap-2">
-              {(i.status === 'PENDING' || i.status === 'CONFIRMED') && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setVoiding(i); setText(''); }}>Request void</button>}
-              {i.status !== 'VOIDED' && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}>📝 Note</button>}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </section>
     </div>
   );
@@ -173,6 +192,12 @@ export default function AddItems() {
       </div>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
+      {tab && tab.session.status !== 'CLOSED' && (
+        <button className="btn-danger mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setEscReason(''); setEscaping(true); }}>🚪 Customer left without paying</button>
+      )}
+      {data?.joinToken && !billing && (
+        <button className="btn-ghost mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setQrJoin(true); setQrToken(data.joinToken); }}>📲 Show QR again (customer lost it)</button>
+      )}
       {billing && (
         <div className="mb-4 grid gap-2">
           <button className="btn-green !min-h-[52px]" disabled={busy || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Record payment & close</button>
@@ -208,13 +233,26 @@ export default function AddItems() {
         )}
       </Sheet>
 
-      <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title="Customer scans this">
+      <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : 'Customer scans this'}>
         <div className="text-center">
           <div className="mx-auto w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={qrUrl} size={240} /></div>
-          <div className="mt-4 flex items-center justify-center gap-2 font-semibold text-violet-200"><span className="h-2.5 w-2.5 animate-ping rounded-full bg-violet-300" /> Waiting for scan…</div>
+          {qrJoin
+            ? <p className="mt-4 rounded-xl bg-white/[0.06] p-3 text-sm text-white/85">Scanning on a new phone sends a join request. The <b>tab owner</b> must approve it. If the owner&rsquo;s phone is lost, ask the manager to reset the table.</p>
+            : <div className="mt-4 flex items-center justify-center gap-2 font-semibold text-violet-200"><span className="h-2.5 w-2.5 animate-ping rounded-full bg-violet-300" /> Waiting for scan…</div>}
           {localOnly && <p className="mt-3 rounded-xl bg-amber-glow/10 p-3 text-sm text-amber-glow">You opened this on “localhost”, so a phone can't reach this QR. Open the staff app using the PC's network address (e.g. http://192.168.x.x:5173).</p>}
           <p className="mt-3 break-all text-xs text-white/60">{qrUrl}</p>
         </div>
+      </Sheet>
+
+      <Sheet open={escaping} onClose={() => setEscaping(false)} title="Customer left without paying">
+        <p className="mb-3 text-white/85">This closes the tab and frees the seats. Confirmed items <b className="text-white">{tab && rupees(tab.totals.confirmedTotal)}</b> are recorded as <b className="text-rose-glow">unpaid</b> and the manager is notified in the log.</p>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {['Left without paying', 'Ran away', 'Refused to pay'].map((r) => (
+            <button key={r} className={`chip min-h-[44px] px-4 text-sm ${escReason === r ? 'border-transparent bg-rose-glow/30 text-white' : 'border-white/20 bg-white/5 text-white/90'}`} onClick={() => setEscReason(r)}>{r}</button>
+          ))}
+        </div>
+        <input className="input mb-4" placeholder="Reason (required)" value={escReason} onChange={(e) => setEscReason(e.target.value)} />
+        <button className="btn-danger" disabled={busy || escReason.trim().length < 3} onClick={markEscaped}>Close as unpaid</button>
       </Sheet>
 
       <Sheet open={paying} onClose={() => setPaying(false)} title="Record payment">
