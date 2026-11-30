@@ -4,7 +4,7 @@ import { audit } from './audit.js';
 
 // The ONLY allowed status transitions. `by` is the role the verified actor must hold.
 const RULES = [
-  { from: 'PENDING', to: 'CONFIRMED', by: ['OWNER'], action: 'ITEM_CONFIRMED' },
+  { from: 'PENDING', to: 'CONFIRMED', by: ['OWNER', 'MEMBER'], action: 'ITEM_CONFIRMED' },
   { from: 'PENDING', to: 'DISPUTED', by: ['OWNER', 'MEMBER'], action: 'ITEM_DISPUTED' },
   { from: 'PENDING', to: 'VOID_REQUESTED', by: ['WAITER'], action: 'ITEM_VOID_REQUESTED' },
   { from: 'CONFIRMED', to: 'VOID_REQUESTED', by: ['WAITER'], action: 'ITEM_VOID_REQUESTED' },
@@ -62,7 +62,7 @@ export function confirmItem(member, itemId) {
   return prisma.$transaction(async (tx) => {
     const item = await loadItem(tx, itemId);
     if (item.sessionId !== member.sessionId) throw new HttpError(404, 'Item not found');
-    await transition(tx, item, 'CONFIRMED', { role: 'OWNER', id: member.id });
+    await transition(tx, item, 'CONFIRMED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id });
     return item.sessionId;
   });
 }
@@ -70,7 +70,7 @@ export function confirmItem(member, itemId) {
 export function confirmAll(member) {
   return prisma.$transaction(async (tx) => {
     const items = await tx.orderItem.findMany({ where: { sessionId: member.sessionId, status: 'PENDING' } });
-    for (const item of items) await transition(tx, item, 'CONFIRMED', { role: 'OWNER', id: member.id }, { bulk: true });
+    for (const item of items) await transition(tx, item, 'CONFIRMED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id }, { bulk: true });
     return items.length;
   });
 }

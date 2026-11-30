@@ -53,7 +53,7 @@ async function newAckCode(tx) {
 
 /**
  * "Send to customer".
- *  - tab already OPEN  -> the batch goes straight onto the customer's tab (items stay PENDING until the owner confirms).
+ *  - every batch requires the owner's scan before any items reach the tab.
  *  - no tab yet        -> freezes the draft and mints the one-time QR; only the customer's scan can start the session (rule 1).
  */
 export function sendRound(staff, bookingId) {
@@ -65,24 +65,18 @@ export function sendRound(staff, bookingId) {
     const session = await bookingSession(tx, bookingId);
     if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session');
 
-    if (session?.status === 'OPEN') {
-      await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { sessionId: session.id } });
-      await tx.round.update({ where: { id: round.id }, data: { status: 'CLAIMED', sessionId: session.id, sentAt: new Date(), claimedAt: new Date(), ackCode: await newAckCode(tx) } });
-      await audit(tx, { sessionId: session.id, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_SENT', data: { roundId: round.id, items: round.items.length, direct: true } });
-      return { round, released: true, sessionId: session.id };
-    }
-
     const token = crypto.randomBytes(18).toString('base64url');
     const sent = await tx.round.update({ where: { id: round.id }, data: { status: 'SENT', token, sentAt: new Date() } });
-    await audit(tx, { sessionId: null, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_SENT', data: { roundId: round.id, items: round.items.length } });
-    return { round: sent, released: false, token };
+    await audit(tx, { sessionId: session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_SENT', data: { roundId: round.id, items: round.items.length } });
+    return { round: sent, released: false, token, sessionId: session?.id };
   });
 }
 
 async function verify(tx, round, staff, manual, reason) {
   if (round.status !== 'CLAIMED' || round.ackedAt) throw new HttpError(409, 'This batch is already verified or not with the customer yet');
   if (round.items.some((i) => i.status === 'PENDING')) throw new HttpError(409, 'Customer has not confirmed every item yet');
-  await tx.round.update({ where: { id: round.id }, data: { ackedAt: new Date(), ackedByStaffId: staff.id } });
+  const updated = await tx.round.updateMany({ where: { id: round.id, status: 'CLAIMED', ackedAt: null }, data: { ackedAt: new Date(), ackedByStaffId: staff.id } });
+  if (!updated.count) throw new HttpError(409, 'This batch is already verified');
   await audit(tx, { sessionId: round.sessionId, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_ACKNOWLEDGED', data: { roundId: round.id, table: round.table.name, ...(manual && { manual: true, reason }) } });
 }
 

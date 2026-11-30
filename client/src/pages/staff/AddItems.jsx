@@ -47,6 +47,7 @@ export default function AddItems() {
   const activeCat = cat || cats[0];
   const tab = data?.tab;
   const billing = tab?.session.status === 'BILLING';
+  const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
   const canAdd = online && !billing;
   const draft = data?.draft;
   const draftTotal = draft ? draft.items.reduce((n, i) => n + i.price * i.qty, 0) : 0;
@@ -64,8 +65,8 @@ export default function AddItems() {
   const send = () => run(async () => {
     const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
     await load();
-    if (r.released) { setFlash("✓ Sent to the customer's phone"); navigator.vibrate?.(60); setTimeout(() => setFlash(''), 2200); }
-    else { setQrJoin(false); setQrToken(r.token); } // first order: customer must scan to start the tab
+    setQrJoin(false); setQrToken(r.token); // Every round requires a customer scan.
+
   });
   const [paying, setPaying] = useState(false);
   const [payBill, setPayBill] = useState(null); // printable bill, loaded when the payment sheet opens (amount + UPI QR)
@@ -132,7 +133,7 @@ export default function AddItems() {
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-white/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
-            <button className="btn-primary" disabled={busy || !online} onClick={send}>{tab ? '📲 Send to customer' : '📲 Send & show QR'}</button>
+            <button className="btn-primary" disabled={busy || !online} onClick={send}>{'📲 Send & show QR'}</button>
           </div>
         )}
       </section>
@@ -158,7 +159,7 @@ export default function AddItems() {
           const pendingN = list.filter((i) => i.status === 'PENDING').length;
           return (
             <div key={r.id} className="mb-5">
-              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
                 <div className="text-sm font-semibold uppercase tracking-widest text-white/75">Batch {r.n} · {timeOf(r.claimedAt)}</div>
                 {r.ackedAt ? <span className="chip border-mint/40 bg-mint/10 text-mint">✓ Verified</span>
                   : pendingN > 0 ? <span className="chip border-amber-glow/50 bg-amber-glow/10 text-amber-glow">{pendingN} not confirmed yet</span>
@@ -204,7 +205,8 @@ export default function AddItems() {
             {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
           </div>
         </div>
-        {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
+        {needsVerification && <div className="mb-4 rounded-2xl bg-amber-glow/10 p-3 font-semibold text-amber-glow">Every round needs a customer scan and waiter verification before generating the bill or collecting payment.</div>}
+      {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
       </div>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
@@ -215,14 +217,15 @@ export default function AddItems() {
         <button className="btn-ghost mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setQrJoin(true); setQrToken(data.joinToken); }}>📲 Show QR again (customer lost it)</button>
       )}
       {tab && tab.session.status === 'OPEN' && (
-        <button className="btn-primary mb-3 !min-h-[52px]" disabled={busy || !online} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
+        <button className="btn-primary mb-3 !min-h-[52px]" disabled={busy || !online || needsVerification} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
       )}
       {tab && tab.session.status !== 'CLOSED' && (
         <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}>🖨 Print bill</button>
       )}
+      {needsVerification && <div className="mb-4 rounded-2xl bg-amber-glow/10 p-3 font-semibold text-amber-glow">Every round needs a customer scan and waiter verification before generating the bill or collecting payment.</div>}
       {billing && (
         <div className="mb-4 grid gap-2">
-          <button className="btn-green !min-h-[52px]" disabled={busy || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Collect payment & close</button>
+          <button className="btn-green !min-h-[52px]" disabled={busy || needsVerification || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Collect payment & close</button>
           {tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED') && <p className="text-center text-sm text-white/70">Resolve disputed / void-pending items first.</p>}
         </div>
       )}
@@ -257,7 +260,7 @@ export default function AddItems() {
 
       <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : 'Customer scans this'}>
         <div className="text-center">
-          <div className="mx-auto w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={qrUrl} size={240} /></div>
+          <div className="qr-frame"><QRCodeSVG value={qrUrl} size={240} /></div>
           {qrJoin
             ? <p className="mt-4 rounded-xl bg-white/[0.06] p-3 text-sm text-white/85">Scanning on a new phone sends a join request. The <b>tab owner</b> must approve it. If the owner&rsquo;s phone is lost, ask the manager to reset the table.</p>
             : <div className="mt-4 flex items-center justify-center gap-2 font-semibold text-violet-200"><span className="h-2.5 w-2.5 animate-ping rounded-full bg-violet-300" /> Waiting for scan…</div>}

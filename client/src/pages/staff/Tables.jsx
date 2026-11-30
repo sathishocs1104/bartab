@@ -121,7 +121,7 @@ export default function Tables() {
 
       <Sheet open={!!seating} onClose={() => setSeating(null)} title={seating && 'Seat guests'}>
         {seating && (
-          <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+          <div className="space-y-4">
             <div className="flex items-center gap-2">
               <input className="input !min-h-[48px] !text-base" inputMode="numeric" placeholder="Party size (optional)" value={partySize} onChange={(e) => setPartySize(e.target.value.replace(/\D/g, '').slice(0, 3))} />
               <button className="btn-ghost !w-auto !min-h-[48px] !px-4 !text-base" disabled={!partySize} onClick={() => autoPick(Number(partySize))}>Auto-pick seats</button>
@@ -133,7 +133,7 @@ export default function Tables() {
                 <div key={g.tableId} className="rounded-2xl bg-white/[0.05] p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <div className="font-bold">{t.name} <span className="text-sm font-normal text-white/70">· pick seat(s)</span></div>
-                    {idx > 0 && <button className="min-h-[40px] px-2 text-sm font-semibold text-rose-glow" onClick={() => dropTable(g.tableId)}>Remove</button>}
+                    {idx > 0 && <button className="min-h-[44px] px-2 text-sm font-semibold text-rose-glow" onClick={() => dropTable(g.tableId)}>Remove</button>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {

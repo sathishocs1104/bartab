@@ -45,7 +45,7 @@ export default function StaffShell() {
     <div className="min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
       <Aurora />
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
-      <aside className="glass-strong fixed inset-x-2 bottom-3 z-40 flex gap-0.5 rounded-3xl p-1.5 lg:static lg:m-4 lg:flex-col lg:gap-1 lg:rounded-4xl lg:p-4 lg:h-[calc(100vh-2rem)] lg:sticky lg:top-4" style={{ paddingBottom: 'calc(var(--safe-b) * .5 + .375rem)' }}>
+      <aside className="glass-strong fixed inset-x-2 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-0.5 rounded-3xl p-1.5 lg:static lg:m-4 lg:flex-col lg:gap-1 lg:rounded-4xl lg:p-4 lg:h-[calc(100vh-2rem)] lg:sticky lg:top-4">
         <div className="hidden lg:flex items-center gap-3 px-2 pb-6">
           <Brand />
           <div className="min-w-0">
@@ -64,7 +64,7 @@ export default function StaffShell() {
         </button>
       </aside>
 
-      <div className="min-w-0 pb-32 lg:pb-8">
+      <div className="min-w-0 pb-[calc(var(--safe-b)+8rem)] lg:pb-8">
         <div className="fixed inset-x-0 top-0 z-[90] mx-auto flex max-w-xl flex-col gap-2 px-3 pt-safe">
           {billAlerts.map((ev) => (
             <div key={ev.sessionId} className="glass-strong flex items-center gap-3 rounded-3xl border border-amber-glow/70 p-3 animate-rise animate-pulseGlow" role="alert">
@@ -87,7 +87,7 @@ export default function StaffShell() {
             </div>
             <button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex items-center gap-2.5 rounded-full py-1 pl-2 active:scale-95">
               <div className="text-right leading-tight">
-                <div className="text-sm font-semibold">{staff.name}</div>
+                <div className="max-w-[35vw] truncate text-sm font-semibold">{staff.name}</div>
                 <div className="text-[11px] uppercase tracking-wider text-white/70">{staff.role.toLowerCase()}</div>
               </div>
               <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-sm font-bold">{staff.name[0]?.toUpperCase()}</div>

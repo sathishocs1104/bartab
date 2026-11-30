@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
  */
 export default function Select({ value, onChange, options, placeholder = 'Select…', className = '', ariaLabel, disabled }) {
   const btn = useRef(null);
+  const list = useRef(null);
   const [pos, setPos] = useState(null); // { left, width, top?, bottom? } while open
   const current = options.find((o) => o.value === value);
 
@@ -14,9 +15,15 @@ export default function Select({ value, onChange, options, placeholder = 'Select
   const toggle = () => {
     if (pos) return close();
     const r = btn.current.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom;
-    const up = below < 260 && r.top > below; // not enough room below -> open upwards
-    setPos({ left: r.left, width: r.width, ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }), maxH: Math.min(360, (up ? r.top : below) - 16) });
+    const v = window.visualViewport;
+    const topEdge = v?.offsetTop || 0;
+    const bottomEdge = topEdge + (v?.height || window.innerHeight);
+    const below = bottomEdge - r.bottom;
+    const above = r.top - topEdge;
+    const up = below < 260 && above > below;
+    const maxH = Math.max(48, Math.min(360, (up ? above : below) - 16));
+    const width = Math.min(r.width, window.innerWidth - 16);
+    setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), width, top: up ? Math.max(topEdge + 8, r.top - maxH - 6) : r.bottom + 6, maxH });
   };
 
   useEffect(() => {
@@ -24,8 +31,10 @@ export default function Select({ value, onChange, options, placeholder = 'Select
     const onKey = (e) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', close);
-    window.addEventListener('scroll', close, true);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('resize', close); window.removeEventListener('scroll', close, true); };
+    const onScroll = (e) => { if (!list.current?.contains(e.target)) close(); };
+    window.addEventListener('scroll', onScroll, true);
+    window.visualViewport?.addEventListener('resize', close);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('resize', close); window.removeEventListener('scroll', onScroll, true); window.visualViewport?.removeEventListener('resize', close); };
   }, [pos]);
 
   return (
@@ -48,6 +57,7 @@ export default function Select({ value, onChange, options, placeholder = 'Select
         <>
           <div className="fixed inset-0 z-[120]" onClick={close} />
           <ul
+            ref={list}
             role="listbox"
             className="glass-strong fixed z-[121] overflow-y-auto rounded-2xl border border-white/20 p-1.5 shadow-2xl animate-fade"
             style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }}

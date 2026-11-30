@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useT } from '../lib/i18n.jsx';
 
 export const Aurora = () => (
@@ -8,7 +9,7 @@ export const Aurora = () => (
 export function LangToggle() {
   const { lang, setLang } = useT();
   return (
-    <button onClick={() => setLang(lang === 'en' ? 'ta' : 'en')} className="chip border-white/15 bg-white/[0.06] min-h-[40px] px-4 text-sm" aria-label="Language">
+    <button onClick={() => setLang(lang === 'en' ? 'ta' : 'en')} className="chip border-white/15 bg-white/[0.06] min-h-[44px] px-3 text-sm" aria-label="Language">
       🌐 {lang === 'en' ? 'தமிழ்' : 'English'}
     </button>
   );
@@ -38,25 +39,90 @@ export function StatusBadge({ status }) {
   return <span className={`chip ${BADGES[status]}`}>{BADGE_ICON[status]} {t(BADGE_KEY[status])}</span>;
 }
 
-// Bottom sheet on phones/tablets, centred dialog on desktop.
-export function Sheet({ open, onClose, title, children }) {
+// Shared dialogs follow the visible viewport, including the mobile keyboard.
+let openSheets = 0;
+let savedOverflow = '';
+export function Sheet({ open, onClose, title, children, layer = 70 }) {
+  const { t } = useT();
+  const titleId = useId();
+  const panel = useRef(null);
+  const closeButton = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const [viewport, setViewport] = useState(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const previousFocus = document.activeElement;
+    if (openSheets++ === 0) {
+      savedOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    const update = () => {
+      const v = window.visualViewport;
+      setViewport(v ? { top: v.offsetTop, height: v.height } : null);
+    };
+    update();
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    const focusTimer = requestAnimationFrame(() => closeButton.current?.focus({ preventScroll: true }));
+    const onKey = (e) => {
+      const dialogs = [...document.querySelectorAll('[data-sheet]')];
+      const top = dialogs.sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex)).at(-1);
+      if (!top?.contains(panel.current) || document.querySelector('[role="listbox"]')) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); }
+      if (e.key === 'Tab') {
+        const controls = [...panel.current.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), [tabindex="0"]')].filter((el) => el.getClientRects().length);
+        const first = controls[0], last = controls.at(-1);
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+      }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      window.removeEventListener('keydown', onKey);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+      if (--openSheets === 0) document.body.style.overflow = savedOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [open]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center animate-fade" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full md:max-w-md glass-strong rounded-t-4xl md:rounded-4xl p-5 pb-safe animate-sheet">
-        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/20 md:hidden" />
-        {title && <h3 className="text-xl font-bold mb-4">{title}</h3>}
-        {children}
+  return createPortal(
+    <div data-sheet className="sheet-overlay fixed inset-x-0 flex items-end justify-center md:items-center" style={{ zIndex: layer, ...(viewport || {}) }} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : t('close')}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div ref={panel} className="sheet-dialog glass-strong relative flex w-full min-w-0 flex-col rounded-t-3xl md:max-w-md md:rounded-3xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
+          {title && <h3 id={titleId} className="min-w-0 break-words text-lg font-bold leading-snug">{title}</h3>}
+          <button ref={closeButton} type="button" className="ml-auto min-h-[44px] shrink-0 rounded-xl bg-white/10 px-3 font-semibold" onClick={onClose}>{t('close')} ✕</button>
+        </div>
+        <div className="sheet-content min-h-0 overflow-y-auto px-4 pt-4 pb-safe sm:px-5">{children}</div>
       </div>
-    </div>
+    </div>, document.body
   );
+}
+
+// Reserve exactly the height of the phone's action bar, including translated text.
+export function MobileActions({ children }) {
+  const bar = useRef(null);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const update = () => {
+      const h = bar.current?.getBoundingClientRect().height || 0;
+      setHeight(h);
+      document.documentElement.style.setProperty('--mobile-actions-height', `${h}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(bar.current);
+    return () => { observer.disconnect(); document.documentElement.style.removeProperty('--mobile-actions-height'); };
+  }, []);
+  return <>
+    <div className="lg:hidden" style={{ height: height + 16 }} aria-hidden="true" />
+    <div ref={bar} className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
+      <div className="glass-strong mx-auto max-w-lg space-y-3 rounded-t-3xl px-4 pt-3 pb-safe">{children}</div>
+    </div>
+  </>;
 }
 
 export function Spinner() {
@@ -97,9 +163,9 @@ export function useCountUp(target) {
 // Consistent page title row: title + subtitle on the left, optional actions on the right (vertically centred).
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <div className="mb-6 flex items-center justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="truncate text-2xl font-bold leading-tight sm:text-3xl">{title}</h1>
+        <h1 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm leading-snug text-white/75 sm:text-base">{subtitle}</p>}
       </div>
       {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}

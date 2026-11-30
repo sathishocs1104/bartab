@@ -12,12 +12,13 @@ export async function loadSessionData(sessionId) {
   const staffIds = [...new Set(session.items.map((i) => i.addedByStaffId))];
   const staff = await prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } });
   const rounds = await prisma.round.findMany({ where: { sessionId, status: 'CLAIMED' }, orderBy: { claimedAt: 'asc' } });
+  const awaitingScanCount = session.bookingId ? await prisma.round.count({ where: { bookingId: session.bookingId, status: 'SENT' } }) : 0;
   const ACT = ['MEMBER_JOIN_REQUESTED', 'MEMBER_APPROVED', 'MEMBER_JOINED_BY_INVITE', 'ITEM_CONFIRMED', 'ITEM_DISPUTED', 'ITEM_VOID_REQUESTED', 'ROUND_ACKNOWLEDGED', 'BILL_REQUESTED', 'ROUND_SENT'];
   const activityLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ACT } }, orderBy: { createdAt: 'asc' } });
   const actorStaff = await prisma.staff.findMany({ where: { id: { in: [...new Set(activityLogs.map((l) => l.actorId))] } }, select: { id: true, name: true } });
   const voidLogs = await prisma.auditLog.findMany({ where: { sessionId, action: 'ITEM_VOID_REQUESTED' }, orderBy: { createdAt: 'asc' } });
   const names = await tableNames();
-  return { session, names, rounds, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
+  return { session, names, rounds, awaitingScanCount, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
 }
 
 const publicItem = (i, d) => ({
@@ -56,7 +57,7 @@ function buildActivity(d, meId) {
       case 'ITEM_VOID_REQUESTED': out.push({ ...base, type: 'VOID_ASK', by, name: l.data?.name }); break;
       case 'ROUND_ACKNOWLEDGED': out.push({ ...base, type: 'VERIFIED', by }); break;
       case 'BILL_REQUESTED': out.push({ ...base, type: 'BILL', by }); break;
-      case 'ROUND_SENT': if (l.data?.direct) out.push({ ...base, type: 'BATCH', by, n: l.data.items }); break;
+      case 'ROUND_SENT': out.push({ ...base, type: 'BATCH', by, n: l.data.items }); break;
       default:
     }
   }
@@ -68,7 +69,7 @@ export function viewTab(data, viewer) {
   if (!data) return null;
   const { session } = data;
   const base = {
-    id: session.id, status: session.status, table: session.table.name, seats: session.booking?.seats ?? [],
+    id: session.id, status: session.status, awaitingScanCount: data.awaitingScanCount || 0, table: session.table.name, seats: session.booking?.seats ?? [],
     layout: session.booking ? layoutOf(session.booking, data.names) : [{ table: session.table.name, seats: [] }],
     partySize: session.booking?.partySize ?? null, sponsorPays: session.booking?.sponsorPays ?? false,
   };

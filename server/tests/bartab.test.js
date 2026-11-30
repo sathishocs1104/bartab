@@ -44,7 +44,7 @@ async function order(agent, n = 1) {
   const ids = [];
   for (let i = 0; i < n; i++) ids.push((await addDraft().expect(201)).body.id);
   const sent = (await sendRound().expect(200)).body;
-  if (sent.released) return { ids, token: null, status: 200, released: true }; // tab already open: lands directly
+  expect(sent.released).toBe(false);
   const res = await agent.post(`/api/r/${sent.token}/scan`).send({});
   return { ids, token: sent.token, status: res.status };
 }
@@ -57,6 +57,15 @@ async function openTab() {
 }
 // Another released item inside an existing tab (owner re-scans a fresh round QR).
 const moreItems = async (owner, n = 1) => (await order(owner, n)).ids;
+
+// Complete the explicit customer confirmation + waiter verification flow for billing fixtures.
+async function verifyAll(owner) {
+  await owner.post('/api/items/confirm-all').send({}).expect(200);
+  const tab = (await owner.get('/api/session/current')).body.tab;
+  for (const r of tab.rounds.filter((r) => !r.ackedAt)) {
+    await post(waiterToken, '/api/staff/rounds/ack', { code: r.ackCode, roundId: r.id }).expect(200);
+  }
+}
 
 beforeEach(reset);
 afterAll(() => prisma.$disconnect());
@@ -104,14 +113,18 @@ describe('order rounds', () => {
     expect(tab.rounds[0].ackCode).toMatch(/^\d{6}$/);
   });
 
-  it('later batches land on an open tab directly (no new scan), still PENDING; guests never see them', async () => {
+  it('later rounds require a fresh customer scan before items reach the tab', async () => {
     const { owner, token } = await openTab();
     const guest = device();
     await guest.post(`/api/r/${token}/scan`).send({}).expect(202); // pending member
     await addDraft().expect(201);
     const sent = (await sendRound().expect(200)).body;
-    expect(sent.released).toBe(true);
-    expect(sent.token).toBeUndefined();
+    expect(sent.released).toBe(false);
+    expect(sent.token).toBeTruthy();
+    expect((await owner.get('/api/session/current')).body.tab.items).toHaveLength(1);
+    await guest.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
+    expect((await owner.get('/api/session/current')).body.tab.items).toHaveLength(1);
+    await owner.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
     const tab = (await owner.get('/api/session/current')).body.tab;
     expect(tab.items).toHaveLength(2);
     expect(tab.items.every((i) => i.status === 'PENDING')).toBe(true); // owner must still confirm
@@ -119,9 +132,44 @@ describe('order rounds', () => {
     expect((await guest.get('/api/session/current')).body.tab.items).toBeUndefined();
   });
 
+  it('every later round needs both scans; unclaimed and unverified rounds block all billing paths', async () => {
+    const { owner, session } = await openTab();
+    await owner.post('/api/session/request-bill').send({}).expect(409);
+    await verifyAll(owner);
+    for (let n = 2; n <= 3; n++) {
+      const added = (await addDraft().expect(201)).body;
+      const sent = (await sendRound().expect(200)).body;
+      expect(sent.token).toBeTruthy();
+      expect((await owner.get('/api/session/current')).body.tab.session.awaitingScanCount).toBe(1);
+      await owner.post(`/api/items/${added.id}/confirm`).send({}).expect(404);
+      await owner.post('/api/session/request-bill').send({}).expect(409);
+      await post(waiterToken, `/api/staff/sessions/${session.id}/request-bill`).expect(409);
+      await owner.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
+      const tab = (await owner.get('/api/session/current')).body.tab;
+      const round = tab.rounds.find((r) => r.id === sent.roundId);
+      expect(round.ackedAt).toBeNull();
+      await post(waiterToken, '/api/staff/rounds/ack', { code: round.ackCode, roundId: round.id }).expect(409);
+      await owner.post(`/api/items/${added.id}/confirm`).send({}).expect(200);
+      await owner.post('/api/session/request-bill').send({}).expect(409);
+      await post(managerToken, `/api/staff/sessions/${session.id}/request-bill`).expect(409);
+      await post(waiterToken, '/api/staff/rounds/ack', { code: round.ackCode, roundId: tab.rounds[0].id }).expect(409);
+      await post(waiterToken, '/api/staff/rounds/ack', { code: round.ackCode, roundId: round.id }).expect(200);
+      await post(waiterToken, '/api/staff/rounds/ack', { code: round.ackCode, roundId: round.id }).expect(404);
+    }
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    // Existing BILLING sessions from before this rule cannot bypass verification at payment.
+    const last = await prisma.round.findFirst({ where: { sessionId: session.id }, orderBy: { claimedAt: 'desc' } });
+    await prisma.round.update({ where: { id: last.id }, data: { ackedAt: null } });
+    await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(409);
+    await post(managerToken, `/api/admin/sessions/${session.id}/close`, { method: 'CASH' }).expect(409);
+    await post(waiterToken, '/api/staff/rounds/ack', { code: last.ackCode, roundId: last.id }).expect(200);
+    await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
+  });
+
   it('batch sent while the tab is BILLING is refused', async () => {
     const { owner } = await openTab();
     await addDraft().expect(201);
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await sendRound().expect(409);
   });
@@ -190,6 +238,7 @@ describe('items', () => {
 
   it('adding item to BILLING session -> 409', async () => {
     const { owner } = await openTab();
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await addDraft().expect(409);
   });
@@ -225,9 +274,35 @@ describe('sessions & membership', () => {
     const pending = (await owner.get('/api/session/current')).body.tab.pendingMembers;
     expect(pending).toHaveLength(1);
     await owner.post(`/api/members/${pending[0].id}/approve`).send({}).expect(200);
-    await guest.post(`/api/items/${item.id}/confirm`).send({}).expect(403);
-    await guest.post(`/api/items/${item.id}/dispute`).send({}).expect(200);
+    await guest.post('/api/session/request-bill').send({}).expect(403);
+    await guest.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
     expect((await guest.get('/api/session/current')).body.tab.rounds[0].ackCode).toBe(null); // only the owner sees it
+  });
+
+  it('owner denies a join request without closing the shared tab; denied guest loses access', async () => {
+    const { owner, item, session } = await openTab();
+    const guest = device();
+    const inv = (await owner.post('/api/session/invite').send({})).body;
+    await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
+    const pending = (await owner.get('/api/session/current')).body.tab.pendingMembers[0];
+    await guest.post(`/api/members/${pending.id}/deny`).send({}).expect(403);
+    const otherBooking = (await seat(table.id, [3, 4])).body.id;
+    await addDraft({ menuItemId: menu.id, qty: 1 }, waiterToken, otherBooking).expect(201);
+    const otherRound = (await sendRound(otherBooking).expect(200)).body;
+    const otherOwner = device();
+    await otherOwner.post(`/api/r/${otherRound.token}/scan`).send({}).expect(200);
+    await otherOwner.post(`/api/members/${pending.id}/deny`).send({}).expect(404);
+    await owner.post(`/api/members/${pending.id}/deny`).send({}).expect(200);
+    expect((await guest.get('/api/session/current')).body.tab).toBeNull();
+    await guest.post(`/api/items/${item.id}/confirm`).send({}).expect(404);
+    await guest.post('/api/session/request-bill').send({}).expect(404);
+    const tab = (await owner.get('/api/session/current')).body.tab;
+    expect(tab.session.status).toBe('OPEN');
+    expect(tab.pendingMembers).toHaveLength(0);
+    expect(tab.items).toHaveLength(1);
+    expect(await prisma.auditLog.count({ where: { sessionId: session.id, action: 'MEMBER_DENIED' } })).toBe(1);
+    await owner.post(`/api/members/${tab.me.id}/deny`).send({}).expect(409);
+    await owner.post(`/api/members/${pending.id}/approve`).send({}).expect(404);
   });
 
   it('only one active session per table under concurrent scans', async () => {
@@ -263,6 +338,7 @@ describe('billing', () => {
   it('session cannot close with DISPUTED items; closes after resolution', async () => {
     const { owner, session, item } = await openTab();
     await owner.post(`/api/items/${item.id}/dispute`).send({}).expect(200);
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await post(managerToken, `/api/admin/sessions/${session.id}/close`, { method: 'CASH' }).expect(409);
     await post(managerToken, `/api/admin/items/${item.id}/resolve`, { toStatus: 'CONFIRMED', reason: 'customer ordered it' }).expect(200);
@@ -373,6 +449,7 @@ describe('tables & seats (manager)', () => {
     const { owner, session } = await openTab();
     await seat(table.id, [1]).expect(409);
     await post(waiterToken, `/api/staff/bookings/${booking}/cancel`).expect(409); // already started
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
     await seat(table.id, [1]).expect(201);
@@ -388,6 +465,7 @@ describe('closing a tab', () => {
     const { owner, session, item } = await openTab();
     await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(409);
     await owner.post(`/api/items/${item.id}/dispute`).send({}).expect(200);
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await post(managerToken, `/api/admin/items/${item.id}/resolve`, { toStatus: 'VOIDED', reason: 'mistake' }).expect(200);
     await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
@@ -402,6 +480,7 @@ describe('closing a tab', () => {
   it('payment is recorded with a server-calculated total; method is mandatory for staff', async () => {
     const { owner, session, item } = await openTab();
     await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await post(managerToken, `/api/admin/sessions/${session.id}/close`, {}).expect(400); // no method
     await post(managerToken, `/api/admin/sessions/${session.id}/close`, { method: 'CASH', total: 1 }).expect(400); // client can't send amounts
@@ -414,6 +493,7 @@ describe('closing a tab', () => {
     const { owner, token } = await openTab();
     const guest = device();
     await guest.post(`/api/r/${token}/scan`).send({}).expect(202);
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await owner.post('/api/session/close').send({}).expect(404);
     await guest.post('/api/session/close').send({}).expect(404);
@@ -438,19 +518,33 @@ describe('staff PIN change', () => {
 });
 
 describe('consolidated bill & bill history', () => {
-  it('same item across batches is merged on the bill; manager can open any session\'s bill', async () => {
+  it('bill separates rounds with confirmation times across customer, manager and print views', async () => {
     const { owner, session, item } = await openTab();
     const more = await moreItems(owner, 2); // 3 beers over 2 batches, 1 left PENDING after
     await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
     await owner.post(`/api/items/${more[0]}/confirm`).send({}).expect(200);
     await owner.post(`/api/items/${more[1]}/dispute`).send({}).expect(200);
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     const bill = (await owner.get('/api/session/bill').expect(200)).body;
     expect(bill.lines).toEqual([{ name: 'Beer', price: 25000, qty: 2, amount: 50000 }]);
+    expect(bill.rounds).toHaveLength(2);
+    expect(bill.rounds.map((r) => r.name)).toEqual(['Round 1', 'Round 2']);
+    for (const round of bill.rounds) {
+      expect(round.lines).toEqual([{ name: 'Beer', price: 25000, qty: 1, amount: 25000 }]);
+      expect(round.total).toBe(25000);
+    }
+    const confirmations = await prisma.auditLog.findMany({ where: { sessionId: session.id, action: 'ITEM_CONFIRMED' }, orderBy: { createdAt: 'asc' } });
+    expect(bill.rounds.map((r) => r.confirmedAt)).toEqual(confirmations.map((log) => log.createdAt.toISOString()));
+    expect(bill.rounds.reduce((sum, r) => sum + r.total, 0)).toBe(bill.total);
+    const printed = (await request(app).get(`/api/staff/sessions/${session.id}/bill`).set(auth(waiterToken)).expect(200)).body;
+    expect(printed.rounds).toEqual(bill.rounds);
+
 
     await request(app).get(`/api/admin/sessions/${session.id}/bill`).set(auth(waiterToken)).expect(403);
     const d = (await request(app).get(`/api/admin/sessions/${session.id}/bill`).set(auth(managerToken)).expect(200)).body;
     expect(d.bill.total).toBe(50000);
+    expect(d.bill.rounds).toEqual(bill.rounds);
     expect(d.notBilled).toHaveLength(1);
     expect(d.notBilled[0].status).toBe('DISPUTED');
     expect(d.batches.length).toBeGreaterThanOrEqual(2);
@@ -460,6 +554,7 @@ describe('consolidated bill & bill history', () => {
   it('history filters by table and status', async () => {
     const other = await prisma.table.create({ data: { name: 'T2', seats: 4 } });
     const { owner, session } = await openTab();
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await post(managerToken, `/api/admin/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
     const get = (qs) => request(app).get(`/api/admin/sessions${qs}`).set(auth(managerToken)).expect(200).then((r) => r.body.sessions);
@@ -546,6 +641,7 @@ describe('customer escaped (left without paying)', () => {
 
   it('manager can mark escaped too, from any state (even BILLING)', async () => {
     const { owner, session } = await openTab();
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     await post(managerToken, `/api/admin/sessions/${session.id}/escaped`, { reason: 'ran out the back' }).expect(200);
     await post(waiterToken, `/api/admin/sessions/${session.id}/escaped`, { reason: 'ran out the back' }).expect(403);
@@ -599,7 +695,7 @@ describe('customer page shows what the waiter entered; smart join by owner invit
     expect(tab.booking.phone).toBe('88••••••56');
   });
 
-  it('friends scanning the owner invite join instantly; invite expires, is capped, owner-only', async () => {
+  it('friends need owner approval; approved friends confirm but cannot request bills', async () => {
     const { owner, session } = await openTab();
     const guest = device();
     await guest.post('/api/session/invite').send({}).expect(401); // no device cookie / not in a tab yet
@@ -611,11 +707,21 @@ describe('customer page shows what the waiter entered; smart join by owner invit
     await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
     expect((await logCount()) - before).toBe(1);
     const gtab = (await guest.get('/api/session/current')).body.tab;
-    expect(gtab.pending).toBeUndefined(); // approved straight away
-    expect(gtab.items).toHaveLength(1);
-    // approved member cannot create invites / confirm
+    expect(gtab.pending).toBe(true);
+    expect(gtab.items).toBeUndefined();
+    await guest.post('/api/items/confirm-all').send({}).expect(403);
+    await guest.post('/api/session/request-bill').send({}).expect(403);
+    await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
+    expect((await prisma.session.findUnique({ where: { id: session.id } })).inviteUses).toBe(1);
+    const pending = (await owner.get('/api/session/current')).body.tab.pendingMembers;
+    expect(pending).toHaveLength(1);
+    await owner.post(`/api/members/${pending[0].id}/approve`).send({}).expect(200);
+    expect((await guest.get('/api/session/current')).body.tab.items).toHaveLength(1);
+    await guest.post('/api/session/request-bill').send({}).expect(403);
+    // Approved friends can confirm, but owner powers remain restricted.
     await guest.post('/api/session/invite').send({}).expect(403);
-    await guest.post(`/api/items/${(await prisma.orderItem.findFirst()).id}/confirm`).send({}).expect(403);
+    await guest.post('/api/items/confirm-all').send({}).expect(200);
+    expect((await prisma.orderItem.findFirst()).status).toBe('CONFIRMED');
 
     // cap: 5 uses
     for (let i = 0; i < 4; i++) await device().post(`/api/j/${inv.token}/scan`).send({}).expect(200);
@@ -628,13 +734,13 @@ describe('customer page shows what the waiter entered; smart join by owner invit
     await post(waiterToken, `/api/j/${inv.token}/scan`).expect(403); // staff JWT
   });
 
-  it('a pending guest who scans the owner invite is approved by it', async () => {
+  it('a pending guest scanning the invite still needs owner approval', async () => {
     const { owner, token } = await openTab();
     const guest = device();
     await guest.post(`/api/r/${token}/scan`).send({}).expect(202);
     const inv = (await owner.post('/api/session/invite').send({}).expect(200)).body;
     await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
-    expect((await guest.get('/api/session/current')).body.tab.pending).toBeUndefined();
+    expect((await guest.get('/api/session/current')).body.tab.pending).toBe(true);
     expect(await prisma.member.count({ where: { sessionId: (await prisma.session.findFirst()).id } })).toBe(2);
   });
 });
@@ -695,7 +801,7 @@ describe('collusion detection and customer alerts', () => {
     const pend = (await owner.get('/api/session/current')).body.tab.pendingMembers[0];
     await owner.post(`/api/members/${pend.id}/approve`).send({}).expect(200);
     await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
-    await addDraft(); await sendRound(); // direct batch
+    await moreItems(owner); // owner scans the next round before friends can review it
     await guest.post(`/api/items/${(await prisma.orderItem.findFirst({ where: { status: 'PENDING' } })).id}/dispute`).send({}).expect(200);
     act = (await guest.get('/api/session/current')).body.tab.activity;
     const types = act.map((a) => a.type);
@@ -711,6 +817,7 @@ describe('bill for the waiter (print) - customers get no payment link', () => {
   it('customer bill has receipt lines but no UPI link; waiter/manager get printable bill with the UPI link', async () => {
     const { owner, session, item } = await openTab();
     await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     const mine = (await owner.get('/api/session/bill').expect(200)).body;
     expect(mine.total).toBe(25000);
@@ -776,6 +883,7 @@ describe('one party spread over several tables (birthday group, one sponsor, one
     expect(await prisma.session.count({ where: { bookingId: id } })).toBe(1); // ONE session for the whole group
 
     await sponsor.post('/api/items/confirm-all').send({}).expect(200);
+    await verifyAll(sponsor);
     await sponsor.post('/api/session/request-bill').send({}).expect(200);
     const bill = (await sponsor.get('/api/session/bill').expect(200)).body;
     expect(bill.total).toBe(150000);
@@ -832,6 +940,7 @@ describe('waiter can generate the bill too', () => {
     await request(app).post(url).send({}).expect(401);
     await post(waiterToken, url, { x: 1 }).expect(400);
     await post(waiterToken, '/api/staff/sessions/nope/request-bill').expect(409); // no such OPEN session
+    await verifyAll(owner);
     const before = await logCount();
     await post(waiterToken, url).expect(200);
     expect((await logCount()) - before).toBe(1);
@@ -847,7 +956,8 @@ describe('waiter can generate the bill too', () => {
   });
 
   it('a manager can too, recorded as MANAGER', async () => {
-    const { session } = await openTab();
+    const { owner, session } = await openTab();
+    await verifyAll(owner);
     await post(managerToken, `/api/staff/sessions/${session.id}/request-bill`).expect(200);
     expect((await prisma.auditLog.findFirst({ where: { action: 'BILL_REQUESTED' } })).actorType).toBe('MANAGER');
   });

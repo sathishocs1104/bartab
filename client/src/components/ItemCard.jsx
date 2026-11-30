@@ -11,7 +11,7 @@ const FRAME = {
 };
 
 /** Customer-facing item card. `queued` = 'confirm' | 'dispute' while the 5s undo window is open. */
-export default function ItemCard({ item, me, queued, onDispute, onVoid }) {
+export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoid }) {
   const { t } = useT();
   const shown = queued ? (queued === 'confirm' ? 'CONFIRMED' : 'DISPUTED') : item.status;
   const owner = me.isOwner;
@@ -19,15 +19,15 @@ export default function ItemCard({ item, me, queued, onDispute, onVoid }) {
 
   return (
     <div className={`glass rounded-3xl border p-4 animate-rise ${FRAME[shown]}`}>
-      <div className="flex items-start gap-3">
+      <div className="item-summary flex items-start gap-3">
         <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/[0.07] text-3xl">{iconFor(item.name)}</div>
         <div className="min-w-0 flex-1">
-          <div className={`text-lg font-bold leading-tight ${voided ? 'line-through' : ''}`}>{item.name}</div>
+          <div className={`break-words text-lg font-bold leading-snug ${voided ? 'line-through' : ''}`}>{item.name}</div>
           <div className="mt-0.5 text-sm font-medium text-white/90">{item.qty} × {rupees(item.price)}</div>
           <div className="text-xs text-white/75">{timeOf(item.createdAt)} · {t('byWaiter')} {item.waiter}</div>
         </div>
-        <div className="text-right">
-          <div className="text-xl font-extrabold">{rupees(item.price * item.qty)}</div>
+        <div className="item-amount min-w-0 text-right">
+          <div className="break-words text-xl font-extrabold">{rupees(item.price * item.qty)}</div>
           <div className="mt-1"><StatusBadge status={shown} /></div>
         </div>
       </div>
@@ -35,8 +35,9 @@ export default function ItemCard({ item, me, queued, onDispute, onVoid }) {
       {item.waiterNote && <div className="mt-3 rounded-xl bg-white/[0.06] px-3 py-2 text-sm text-white/90">📝 {item.waiterNote}</div>}
 
       {item.status === 'PENDING' && !queued && (
-        <div className="mt-4">
-          <button className="btn-danger" onClick={onDispute}>✕ {t('dispute')}</button>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <button className="btn-green !whitespace-normal" onClick={onConfirm}>✓ {t('confirm')}</button>
+          <button className="btn-danger !whitespace-normal" onClick={onDispute}>✕ {t('dispute')}</button>
         </div>
       )}
 

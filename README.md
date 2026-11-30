@@ -24,7 +24,7 @@
 
 ## Golden rules
 - **Waiter** can only **add** items and **request** voids or the bill (plus take payment and close the tab at the end).
-- **Customer (tab owner)** is the only one who can **confirm** items and **approve** voids (and also **requests the bill**, which the waiter may do too).
+- **Approved customers**, including friends, can **confirm or reject** items. Only the **tab owner** can **approve voids** and **request the bill** (which the waiter may do too).
 - **Manager** is the only one who can **resolve disputes**, **reset** tabs and manage tables/menu.
 - Enforced **on the server**, never only in the UI.
 
@@ -34,10 +34,10 @@
 
 ### 👤 Customer (web page, no app, no login)
 - **Start a tab by scanning the waiter's order QR**: the first phone to scan becomes the **owner**. Identity is a random device id in an `httpOnly` cookie.
-- **Live tab** (Socket.io): items appear instantly, grouped by batch ("Round 1, 2…"), with status badges: *Check this* (pending), *Confirmed*, *Disputed*, *Cancel?*, *Cancelled*.
-- **Reject** any item (one tap), or **Confirm all**: a review sheet lists every item and the total first, tags **NEW** items, flags **⚠ Check quantity** for big lines (≥ 6 qty or ≥ ₹2,000) and says *"Nothing is billed until YOU confirm."* **5-second undo** after confirming/rejecting.
-- **Join by friends**: the owner taps **👥 Invite friends** and shows a QR → friends scan and are in **instantly** (10 min, max 5 people). A join through the waiter's QR needs the owner's approval via a **full-screen popup** (voice + vibration; "Not now" closes it and shows the page underneath).
-- **Request bill** (owner) → everyone is taken to the **overall bill**: consolidated receipt (same item merged across batches), server-calculated total, equal split (or none when one sponsor pays), and "Your waiter has been notified". **No UPI QR and no self-close on the customer side**: the waiter takes payment.
+- **Live tab** (Socket.io): items appear instantly, grouped by batch under **Current** (awaiting waiter verification) and **Past** (waiter verified) tabs, with status badges: *Check this* (pending), *Confirmed*, *Disputed*, *Cancel?*, *Cancelled*.
+- **Confirm or reject** each pending item, or **Confirm all**: a review sheet lists every item and the total first, tags **NEW** items, flags **⚠ Check quantity** for big lines (≥ 6 qty or ≥ ₹2,000) and says *"Nothing is billed until YOU confirm."* **5-second undo** after confirming/rejecting.
+- **Join by friends**: the owner taps **👥 Invite friends** and shows a QR → friends scan to request access (10 min, max 5 people). Both invite and waiter QR joins need the owner's approval via a **full-screen popup** (voice + vibration; "Not now" closes it and shows the page underneath).
+- **Request bill** (owner) → everyone is taken to the **overall bill**: round-wise receipt (confirmation time, item quantities × prices, round subtotals), server-calculated total, equal split (or none when one sponsor pays), and "Your waiter has been notified". **No UPI QR and no self-close on the customer side**: the waiter takes payment.
 - **Waiter verification code**: once every item in a batch is confirmed, a floating **📲 Show code** button appears (always reachable, even with a very long order) and opens a full-screen QR + 6-digit code for the waiter to scan.
 - **Activity feed + alerts**: who joined, who confirmed, who rejected, new batches, cancel requests. **🚩 Report a problem** (even from the "waiting for approval" screen, which names the host) goes to the manager.
 - **Sound: only for people joining.** The page is silent except for one chime + spoken warning when **another person joins or asks to join the same tab** ("Careful! X joined your tab…"). English, or Tamil when the phone has a Tamil voice; 🔊/🔇 toggle; starts after the first tap (browser rule). New items, bill and close are shown on screen only.
@@ -49,7 +49,7 @@
 - **Seat guests**: pick seats, optional **name + mobile**, optional **party size**, **Auto-pick seats**, and **one party over several tables** (e.g. 6 friends on T1 seats 1-4 + T2 seats 1-2). A party is **one booking → one tab → one bill**. Optional **"sponsor pays the whole bill"**. Seats can never be double-booked on any table.
 - **Take the order**: categories, **search**, big tap targets, qty quick buttons (1-6) with a *big quantity, sure?* check, **notes** per item. Items sit in a draft until **Send**.
   - First batch → shows a **QR** the customer scans (that scan starts the tab).
-  - Later batches → go **straight to the open tab** (items stay *pending* until the owner confirms).
+  - Every later batch → **Send & show QR** → owner scans → customer confirms/rejects → waiter verifies the customer code.
   - **Show QR again** if a customer lost the page; new phones become *pending members* the owner approves.
 - **Live item status**, **request void** (reason required; owner must approve), **notes** on disputed items.
 - **Verify** each batch by **scanning the customer's code with the camera** or **typing the 6-digit code** (bound to that batch; there is no scan-less shortcut).
@@ -82,7 +82,7 @@
 1. **Manager** (once): adds tables (name + seats) and the menu.
 2. **Waiter** seats the guests → **Seat guests** → seats (+ name/mobile/party size) → takes the order → **Send & show QR**.
 3. **Customer** scans the QR (first scan = owner) → sees the items → **Reject** anything wrong → **Confirm all** → sees a code → the waiter **Verifies** it.
-4. Later rounds: the waiter adds items → **Send to customer** → they appear on the open tab → confirm → verify.
+4. Later rounds: the waiter adds items → **Send & show QR** → owner scans → confirm/reject → waiter scans the customer code to verify. All rounds must be verified before requesting the bill or closing after payment.
 5. **Customer** taps **Request bill** → all phones open the bill; staff phones ring. The **waiter** collects payment, records Cash/UPI/Card, closes the tab and can **print** the receipt.
 6. **Manager** reviews history, disputes, flags and the waiter report.
 
@@ -135,7 +135,7 @@ npm test             # 60 vitest/supertest tests (separate bartab_test DB)
 | Staff never send prices; snapshots | `roundService.addToRound`, zod strips unknown fields |
 | No delete of OrderItem | no DELETE route; a test greps the source |
 | Audit row in the same transaction | `audit(tx, …)` inside every `$transaction` |
-| No auto-confirm | only `transition()` PENDING→CONFIRMED by the OWNER |
+| No auto-confirm | only `transition()` PENDING→CONFIRMED by an approved OWNER or MEMBER |
 | Total from CONFIRMED items only, on the server | `billService.computeBill` |
 | No items on a BILLING/CLOSED tab | `addToRound` / `sendRound` → 409 |
 | Reset / dispute resolve need manager + reason | zod `min(1)` + role gate |

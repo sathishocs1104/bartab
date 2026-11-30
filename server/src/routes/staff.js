@@ -105,7 +105,7 @@ router.post('/staff/bookings/:id/items', ...requireWaiter, asyncHandler(async (r
 router.post('/staff/bookings/:id/send', ...requireWaiter, asyncHandler(async (req, res) => {
   z.object({}).strict().parse(req.body ?? {});
   const r = await rounds.sendRound(req.staff, req.params.id);
-  if (r.released) await publishSession(r.sessionId); // lands live on the customer's phone
+  if (r.sessionId) await publishSession(r.sessionId); // refresh scan/verification requirements
   else publishStaff();
   res.json({ released: r.released, roundId: r.round.id, token: r.token });
 }));

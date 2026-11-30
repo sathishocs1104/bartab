@@ -36,11 +36,18 @@ export function Receipt({ bill, format }) {
       <div className="row" style={{ fontWeight: 700 }}><span>Item</span><span>Amount</span></div>
       <div className="rule" />
       {bill.lines.length === 0 && <div style={{ textAlign: 'center' }}>No confirmed items</div>}
-      {bill.lines.map((l) => (
-        <div key={`${l.name}-${l.price}`} style={{ marginBottom: 4 }}>
-          <div className="row"><span>{l.qty} × {l.name}</span><span>{rupees(l.amount)}</span></div>
-          {l.qty > 1 && <div style={{ opacity: 0.75, fontSize: '0.9em' }}>  @ {rupees(l.price)} each</div>}
-        </div>
+      {(bill.rounds || []).map((round) => (
+        <section key={round.id || 'other'} style={{ marginTop: 10 }}>
+          <b>{round.name}</b>
+          <div style={{ fontSize: '0.9em' }}>Confirmed: {round.confirmedAt ? fmtDate(round.confirmedAt) : '—'}</div>
+          <div className="rule" />
+          {round.lines.map((line) => <div key={`${line.name}-${line.price}`} style={{ marginBottom: 6, breakInside: 'avoid' }}>
+            <div>{line.name}</div>
+            <div>{line.qty} × {rupees(line.price)} = {rupees(line.amount)}</div>
+          </div>)}
+          <div className="row" style={{ fontWeight: 700 }}><span>Round total</span><span>{rupees(round.total)}</span></div>
+          <div className="rule" />
+        </section>
       ))}
       <div className="rule" />
       <div className="row" style={{ fontSize: '1.3em', fontWeight: 700 }}><span>TOTAL</span><span>{rupees(bill.total)}</span></div>
@@ -97,5 +104,5 @@ export default function PrintBill({ sessionId, open, onClose, title = 'Print bil
 
 // Small helper for the waiter's payment sheet: show the bar's UPI QR for the customer to scan.
 export function UpiQr({ uri }) {
-  return <div className="mx-auto w-fit rounded-3xl bg-white p-3"><QRCodeSVG value={uri} size={200} /></div>;
+  return <div className="qr-frame"><QRCodeSVG value={uri} size={200} /></div>;
 }

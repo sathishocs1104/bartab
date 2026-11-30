@@ -7,7 +7,7 @@ import { requireManager } from '../middleware/requireStaff.js';
 import * as items from '../services/itemService.js';
 import * as sessions from '../services/sessionService.js';
 import * as rounds from '../services/roundService.js';
-import { computeBill, totals } from '../services/billService.js';
+import { computeBill, totals, buildBillRounds } from '../services/billService.js';
 import { fastConfirmCounts, flagsFor, repeatOwnerCounts, reportCounts, REPEAT_OWNER_MIN } from '../services/detectionService.js';
 import { layoutOf, tableNames } from '../services/layout.js';
 import * as tableService from '../services/tableService.js';
@@ -111,7 +111,7 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
       status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
       members: s.members.filter((m) => m.approved).map((m) => m.name),
     },
-    bill: { lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember },
+    bill: { rounds: await buildBillRounds(s.id, s.items), lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember },
     notBilled: s.items.filter((i) => i.status !== 'CONFIRMED').map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status })),
     batches: s.rounds.map((r, n) => ({ id: r.id, n: n + 1, claimedAt: r.claimedAt, verifiedAt: r.ackedAt, items: s.items.filter((i) => i.roundId === r.id).map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status, by: who[i.addedByStaffId] || '—', note: i.waiterNote })) })),
   });

@@ -8,7 +8,7 @@ import { useTab } from '../../components/CustomerContext.jsx';
 import ReportButton from '../../components/ReportButton.jsx';
 import TotalHeader from '../../components/TotalHeader.jsx';
 import ItemCard from '../../components/ItemCard.jsx';
-import { Aurora, ErrorToast, OfflineBanner, Sheet, Spinner } from '../../components/ui.jsx';
+import { Aurora, ErrorToast, OfflineBanner, Sheet, Spinner, MobileActions } from '../../components/ui.jsx';
 import { UndoToasts, useUndoable } from '../../components/undo.jsx';
 
 const ORDER = { PENDING: 0, VOID_REQUESTED: 1, DISPUTED: 2, CONFIRMED: 3, VOIDED: 4 };
@@ -47,6 +47,7 @@ export default function TabPage() {
   const nav = useNavigate();
   const { tab, online } = useTab();
   const [err, setErr] = useState('');
+  const [orderTab, setOrderTab] = useState('current');
   const [review, setReview] = useState(false);
   const [invite, setInvite] = useState(null);
   const [dismissed, setDismissed] = useState(() => new Set());
@@ -70,37 +71,43 @@ export default function TabPage() {
   const sorted = [...items].sort((a, b) => ORDER[a.status] - ORDER[b.status] || new Date(a.createdAt) - new Date(b.createdAt));
   const pending = items.filter((i) => i.status === 'PENDING');
   const reject = (item) => queue(item.id, { label: item.name, kind: 'dispute' }, () => api.post(`/items/${item.id}/dispute`));
+  const confirm = (item) => queue(item.id, { label: item.name, kind: 'confirm' }, () => api.post(`/items/${item.id}/confirm`));
   const confirmAll = () => queue('all', { label: `${t('confirmAll')} (${pending.length})`, kind: 'confirm' }, () => api.post('/items/confirm-all'));
   const decideVoid = (item, approve) => api.post(`/items/${item.id}/void-decision`, { approve }).catch((e) => setErr(e.message));
   const approveMember = (id) => api.post(`/members/${id}/approve`).catch((e) => setErr(e.message));
+  const denyMember = (id) => api.post(`/members/${id}/deny`).catch((e) => setErr(e.message));
+  const needsVerification = session.awaitingScanCount > 0 || tab.rounds.some((r) => !r.ackedAt);
   const billing = session.status === 'BILLING';
   // Batches fully confirmed and not yet verified by the waiter: their code must be reachable WITHOUT scrolling a long list.
   const readyRounds = tab.rounds.filter((r) => r.ackCode && items.some((i) => i.roundId === r.id) && items.filter((i) => i.roundId === r.id).every((i) => i.status !== 'PENDING'));
   const alerts = (tab.activity || []).filter((a) => !a.mine && ['JOINED', 'VOID_ASK'].includes(a.type) && Date.now() - new Date(a.at) < 120_000 && !dismissed.has(a.id));
   const actText = (a) => t(`a_${a.type}`, { by: a.by, n: String(a.n ?? ''), name: a.name ?? '' });
   const newestRound = tab.rounds[tab.rounds.length - 1]?.id;
+  const visibleRounds = [...tab.rounds].reverse().filter((r) => orderTab === 'past' ? !!r.ackedAt : !r.ackedAt);
   const openInvite = () => api.post('/session/invite').then(setInvite).catch((e) => setErr(e.message));
 
   const Action = () => {
     if (billing) return <Link to="/bill" className="btn-primary">🧾 {t('viewBill')}</Link>;
-    if (me.isOwner && pending.length > 0) return (
+    if (pending.length > 0) return (
       <div className="space-y-2">
-        <button className="btn-green" disabled={!!queued.all} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
+        <button className="btn-green" disabled={Object.keys(queued).length > 0} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
         <p className="px-2 text-center text-xs text-white/80">{t('confirmAllHint')}</p>
       </div>
     );
+    if (me.isOwner && needsVerification) return <p className="px-2 text-center text-sm text-amber-glow">{t('verifyBeforeBill')}</p>;
     if (me.isOwner) return <button className="btn-primary" disabled={!items.length} onClick={() => api.post('/session/request-bill').catch((e) => setErr(e.message))}>🧾 {t('requestBill')}</button>;
     return <p className="px-2 text-center text-sm text-white/75">{t('onlyOwner')}</p>;
   };
 
   return (
-    <div className="min-h-screen pb-44 lg:pb-12">
+    <div className="min-h-screen lg:pb-12">
       <Aurora />
       <OfflineBanner show={!online} text={t('offline')} />
       <TotalHeader tab={tab} onInvite={me.isOwner ? openInvite : undefined} />
 
-      <main className="mx-auto grid max-w-5xl gap-5 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section className="space-y-3">
+      <main className="mx-auto grid grid-cols-1 max-w-5xl gap-5 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="min-w-0 space-y-3">
+          {session.awaitingScanCount > 0 && <div className="glass rounded-2xl border border-amber-glow/40 p-4 text-amber-glow">{t('scanNextRound')}</div>}
           {alerts.map((a) => (
             <div key={a.id} className="glass flex items-center gap-3 rounded-3xl border border-amber-glow/60 bg-amber-glow/10 p-4 animate-rise" role="alert">
               <div className="text-2xl">⚠️</div>
@@ -109,26 +116,37 @@ export default function TabPage() {
             </div>
           ))}
           {tab.pendingMembers.map((m) => (
-            <div key={m.id} className="glass flex items-center gap-3 rounded-3xl border border-violet-400/40 p-4 animate-rise">
+            <div key={m.id} className="glass flex flex-wrap items-center gap-3 rounded-3xl border border-violet-400/40 p-4 animate-rise">
               <div className="text-3xl">🙋</div>
-              <div className="flex-1 font-bold">{m.name} <span className="font-normal text-white/80">{t('wantsJoin')}</span></div>
-              <button className="btn-primary !w-auto" onClick={() => approveMember(m.id)}>{t('approve')}</button>
+              <div className="min-w-0 flex-1 break-words font-bold">{m.name} <span className="font-normal text-white/80">{t('wantsJoin')}</span></div>
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-col">
+                <button className="btn-primary !w-auto" onClick={() => approveMember(m.id)}>{t('approve')}</button>
+                <button className="btn-danger !w-auto" onClick={() => denyMember(m.id)}>{t('deny')}</button>
+              </div>
             </div>
           ))}
 
-          {sorted.length === 0 && (
+          <div className="glass grid grid-cols-2 gap-2 rounded-2xl p-2" role="tablist" aria-label={t('orders')}>
+            {['current', 'past'].map((key) => (
+              <button key={key} id={`tab-${key}`} role="tab" aria-selected={orderTab === key} aria-controls="order-panel" onClick={() => setOrderTab(key)} className={`min-h-[48px] min-w-0 break-words rounded-xl px-2 py-2 text-sm font-bold sm:text-base ${orderTab === key ? 'bg-white/15 text-white' : 'text-white/65'}`}>
+                {t(key)} ({tab.rounds.filter((r) => key === 'past' ? !!r.ackedAt : !r.ackedAt).length})
+              </button>
+            ))}
+          </div>
+          <div id="order-panel" role="tabpanel" aria-labelledby={`tab-${orderTab}`} className="space-y-3">
+          {visibleRounds.length === 0 && (
             <div className="glass rounded-4xl p-10 text-center text-white/80 animate-rise">
               <div className="text-5xl">🍹</div>
-              <p className="mt-3">{t('noItems')}</p>
+              <p className="mt-3">{t(orderTab === 'past' ? 'noPast' : 'noCurrent')}</p>
             </div>
           )}
 
-          {[...tab.rounds].reverse().map((r) => {
+          {visibleRounds.map((r) => {
             const list = sorted.filter((i) => i.roundId === r.id);
             const allDone = list.length > 0 && list.every((i) => i.status !== 'PENDING');
             return (
               <div key={r.id} className="space-y-3">
-                <div className="flex items-center gap-2 px-1 pt-2 text-sm font-semibold uppercase tracking-widest text-white/70">
+                <div className="flex flex-wrap items-center gap-2 px-1 pt-2 text-sm font-semibold uppercase tracking-widest text-white/70">
                   <span>{t('round')} {r.n}</span><span>· {timeOf(r.claimedAt)}</span>
                   {r.ackedAt && <span className="chip border-mint/40 bg-mint/10 text-mint normal-case tracking-normal">✓ {t('verified')}</span>}
                 </div>
@@ -139,6 +157,7 @@ export default function TabPage() {
                     item={item}
                     me={me}
                     queued={queued[item.id]?.kind || (queued.all && item.status === 'PENDING' ? 'confirm' : undefined)}
+                    onConfirm={() => confirm(item)}
                     onDispute={() => reject(item)}
                     onVoid={(a) => decideVoid(item, a)}
                   />
@@ -146,6 +165,7 @@ export default function TabPage() {
               </div>
             );
           })}
+          </div>
           {tab.activity?.length > 0 && (
             <details className="glass rounded-3xl p-4">
               <summary className="cursor-pointer text-sm font-semibold uppercase tracking-widest text-white/80">{t('activity')}</summary>
@@ -175,34 +195,24 @@ export default function TabPage() {
         </aside>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
-        <div className="glass-strong mx-auto max-w-lg rounded-t-4xl px-4 pt-4 pb-safe"><Action /></div>
-      </div>
-
-      {readyRounds.length > 0 && !showCode && (
-        <button onClick={() => setShowCode(true)} className="fixed right-4 bottom-[calc(var(--safe-b)+118px)] z-[45] flex min-h-[56px] items-center gap-2 rounded-full bg-gradient-to-br from-emerald-300 to-mint px-5 text-base font-extrabold text-[#04140d] shadow-[0_10px_40px_-8px_rgba(46,230,166,.8)] animate-pulseGlow lg:bottom-8 lg:right-8">
-          📲 {t('codeBtn')}
-        </button>
-      )}
-      {showCode && readyRounds.length > 0 && (
-        <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/90 px-4 py-6 backdrop-blur-md animate-fade" role="dialog" aria-modal="true">
-          <div className="mx-auto max-w-sm space-y-4">
-            <h2 className="text-center text-2xl font-extrabold text-mint">{t('showWaiter')}</h2>
-            {readyRounds.map((r) => (
-              <div key={r.id} className="glass-strong rounded-4xl p-5 text-center">
-                <div className="text-sm font-semibold uppercase tracking-widest text-white/80">{t('round')} {r.n}</div>
-                <div className="mx-auto mt-3 w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={r.ackCode} size={240} /></div>
-                <div className="mt-4 text-5xl font-black tracking-[.25em]">{r.ackCode}</div>
-              </div>
-            ))}
-            <p className="text-center text-sm text-white/80">{t('showWaiterBody')}</p>
-            <button className="btn-ghost" onClick={() => setShowCode(false)}>{t('close')}</button>
-          </div>
+      <MobileActions>
+        {readyRounds.length > 0 && <button onClick={() => setShowCode(true)} className="btn-green">📲 {t('codeBtn')}</button>}
+        <Action />
+      </MobileActions>
+      {readyRounds.length > 0 && <button onClick={() => setShowCode(true)} className="btn-green !w-auto fixed bottom-8 right-8 z-40 hidden lg:flex">📲 {t('codeBtn')}</button>}
+      <Sheet open={showCode && readyRounds.length > 0} onClose={() => setShowCode(false)} title={t('showWaiter')}>
+        <div className="space-y-4">
+          {readyRounds.map((r) => <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-center">
+            <div className="mb-3 font-semibold">{t('round')} {r.n}</div>
+            <div className="qr-frame"><QRCodeSVG value={r.ackCode} size={240} /></div>
+            <div className="mt-3 text-4xl font-black tracking-[.15em]">{r.ackCode}</div>
+          </div>)}
+          <p className="text-center text-sm text-white/80">{t('showWaiterBody')}</p>
         </div>
-      )}
+      </Sheet>
 
       <Sheet open={review} onClose={() => setReview(false)} title={t('reviewTitle')}>
-        <ul className="mb-4 max-h-[50vh] divide-y divide-white/10 overflow-y-auto">
+        <ul className="mb-4 divide-y divide-white/10">
           {pending.map((i) => (
             <li key={i.id} className={`flex items-center gap-3 py-3 ${i.qty >= 6 || i.price * i.qty >= 200000 ? '-mx-2 rounded-2xl border border-amber-glow/60 bg-amber-glow/10 px-2' : ''}`}>
               <span className="grid h-10 min-w-[2.5rem] place-items-center rounded-xl bg-white/10 px-2 text-lg font-extrabold">{i.qty}</span>
@@ -219,7 +229,7 @@ export default function TabPage() {
       <Sheet open={!!invite} onClose={() => setInvite(null)} title={`👥 ${t('invite')}`}>
         {invite && (
           <div className="text-center">
-            <div className="mx-auto w-fit rounded-3xl bg-white p-4"><QRCodeSVG value={`${window.location.origin}/j/${invite.token}`} size={220} /></div>
+            <div className="qr-frame"><QRCodeSVG value={`${window.location.origin}/j/${invite.token}`} size={220} /></div>
             <p className="mt-4 text-white/85">{t('inviteBody')}</p>
           </div>
         )}

@@ -47,6 +47,29 @@ export function consolidate(items) {
   return [...map.values()].sort((a, b) => b.amount - a.amount);
 }
 
+// Use audit timestamps, never order-entry or waiter-verification times.
+// For individually confirmed items, the round time is its latest confirmation.
+export async function buildBillRounds(sessionId, items) {
+  const [rounds, logs] = await Promise.all([
+    prisma.round.findMany({ where: { sessionId, status: 'CLAIMED' }, orderBy: [{ claimedAt: 'asc' }, { id: 'asc' }] }),
+    prisma.auditLog.findMany({ where: { sessionId, action: { in: ['ITEM_CONFIRMED', 'ITEM_RESOLVED', 'ITEM_VOID_REJECTED'] } }, orderBy: { createdAt: 'asc' } }),
+  ]);
+  const confirmedAt = new Map();
+  for (const log of logs) {
+    if (log.data?.to === 'CONFIRMED') confirmedAt.set(log.data.itemId, log.createdAt);
+  }
+  const groups = rounds.map((r, i) => ({ id: r.id, n: i + 1, name: `Round ${i + 1}` }));
+  if (items.some((i) => i.status === 'CONFIRMED' && !rounds.some((r) => r.id === i.roundId))) {
+    groups.push({ id: null, n: null, name: 'Other items' });
+  }
+  return groups.map((r) => {
+    const members = items.filter((i) => i.status === 'CONFIRMED' && (r.id ? i.roundId === r.id : !rounds.some((round) => round.id === i.roundId)));
+    const times = members.map((i) => confirmedAt.get(i.id)).filter(Boolean);
+    const lines = consolidate(members);
+    return { ...r, confirmedAt: times.length ? new Date(Math.max(...times.map(Number))) : null, lines, total: lines.reduce((sum, l) => sum + l.amount, 0) };
+  }).filter((r) => r.lines.length);
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 export const billNumber = (s) => `EB-${String(s.createdAt.getFullYear()).slice(2)}${pad(s.createdAt.getMonth() + 1)}${pad(s.createdAt.getDate())}-${s.id.slice(-6).toUpperCase()}`;
 
@@ -65,6 +88,7 @@ export async function buildPrintableBill(sessionId) {
       status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal,
     },
     waiters: waiters.map((w) => w.name),
+    rounds: await buildBillRounds(sessionId, s.items),
     lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember, sponsorPays: bill.sponsorPays, partySize: bill.partySize,
     pendingCount: bill.pendingCount, blockers: bill.blockers,
     upiUri: bill.upiUri, // for the WAITER's payment screen only; never sent to customers

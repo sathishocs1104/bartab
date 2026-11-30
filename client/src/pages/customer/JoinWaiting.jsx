@@ -3,13 +3,21 @@ import { useT } from '../../lib/i18n.jsx';
 import { useTab } from '../../components/CustomerContext.jsx';
 import { Aurora, LangToggle, OfflineBanner, Spinner } from '../../components/ui.jsx';
 import ReportButton from '../../components/ReportButton.jsx';
-import { NoTab } from './TabPage.jsx';
 
 export default function JoinWaiting() {
   const { t } = useT();
   const { tab, online } = useTab();
   if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><Spinner /></div>;
-  if (tab === null) return <NoTab />;
+  if (tab === null) return (
+    <div className="grid min-h-screen place-items-center px-6 text-center">
+      <Aurora />
+      <div className="glass w-full max-w-sm rounded-4xl p-8">
+        <h1 className="text-2xl font-black">{t('joinEnded')}</h1>
+        <p className="mt-3 text-white/80">{t('joinEndedBody')}</p>
+        <div className="mt-5"><LangToggle /></div>
+      </div>
+    </div>
+  );
   if (!tab.pending) return <Navigate to="/tab" replace />; // approved -> live tab
 
   return (

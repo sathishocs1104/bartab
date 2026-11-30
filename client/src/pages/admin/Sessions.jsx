@@ -1,3 +1,4 @@
+import RoundBill from '../../components/RoundBill.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
@@ -107,9 +108,7 @@ export default function Sessions() {
             </div>
             <div className="rounded-2xl bg-white/[0.06] p-3">
               {detail.bill.lines.length === 0 && <div className="py-2 text-white/75">No confirmed items.</div>}
-              {detail.bill.lines.map((l) => (
-                <div key={`${l.name}-${l.price}`} className="flex justify-between gap-3 py-1.5"><span>{l.qty} × {l.name}</span><b>{rupees(l.amount)}</b></div>
-              ))}
+              <RoundBill rounds={detail.bill.rounds} />
               <div className="mt-2 flex justify-between border-t border-white/20 pt-2 text-lg font-extrabold"><span>{detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (escaped)' : 'Bill total'}</span><span className={detail.session.paymentMethod === 'ESCAPED' ? 'text-rose-glow' : ''}>{rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : (detail.session.paidTotal ?? detail.bill.total))}</span></div>
             </div>
             {detail.notBilled.length > 0 && (

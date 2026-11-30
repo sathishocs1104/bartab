@@ -6,9 +6,9 @@ import { blockStaffDevice, requireCustomer, requireCustomerOrCreate } from '../m
 import * as sessions from '../services/sessionService.js';
 import { claimRound } from '../services/roundService.js';
 import * as items from '../services/itemService.js';
-import { computeBill } from '../services/billService.js';
+import { computeBill, buildBillRounds } from '../services/billService.js';
 import { buildTab } from '../services/tabService.js';
-import { publishSession, joinDevice, notifyBillRequested } from '../socket/index.js';
+import { publishSession, joinDevice, removeDevice, notifyBillRequested } from '../socket/index.js';
 
 const router = Router();
 const empty = z.object({}).strict();
@@ -22,7 +22,7 @@ router.post('/r/:token/scan', blockStaffDevice, requireCustomerOrCreate, asyncHa
   res.status(joined ? 202 : 200).json({ approved: member.approved, isOwner: member.isOwner });
 }));
 
-// Friends scan the OWNER's invite QR: joined immediately (the owner showing it is the approval).
+// Friends request access; the owner must approve on their customer screen.
 router.post('/j/:token/scan', blockStaffDevice, requireCustomerOrCreate, asyncHandler(async (req, res) => {
   const { name } = z.object({ name: z.string().trim().min(1).max(24).optional() }).strict().parse(req.body ?? {});
   const { session, member } = await sessions.joinByInvite(req.params.token, req.deviceId, name);
@@ -51,19 +51,28 @@ router.post('/members/:id/approve', requireCustomer, asyncHandler(async (req, re
   res.json({ ok: true });
 }));
 
-router.post('/items/confirm-all', requireCustomer, asyncHandler(async (req, res) => {
+router.post('/members/:id/deny', requireCustomer, asyncHandler(async (req, res) => {
   empty.parse(req.body ?? {});
   const owner = await sessions.requireMembership(req.deviceId, { owner: true });
-  const count = await items.confirmAll(owner);
-  if (count) await publishSession(owner.sessionId);
+  const denied = await sessions.denyMember(owner, req.params.id);
+  removeDevice(denied.deviceId, owner.sessionId);
+  await publishSession(owner.sessionId);
+  res.json({ ok: true });
+}));
+
+router.post('/items/confirm-all', requireCustomer, asyncHandler(async (req, res) => {
+  empty.parse(req.body ?? {});
+  const member = await sessions.requireMembership(req.deviceId);
+  const count = await items.confirmAll(member);
+  if (count) await publishSession(member.sessionId);
   res.json({ confirmed: count });
 }));
 
 router.post('/items/:id/confirm', requireCustomer, asyncHandler(async (req, res) => {
   empty.parse(req.body ?? {});
-  const owner = await sessions.requireMembership(req.deviceId, { owner: true });
-  await items.confirmItem(owner, req.params.id);
-  await publishSession(owner.sessionId);
+  const member = await sessions.requireMembership(req.deviceId);
+  await items.confirmItem(member, req.params.id);
+  await publishSession(member.sessionId);
   res.json({ ok: true });
 }));
 
@@ -109,7 +118,7 @@ router.get('/session/bill', requireCustomer, asyncHandler(async (req, res) => {
     prisma.member.count({ where: { sessionId: m.sessionId, approved: true } }),
   ]);
   const { upiUri, ...bill } = computeBill(orderItems, memberCount, { partySize: booking?.partySize, sponsorPays: booking?.sponsorPays }); // customers never get a UPI link: the waiter takes payment
-  res.json({ status: m.session.status, ...bill });
+  res.json({ status: m.session.status, ...bill, rounds: await buildBillRounds(m.sessionId, orderItems) });
 }));
 
 export default router;

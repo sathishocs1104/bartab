@@ -67,6 +67,13 @@ export function joinDevice(deviceId, sessionId) {
   io?.in(`device:${deviceId}`).socketsJoin(`session:${sessionId}`);
 }
 
+// End the rejected guest's live view and stop subsequent updates from this tab.
+export function removeDevice(deviceId, sessionId) {
+  const room = `device:${deviceId}`;
+  io?.to(room).emit('tab:update', null);
+  io?.in(room).socketsLeave(`session:${sessionId}`);
+}
+
 // Push the full fresh tab to everyone in the session room, each through their own role's lens.
 export async function publishSession(sessionId) {
   if (!io) return;

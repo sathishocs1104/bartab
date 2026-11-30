@@ -35,10 +35,34 @@ export async function approveMember(owner, memberId) {
   });
 }
 
+// Denial removes only a pending membership, never the shared session or its orders.
+export async function denyMember(owner, memberId) {
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.member.findUnique({ where: { id: memberId } });
+    if (!target || target.sessionId !== owner.sessionId) throw new HttpError(404, 'Member not found');
+    const removed = await tx.member.deleteMany({ where: { id: target.id, sessionId: owner.sessionId, approved: false, isOwner: false } });
+    if (!removed.count) throw new HttpError(409, 'Only pending join requests can be denied');
+    await audit(tx, { sessionId: owner.sessionId, actorType: 'CUSTOMER', actorId: owner.id, action: 'MEMBER_DENIED', data: { memberId: target.id, name: target.name } });
+    return target;
+  });
+}
+
+// The same booking lock as send/claim prevents a new round racing bill generation.
+async function requireVerifiedRounds(tx, sessionId) {
+  const session = await tx.session.findUnique({ where: { id: sessionId } });
+  if (!session) throw new HttpError(409, 'No active session');
+  if (session.bookingId) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.bookingId}))`;
+  const unverified = await tx.round.count({ where: {
+    OR: [{ sessionId, status: 'CLAIMED', ackedAt: null }, ...(session.bookingId ? [{ bookingId: session.bookingId, status: 'SENT' }] : [])],
+  } });
+  if (unverified) throw new HttpError(409, 'Every round must be scanned by the customer and verified by the waiter before billing');
+}
+
 // Customer (owner) or staff (customer asked the waiter for the bill) turns an OPEN tab into BILLING.
 // actor = { sessionId, type: 'CUSTOMER'|'STAFF', id }
 export async function requestBill(actor) {
   return prisma.$transaction(async (tx) => {
+    await requireVerifiedRounds(tx, actor.sessionId);
     const res = await tx.session.updateMany({ where: { id: actor.sessionId, status: 'OPEN' }, data: { status: 'BILLING' } });
     if (res.count === 0) throw new HttpError(409, 'Bill already requested');
     await audit(tx, { sessionId: actor.sessionId, actorType: actor.type, actorId: actor.id, action: 'BILL_REQUESTED', data: {} });
@@ -50,6 +74,7 @@ export async function requestBill(actor) {
 // actor = { type: 'CUSTOMER'|'STAFF'|'MANAGER', id, label }; method = CASH | UPI | CARD (staff) | CUSTOMER_REPORTED
 export async function closeSession(actor, sessionId, method) {
   return prisma.$transaction(async (tx) => {
+    await requireVerifiedRounds(tx, sessionId);
     const s = await tx.session.findUnique({ where: { id: sessionId } });
     if (!s) throw new HttpError(404, 'Session not found');
     if (s.status !== 'BILLING') throw new HttpError(409, 'Request the bill first, then close the tab');
@@ -97,7 +122,7 @@ export async function closeAsEscaped(actor, sessionId, reason) {
 const INVITE_TTL_MS = 10 * 60 * 1000;
 const INVITE_MAX_USES = 5;
 
-// The owner shows this QR to friends at the table. Scanning it = the owner's explicit approval, so no waiting.
+// The owner shows this QR to friends at the table. Scanning it requests approval from the owner.
 export async function createInvite(owner) {
   return prisma.$transaction(async (tx) => {
     const token = crypto.randomBytes(12).toString('base64url');
@@ -117,14 +142,12 @@ export async function joinByInvite(token, deviceId, name) {
     const s = await tx.session.findUnique({ where: { id: found.id } });
     if (!ACTIVE.includes(s.status) || !s.inviteExpiresAt || s.inviteExpiresAt < new Date()) throw new HttpError(410, 'This invite has expired. Ask your friend for a new one.');
     const existing = await tx.member.findUnique({ where: { sessionId_deviceId: { sessionId: s.id, deviceId } } });
-    if (existing?.approved) return { session: s, member: existing };
+    if (existing) return { session: s, member: existing };
     if (s.inviteUses >= INVITE_MAX_USES) throw new HttpError(410, 'This invite has been used up. Ask your friend for a new one.');
     const count = await tx.member.count({ where: { sessionId: s.id } });
-    const member = existing
-      ? await tx.member.update({ where: { id: existing.id }, data: { approved: true } }) // was waiting for approval: the owner's QR settles it
-      : await tx.member.create({ data: { sessionId: s.id, deviceId, name: name || `Guest ${count}`, isOwner: false, approved: true } });
+    const member = await tx.member.create({ data: { sessionId: s.id, deviceId, name: name || `Guest ${count}`, isOwner: false, approved: false } });
     await tx.session.update({ where: { id: s.id }, data: { inviteUses: { increment: 1 } } });
-    await audit(tx, { sessionId: s.id, actorType: 'CUSTOMER', actorId: member.id, action: 'MEMBER_JOINED_BY_INVITE', data: { name: member.name } });
+    await audit(tx, { sessionId: s.id, actorType: 'CUSTOMER', actorId: member.id, action: 'MEMBER_JOIN_REQUESTED', data: { name: member.name } });
     return { session: s, member };
   });
 }
