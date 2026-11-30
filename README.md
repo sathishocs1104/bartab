@@ -49,7 +49,7 @@
 - **Seat guests**: pick seats, optional **name + mobile**, optional **party size**, **Auto-pick seats**, and **one party over several tables** (e.g. 6 friends on T1 seats 1-4 + T2 seats 1-2). A party is **one booking → one tab → one bill**. Optional **"sponsor pays the whole bill"**. Seats can never be double-booked on any table.
 - **Take the order**: categories, **search**, big tap targets, qty quick buttons (1-6) with a *big quantity, sure?* check, **notes** per item. Items sit in a draft until **Send**.
   - First batch → shows a **QR** the customer scans (that scan starts the tab).
-  - Every later batch → **Send & show QR** → owner scans → customer confirms/rejects → waiter verifies the customer code.
+  - Every later batch → **Send to customer** → appears directly on the customer’s open page → customer confirms/rejects → waiter scans the customer code to verify.
   - **Show QR again** if a customer lost the page; new phones become *pending members* the owner approves.
 - **Live item status**, **request void** (reason required; owner must approve), **notes** on disputed items.
 - **Verify** each batch by **scanning the customer's code with the camera** or **typing the 6-digit code** (bound to that batch; there is no scan-less shortcut).
@@ -82,7 +82,7 @@
 1. **Manager** (once): adds tables (name + seats) and the menu.
 2. **Waiter** seats the guests → **Seat guests** → seats (+ name/mobile/party size) → takes the order → **Send & show QR**.
 3. **Customer** scans the QR (first scan = owner) → sees the items → **Reject** anything wrong → **Confirm all** → sees a code → the waiter **Verifies** it.
-4. Later rounds: the waiter adds items → **Send & show QR** → owner scans → confirm/reject → waiter scans the customer code to verify. All rounds must be verified before requesting the bill or closing after payment.
+4. Later rounds: the waiter adds items → **Send to customer** → items appear automatically → confirm/reject → waiter scans the customer code to verify. The customer scans the waiter’s QR only for the first order. All rounds must be verified before requesting the bill or closing after payment.
 5. **Customer** taps **Request bill** → all phones open the bill; staff phones ring. The **waiter** collects payment, records Cash/UPI/Card, closes the tab and can **print** the receipt.
 6. **Manager** reviews history, disputes, flags and the waiter report.
 

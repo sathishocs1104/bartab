@@ -112,7 +112,7 @@ export async function bookingOverview(bookingId) {
   const active = b.session && ACTIVE.includes(b.session.status);
   // Re-show-QR for a customer who lost the page / cleared the browser: the claimed round's QR keeps working as a
   // JOIN link while the tab is open (a new phone becomes a pending member and the owner approves it).
-  const joinRound = active ? await prisma.round.findFirst({ where: { bookingId, status: 'CLAIMED' }, orderBy: { claimedAt: 'desc' }, select: { token: true } }) : null;
+  const joinRound = active ? await prisma.round.findFirst({ where: { bookingId, status: 'CLAIMED', token: { not: null } }, orderBy: { claimedAt: 'desc' }, select: { token: true } }) : null;
   const shape = (r) => ({
     id: r.id,
     status: r.status,

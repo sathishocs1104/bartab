@@ -107,7 +107,6 @@ export default function TabPage() {
 
       <main className="mx-auto grid grid-cols-1 max-w-5xl gap-5 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="min-w-0 space-y-3">
-          {session.awaitingScanCount > 0 && <div className="glass rounded-2xl border border-amber-glow/40 p-4 text-amber-glow">{t('scanNextRound')}</div>}
           {alerts.map((a) => (
             <div key={a.id} className="glass flex items-center gap-3 rounded-3xl border border-amber-glow/60 bg-amber-glow/10 p-4 animate-rise" role="alert">
               <div className="text-2xl">⚠️</div>

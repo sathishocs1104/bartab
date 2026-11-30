@@ -53,7 +53,7 @@ async function newAckCode(tx) {
 
 /**
  * "Send to customer".
- *  - every batch requires the owner's scan before any items reach the tab.
+ *  - an open tab receives later batches directly, pending customer confirmation and waiter verification.
  *  - no tab yet        -> freezes the draft and mints the one-time QR; only the customer's scan can start the session (rule 1).
  */
 export function sendRound(staff, bookingId) {
@@ -64,6 +64,15 @@ export function sendRound(staff, bookingId) {
     if (!round || round.items.length === 0) throw new HttpError(409, 'Nothing to send');
     const session = await bookingSession(tx, bookingId);
     if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session');
+
+    if (session?.status === 'OPEN') {
+      await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { sessionId: session.id } });
+      const released = await tx.round.update({ where: { id: round.id }, data: {
+        status: 'CLAIMED', sessionId: session.id, sentAt: new Date(), claimedAt: new Date(), ackCode: await newAckCode(tx),
+      } });
+      await audit(tx, { sessionId: session.id, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_SENT', data: { roundId: round.id, items: round.items.length, direct: true } });
+      return { round: released, released: true, sessionId: session.id };
+    }
 
     const token = crypto.randomBytes(18).toString('base64url');
     const sent = await tx.round.update({ where: { id: round.id }, data: { status: 'SENT', token, sentAt: new Date() } });

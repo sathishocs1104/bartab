@@ -55,7 +55,7 @@ async function requireVerifiedRounds(tx, sessionId) {
   const unverified = await tx.round.count({ where: {
     OR: [{ sessionId, status: 'CLAIMED', ackedAt: null }, ...(session.bookingId ? [{ bookingId: session.bookingId, status: 'SENT' }] : [])],
   } });
-  if (unverified) throw new HttpError(409, 'Every round must be scanned by the customer and verified by the waiter before billing');
+  if (unverified) throw new HttpError(409, 'Waiter verification is pending for one or more rounds');
 }
 
 // Customer (owner) or staff (customer asked the waiter for the bill) turns an OPEN tab into BILLING.

@@ -44,7 +44,7 @@ async function order(agent, n = 1) {
   const ids = [];
   for (let i = 0; i < n; i++) ids.push((await addDraft().expect(201)).body.id);
   const sent = (await sendRound().expect(200)).body;
-  expect(sent.released).toBe(false);
+  if (sent.released) return { ids, token: null, status: 200 };
   const res = await agent.post(`/api/r/${sent.token}/scan`).send({});
   return { ids, token: sent.token, status: res.status };
 }
@@ -113,18 +113,14 @@ describe('order rounds', () => {
     expect(tab.rounds[0].ackCode).toMatch(/^\d{6}$/);
   });
 
-  it('later rounds require a fresh customer scan before items reach the tab', async () => {
+  it('later rounds appear directly without customer scanning; waiting guests cannot access them', async () => {
     const { owner, token } = await openTab();
     const guest = device();
     await guest.post(`/api/r/${token}/scan`).send({}).expect(202); // pending member
     await addDraft().expect(201);
     const sent = (await sendRound().expect(200)).body;
-    expect(sent.released).toBe(false);
-    expect(sent.token).toBeTruthy();
-    expect((await owner.get('/api/session/current')).body.tab.items).toHaveLength(1);
-    await guest.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
-    expect((await owner.get('/api/session/current')).body.tab.items).toHaveLength(1);
-    await owner.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
+    expect(sent.released).toBe(true);
+    expect(sent.token).toBeUndefined();
     const tab = (await owner.get('/api/session/current')).body.tab;
     expect(tab.items).toHaveLength(2);
     expect(tab.items.every((i) => i.status === 'PENDING')).toBe(true); // owner must still confirm
@@ -132,22 +128,24 @@ describe('order rounds', () => {
     expect((await guest.get('/api/session/current')).body.tab.items).toBeUndefined();
   });
 
-  it('every later round needs both scans; unclaimed and unverified rounds block all billing paths', async () => {
+  it('later rounds need only waiter verification after customer confirmation; all billing paths enforce it', async () => {
     const { owner, session } = await openTab();
     await owner.post('/api/session/request-bill').send({}).expect(409);
     await verifyAll(owner);
     for (let n = 2; n <= 3; n++) {
       const added = (await addDraft().expect(201)).body;
       const sent = (await sendRound().expect(200)).body;
-      expect(sent.token).toBeTruthy();
-      expect((await owner.get('/api/session/current')).body.tab.session.awaitingScanCount).toBe(1);
-      await owner.post(`/api/items/${added.id}/confirm`).send({}).expect(404);
+      expect(sent.released).toBe(true);
+      expect(sent.token).toBeUndefined();
+      expect((await owner.get('/api/session/current')).body.tab.session.awaitingScanCount).toBe(0);
       await owner.post('/api/session/request-bill').send({}).expect(409);
       await post(waiterToken, `/api/staff/sessions/${session.id}/request-bill`).expect(409);
-      await owner.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
       const tab = (await owner.get('/api/session/current')).body.tab;
       const round = tab.rounds.find((r) => r.id === sent.roundId);
       expect(round.ackedAt).toBeNull();
+      const overview = (await request(app).get(`/api/staff/bookings/${booking}`).set(auth(waiterToken)).expect(200)).body;
+      expect(overview.sent).toHaveLength(0);
+      expect(overview.joinToken).toBeTruthy();
       await post(waiterToken, '/api/staff/rounds/ack', { code: round.ackCode, roundId: round.id }).expect(409);
       await owner.post(`/api/items/${added.id}/confirm`).send({}).expect(200);
       await owner.post('/api/session/request-bill').send({}).expect(409);

@@ -65,7 +65,12 @@ export default function AddItems() {
   const send = () => run(async () => {
     const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
     await load();
-    setQrJoin(false); setQrToken(r.token); // Every round requires a customer scan.
+    if (r.released) {
+      setQrToken(null);
+      setView('order');
+      setFlash('✓ Sent to customer');
+      setTimeout(() => setFlash(''), 2200);
+    } else { setQrJoin(false); setQrToken(r.token); } // First order opens the customer interface.
 
   });
   const [paying, setPaying] = useState(false);
@@ -133,7 +138,7 @@ export default function AddItems() {
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-white/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
-            <button className="btn-primary" disabled={busy || !online} onClick={send}>{'📲 Send & show QR'}</button>
+            <button className="btn-primary" disabled={busy || !online} onClick={send}>{tab ? '📲 Send to customer' : '📲 Send & show QR'}</button>
           </div>
         )}
       </section>
@@ -196,16 +201,15 @@ export default function AddItems() {
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
-        <Link to="/staff" className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-xl">←</Link>
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold sm:text-3xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
+        <Link to="/staff" aria-label="Back to tables" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-xl">←</Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="break-words text-2xl font-bold sm:text-3xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
           <div className="text-sm text-white/70">
             {data?.booking.partySize && `👥 ${data.booking.partySize}${data.booking.sponsorPays ? ' (sponsor pays all)' : ''} `}{data?.booking.customerName && `👤 ${data.booking.customerName} `}{data?.booking.customerPhone && <a className="underline" href={`tel:${data.booking.customerPhone}`}>📞 {data.booking.customerPhone}</a>}
             {(data?.booking.customerName || data?.booking.customerPhone) && ' · '}
             {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
           </div>
         </div>
-        {needsVerification && <div className="mb-4 rounded-2xl bg-amber-glow/10 p-3 font-semibold text-amber-glow">Every round needs a customer scan and waiter verification before generating the bill or collecting payment.</div>}
       {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
       </div>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
@@ -222,7 +226,6 @@ export default function AddItems() {
       {tab && tab.session.status !== 'CLOSED' && (
         <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}>🖨 Print bill</button>
       )}
-      {needsVerification && <div className="mb-4 rounded-2xl bg-amber-glow/10 p-3 font-semibold text-amber-glow">Every round needs a customer scan and waiter verification before generating the bill or collecting payment.</div>}
       {billing && (
         <div className="mb-4 grid gap-2">
           <button className="btn-green !min-h-[52px]" disabled={busy || needsVerification || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Collect payment & close</button>
