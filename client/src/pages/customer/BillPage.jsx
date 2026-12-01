@@ -23,7 +23,7 @@ export default function BillPage() {
     if (tab && !tab.pending) api.get('/session/bill').then(setBill).catch(() => {});
   }, [tab]);
 
-  if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><Spinner /></div>;
+  if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><div className="flex flex-col items-center gap-3"><Spinner />{!online && <p className="px-5 text-center text-content/80">Unable to connect. Your saved orders are safe. Retrying…</p>}</div></div>;
   if (tab === null) return <NoTab />;
   if (tab.pending) return <Navigate to="/waiting" replace />;
   if (tab.session.status === 'OPEN') return <Navigate to="/tab" replace />;

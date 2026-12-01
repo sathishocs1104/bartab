@@ -281,3 +281,26 @@ h1 { font-weight: 700; }
   .login-page form { padding: 1rem; }
   .login-brand { display: none; }
 }
+
+/* Small, immediate feedback for customer and waiter touch interactions. */
+:root:is([data-portal="waiter"], [data-portal="customer"]) :is(button, a.chip, .seat-choice) {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(.2,.75,.25,1);
+}
+:root:is([data-portal="waiter"], [data-portal="customer"]) button:enabled:active { transform: scale(.97); }
+:root:is([data-portal="waiter"], [data-portal="customer"]) .category-rail {
+  scroll-behavior: smooth;
+  scroll-padding-inline: 12px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+:root:is([data-portal="waiter"], [data-portal="customer"]) .sheet-dialog { animation: portal-sheet-in 190ms cubic-bezier(.2,.75,.25,1); }
+@keyframes portal-sheet-in { from { opacity: .4; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@media (hover: hover) and (pointer: fine) {
+  :root:is([data-portal="waiter"], [data-portal="customer"]) button.glass:enabled:hover { transform: translateY(-2px); border-color: rgb(var(--accent-rgb) / .4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-iteration-count: 1 !important; }
+  :root:is([data-portal="waiter"], [data-portal="customer"]) button { transform: none !important; }
+}

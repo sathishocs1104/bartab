@@ -11,7 +11,8 @@
     "db:setup": "npm -w server run db:push && npm -w server run db:seed",
     "dev": "concurrently -n api,web -c magenta,cyan \"npm -w server run dev\" \"npm -w client run dev\"",
     "test": "npm -w server test",
-    "db:fresh": "npm -w server run db:fresh"
+    "db:fresh": "npm -w server run db:fresh",
+    "db:backup": "npm -w server run db:backup"
   },
   "devDependencies": {
     "concurrently": "^9.0.0"

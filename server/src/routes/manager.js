@@ -123,6 +123,7 @@ router.post('/admin/sessions/:id/close', ...requireManager, asyncHandler(async (
 // Bill history: filter by waiter / table / status / India calendar date range.
 router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) => {
   const q = z.object({
+    cursor: z.string().min(1).optional(),
     sessionId: z.string().optional(),
     tableId: z.string().optional(),
     waiterId: z.string().min(1).optional(),
@@ -143,10 +144,12 @@ router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) =
   if (q.payment) where.paymentMethod = q.payment;
   if (q.status) where.status = q.status === 'ACTIVE' ? { in: ['OPEN', 'BILLING'] } : q.status;
   if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00+05:30`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00+05:30`).getTime() + 86_400_000) }) };
-  const rows = await prisma.session.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100, include: { table: true, booking: true, items: true, members: true } });
+  const page = await prisma.session.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 101, ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}), include: { table: true, booking: true, items: true, members: true } });
+  const rows = page.slice(0, 100);
   const ids = rows.map((s) => s.id);
   const [fast, repeat, reports, names] = await Promise.all([fastConfirmCounts(ids), repeatOwnerCounts(14), reportCounts(ids), tableNames()]);
   res.json({
+    nextCursor: page.length > 100 ? rows.at(-1).id : null,
     sessions: rows.map((s) => ({
       flags: flagsFor(s, { fast, repeat }), reports: reports[s.id] || 0,
       id: s.id, table: s.table.name, tableId: s.tableId, seats: s.booking?.seats ?? [], layout: s.booking ? layoutOf(s.booking, names) : [], partySize: s.booking?.partySize ?? null, sponsorPays: s.booking?.sponsorPays ?? false, customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,

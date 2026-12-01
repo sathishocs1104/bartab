@@ -1,3 +1,4 @@
+import { createRecovery } from '../services/recoveryService.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
@@ -79,6 +80,11 @@ router.post('/staff/tables/:tableId/bookings', ...requireWaiter, asyncHandler(as
   const booking = await bookings.createBooking(req.staff, req.params.tableId, body);
   publishStaff();
   res.status(201).json({ id: booking.id });
+}));
+
+router.post('/staff/bookings/:id/recovery', ...requireWaiter, asyncHandler(async (req, res) => {
+  const { customerPhone } = z.object({ customerPhone: phone }).strict().parse(req.body);
+  res.json(await createRecovery(req.staff, req.params.id, customerPhone));
 }));
 
 router.get('/staff/bookings/:id', requireStaff, asyncHandler(async (req, res) => {

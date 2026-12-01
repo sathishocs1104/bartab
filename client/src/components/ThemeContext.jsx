@@ -15,10 +15,11 @@ export function ThemeProvider({ children }) {
   const theme = themes[portal];
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.portal = portal;
     document.documentElement.style.colorScheme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f5f7fc' : '#06070f');
     document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
-  }, [theme]);
+  }, [theme, portal]);
   const choose = (value) => {
     if (value !== 'light' && value !== 'dark') return;
     setThemes((current) => ({ ...current, [portal]: value }));

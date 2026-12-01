@@ -38,7 +38,7 @@ const device = () => request.agent(app);
 const auth = (t) => ({ Authorization: `Bearer ${t}` });
 const logCount = () => prisma.auditLog.count();
 
-const seat = (tableId, seats, extra = {}, tok = waiterToken) => request(app).post(`/api/staff/tables/${tableId}/bookings`).set(auth(tok)).send({ seats, ...extra });
+const seat = (tableId, seats, extra = {}, tok = waiterToken) => request(app).post(`/api/staff/tables/${tableId}/bookings`).set(auth(tok)).send({ seats, customerPhone: '9876543210', ...extra });
 const post = (tok, url, body = {}) => request(app).post(url).set(auth(tok)).send(body);
 const addDraft = (body = { menuItemId: menu.id, qty: 1 }, tok = waiterToken, b = booking) => post(tok, `/api/staff/bookings/${b}/items`, body);
 const sendRound = (b = booking) => post(waiterToken, `/api/staff/bookings/${b}/send`);
@@ -440,9 +440,10 @@ describe('tables & seats (manager)', () => {
     expect(t2.id).toBeTruthy();
   });
 
-  it('name and mobile are optional but a bad mobile is rejected; phone never enters the audit log', async () => {
+  it('name is optional; mobile is required and a bad mobile is rejected; phone never enters the audit log', async () => {
     await seat(table.id, [4], { customerPhone: '12' }).expect(400);
-    await seat(table.id, [4], { customerName: '', customerPhone: '' }).expect(201);
+    await seat(table.id, [4], { customerName: '', customerPhone: '' }).expect(400);
+    await seat(table.id, [4], { customerName: '' }).expect(201);
     await seat(table.id, [5], { customerPhone: '+91 98765-43210' }).expect(201);
     const row = await prisma.booking.findFirst({ where: { seats: { has: 5 } } });
     expect(row.customerPhone).toBe('+919876543210');
@@ -1223,5 +1224,81 @@ describe('manager dashboard', () => {
     expect(res.body.summary).toMatchObject({ sales: 0, bills: 0, average: 0, customers: 0, changePercent: null });
     expect(res.body.chart).toHaveLength(24);
     await request(app).get('/api/admin/dashboard?period=custom&from=bad&to=bad').set(auth(managerToken)).expect(400);
+  });
+});
+
+
+describe('customer access recovery', () => {
+  const issue = (phone = '9876543210') => post(waiterToken, `/api/staff/bookings/${booking}/recovery`, { customerPhone: phone });
+  it('restores the same session and items, revokes old owner, and consumes the QR once', async () => {
+    const { owner, session } = await openTab();
+    const before = await prisma.orderItem.findMany();
+    await issue('1234567890').expect(400);
+    const grant = (await issue().expect(200)).body;
+    const replacement = device();
+    await replacement.post(`/api/recover/${grant.token}/scan`).send({}).expect(200);
+    const tab = (await replacement.get('/api/session/current')).body.tab;
+    expect(tab.me.isOwner).toBe(true);
+    expect(tab.session.id).toBe(session.id);
+    expect(await prisma.orderItem.findMany()).toEqual(before);
+    expect(await prisma.session.count()).toBe(1);
+    await owner.post('/api/items/confirm-all').send({}).expect(403);
+    await device().post(`/api/recover/${grant.token}/scan`).send({}).expect(410);
+    expect(JSON.stringify(await prisma.auditLog.findMany())).not.toContain(grant.token);
+  });
+  it('invalidates earlier QR, expires grants, and blocks closed sessions', async () => {
+    const { session } = await openTab();
+    const first = (await issue()).body;
+    const second = (await issue()).body;
+    await device().post(`/api/recover/${first.token}/scan`).send({}).expect(410);
+    const grant = await prisma.auditLog.findFirst({ where: { action: 'ACCESS_RECOVERY_CREATED' }, orderBy: { createdAt: 'desc' } });
+    await prisma.auditLog.update({ where: { id: grant.id }, data: { data: { ...grant.data, expiresAt: new Date(0).toISOString() } } });
+    await device().post(`/api/recover/${second.token}/scan`).send({}).expect(410);
+    const third = (await issue()).body;
+    await prisma.session.update({ where: { id: session.id }, data: { status: 'CLOSED' } });
+    await device().post(`/api/recover/${third.token}/scan`).send({}).expect(410);
+    await issue().expect(409);
+  });
+  it('allows only one concurrent recovery and rejects unauthenticated issuance', async () => {
+    await openTab();
+    await request(app).post(`/api/staff/bookings/${booking}/recovery`).send({ customerPhone: '9876543210' }).expect(401);
+    const grant = (await issue()).body;
+    const results = await Promise.all([device(), device()].map((d) => d.post(`/api/recover/${grant.token}/scan`).send({})));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 410]);
+    expect(await prisma.member.count({ where: { isOwner: true } })).toBe(1);
+  });
+});
+
+
+describe('recovery and history edge cases', () => {
+  it('restores billing access without changing totals and refuses staff-device claims', async () => {
+    const { session } = await openTab();
+    await prisma.session.update({ where: { id: session.id }, data: { status: 'BILLING' } });
+    const grant = (await post(waiterToken, `/api/staff/bookings/${booking}/recovery`, { customerPhone: '9876543210' }).expect(200)).body;
+    await request(app).post(`/api/recover/${grant.token}/scan`).set('Cookie', 'staffDevice=1').send({}).expect(403);
+    const customer = device();
+    await customer.post(`/api/recover/${grant.token}/scan`).send({}).expect(200);
+    expect((await customer.get('/api/session/current')).body.tab.session.status).toBe('BILLING');
+  });
+  it('does not transfer a phone away from another active table', async () => {
+    await openTab();
+    const grant = (await post(waiterToken, `/api/staff/bookings/${booking}/recovery`, { customerPhone: '9876543210' })).body;
+    const otherBooking = (await seat(table.id, [3])).body.id;
+    await addDraft(undefined, waiterToken, otherBooking);
+    const round = (await sendRound(otherBooking)).body;
+    const customer = device();
+    await customer.post(`/api/r/${round.token}/scan`).send({}).expect(200);
+    await customer.post(`/api/recover/${grant.token}/scan`).send({}).expect(409);
+  });
+  it('paginates older sessions with no duplicates when timestamps match', async () => {
+    const createdAt = new Date('2026-11-15T12:00:00Z');
+    await prisma.session.createMany({ data: Array.from({ length: 105 }, (_, i) => ({ tableId: table.id, ownerDeviceId: `history-${i}`, status: 'CLOSED', createdAt })) });
+    const first = (await request(app).get('/api/admin/sessions?from=2026-11-15&to=2026-11-15').set(auth(managerToken)).expect(200)).body;
+    expect(first.sessions).toHaveLength(100);
+    expect(first.nextCursor).toBeTruthy();
+    const second = (await request(app).get(`/api/admin/sessions?from=2026-11-15&to=2026-11-15&cursor=${first.nextCursor}`).set(auth(managerToken)).expect(200)).body;
+    expect(second.sessions).toHaveLength(5);
+    expect(second.nextCursor).toBeNull();
+    expect(new Set([...first.sessions, ...second.sessions].map((s) => s.id)).size).toBe(105);
   });
 });

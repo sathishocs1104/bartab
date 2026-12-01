@@ -117,7 +117,7 @@ npm test             # 74 vitest/supertest tests (separate bartab_test DB)
 - Camera scanning needs **https** or `localhost`. Over plain LAN http, type the 6-digit code.
 - No tables or waiters are seeded: the manager adds them (**Admin → Tables / Waiters**).
 - Fresh installs include **135 demo servings across 17 categories**: spirits (30/60 ml), beers (labelled bottle sizes), cocktails/mocktails (glass), shots, wines, soft drinks and food (plate). These are editable example prices/sizes inspired by the reference menu images, not a real tariff.
-- To deliberately erase local data and reinstall the demo menu, run `npm run db:fresh`. This resets the database configured in `server/.env`, then creates the manager and menu. Ordinary `db:seed` / Docker restarts only fill an empty menu and preserve edits, stock settings and existing PINs.
+- To deliberately erase local data and reinstall the demo menu, back up first, then explicitly run `BARTAB_CONFIRM_ERASE=ERASE_ALL_DATA npm run db:fresh` (blocked in production). This resets the database configured in `server/.env`, then creates the manager and menu. Ordinary `db:seed` / Docker restarts only fill an empty menu and preserve edits, stock settings and existing PINs.
 
 ---
 
@@ -219,3 +219,12 @@ Dockerfile, render.yaml, docker-compose.yml
 - Detection **points, it does not prevent**: a patient accomplice on a fresh phone can still confirm fake items. SMS OTP on the booked mobile number would be the strongest fix (not built).
 - Waiter management supports create, rename, PIN reset and enable/disable; managers cannot be created or edited through the waiter page.
 - Printing uses the browser's print dialog (the browser cannot list printers itself).
+
+
+### Customer access recovery and backups
+
+When the owner loses cookies/phone access, the waiter opens the existing booking → **Restore customer access**, verifies the customer in person and enters the exact booking mobile number. The customer scans the recovery QR. It expires after five minutes, works once, and a newer QR invalidates the previous one. Orders, rounds, booking time and the bill remain unchanged; the previous owner loses approval. Recovery works for OPEN and BILLING sessions. Friends retain their existing approval. Staff phones cannot claim recovery in production. Older bookings without a saved mobile cannot use this flow; do not reset their tables to recover access.
+
+Run `npm run db:backup` before bar testing and before database maintenance. Requires `pg_dump`/`pg_restore` compatible with the PostgreSQL server. This creates a private custom-format archive in `backups/`, validates its archive directory, and never changes live data. Override the destination with `BARTAB_BACKUP_DIR`. Copy backups to separate protected storage; a same-disk backup does not protect against disk loss. No recurring backup schedule is installed by this command.
+
+To test restoration, create a separate empty database and run `pg_restore --no-owner --no-acl --dbname=<isolated-test-database> <backup.dump>`. Verify session/order counts and bills before relying on recovery. Do not restore over the live database. `db:fresh` erases all data and now requires an explicit confirmation variable; normal restarts and seeding do not erase history.

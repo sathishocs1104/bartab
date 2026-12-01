@@ -22,6 +22,8 @@ const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', 
 export default function Sessions() {
   const [initial] = useState(() => new URLSearchParams(window.location.search));
   const sessionId = initial.get('sessionId') || '';
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [rows, setRows] = useState(null);
   const [tables, setTables] = useState([]);
   const [waiters, setWaiters] = useState([]);
@@ -40,10 +42,12 @@ export default function Sessions() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = () => {
+  const load = (cursor = null) => {
+    if (typeof cursor !== 'string') cursor = null;
+    setLoadingMore(true);
     const id = ++requestId.current;
-    const qs = new URLSearchParams(Object.entries({ sessionId, waiterId: fWaiter, tableId: fTable, status: fStatus === 'ESCAPED' ? '' : fStatus, payment: fStatus === 'ESCAPED' ? 'ESCAPED' : '', from: fFrom, to: fTo }).filter(([, v]) => v)).toString();
-    staffApi.get(`/admin/sessions${qs ? `?${qs}` : ''}`).then((r) => { if (id === requestId.current) setRows(r.sessions); }).catch((e) => { if (id === requestId.current) setErr(e.message); });
+    const qs = new URLSearchParams(Object.entries({ cursor, sessionId, waiterId: fWaiter, tableId: fTable, status: fStatus === 'ESCAPED' ? '' : fStatus, payment: fStatus === 'ESCAPED' ? 'ESCAPED' : '', from: fFrom, to: fTo }).filter(([, v]) => v)).toString();
+    staffApi.get(`/admin/sessions${qs ? `?${qs}` : ''}`).then((r) => { if (id === requestId.current) { setRows((current) => cursor ? [...(current || []), ...r.sessions.filter((s) => !(current || []).some((old) => old.id === s.id))] : r.sessions); setNextCursor(r.nextCursor); } }).catch((e) => { if (id === requestId.current) setErr(e.message); }).finally(() => { if (id === requestId.current) setLoadingMore(false); });
   };
   useEffect(() => { staffApi.get('/admin/tables').then((r) => setTables(r.tables)).catch(() => {}); }, []);
   useLive('waiters:update', () => staffApi.get('/admin/waiters').then((r) => setWaiters(r.waiters)).catch((e) => setErr(e.message)));
@@ -108,6 +112,7 @@ export default function Sessions() {
           ))}
           {rows?.length === 0 && <div className="text-content/75">No sessions match these filters.</div>}
         </div>
+        {nextCursor && <button className="btn-ghost mt-4" disabled={loadingMore} onClick={() => load(nextCursor)}>{loadingMore ? 'Loading…' : 'Load older sessions'}</button>}
       </section>
 
       <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail && `Bill · ${detail.session.layout?.length ? layoutLabel(detail.session.layout) : detail.session.table}`}>

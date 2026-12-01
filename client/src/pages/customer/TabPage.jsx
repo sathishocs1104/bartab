@@ -1,3 +1,4 @@
+import { usePanelMotion } from '../../lib/motion.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -49,6 +50,7 @@ export default function TabPage() {
   const { tab, online } = useTab();
   const [err, setErr] = useState('');
   const [orderTab, setOrderTab] = useState('current');
+  const orderMotion = usePanelMotion(orderTab);
   const [review, setReview] = useState(false);
   const [invite, setInvite] = useState(null);
   const [dismissed, setDismissed] = useState(() => new Set());
@@ -80,7 +82,7 @@ export default function TabPage() {
     } else if (!ready.length) setShowCode(false);
   }, [tab]);
 
-  if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><Spinner /></div>;
+  if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><div className="flex flex-col items-center gap-3"><Spinner />{!online && <p className="px-5 text-center text-content/80">Unable to connect. Your saved orders are safe. Retrying…</p>}</div></div>;
   if (tab === null) return <NoTab />;
   if (tab.pending) return <Navigate to="/waiting" replace />;
   if (tab.session.status === 'CLOSED') return <ClosedView />;
@@ -159,7 +161,7 @@ export default function TabPage() {
               </button>
             ))}
           </div>
-          <div id="order-panel" role="tabpanel" aria-labelledby={`tab-${orderTab}`} className="space-y-3">
+          <div ref={orderMotion} id="order-panel" role="tabpanel" aria-labelledby={`tab-${orderTab}`} className="space-y-3">
           {visibleRounds.length === 0 && (
             <div className="glass rounded-4xl p-10 text-center text-content/80 animate-rise">
               <div className="text-5xl">🍹</div>

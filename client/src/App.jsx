@@ -26,6 +26,7 @@ const StaffLayout = () => <StaffProvider><Outlet /></StaffProvider>;
 export default function App() {
   return (
     <Routes>
+      <Route path="/recover/:token" element={<ScanPage />} />
       <Route path="/r/:token" element={<ScanPage />} />
       <Route path="/j/:token" element={<ScanPage />} />
       <Route element={<CustomerLayout />}>

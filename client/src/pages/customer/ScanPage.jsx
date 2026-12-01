@@ -9,12 +9,14 @@ import { Aurora, Spinner } from '../../components/ui.jsx';
 export default function ScanPage() {
   const { token } = useParams();
   const nav = useNavigate();
-  const invite = useLocation().pathname.startsWith('/j/'); // owner's invite QR vs waiter's order QR
+  const pathname = useLocation().pathname;
+  const recovery = pathname.startsWith('/recover/');
+  const invite = pathname.startsWith('/j/'); // owner's invite QR vs waiter's order QR
   const { t } = useT();
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    api.post(`/${invite ? 'j' : 'r'}/${encodeURIComponent(token)}/scan`)
+    api.post(`/${recovery ? 'recover' : invite ? 'j' : 'r'}/${encodeURIComponent(token)}/scan`)
       .then((r) => nav(r.approved ? '/tab' : '/waiting', { replace: true }))
       .catch((e) => setErr(e.status === 404 ? t('badCode') : e.message));
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps

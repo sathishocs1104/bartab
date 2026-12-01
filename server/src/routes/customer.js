@@ -1,3 +1,4 @@
+import { claimRecovery } from '../services/recoveryService.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db.js';
@@ -29,6 +30,15 @@ router.post('/j/:token/scan', blockStaffDevice, requireCustomerOrCreate, asyncHa
   joinDevice(req.deviceId, session.id);
   await publishSession(session.id);
   res.json({ approved: member.approved, isOwner: member.isOwner });
+}));
+
+router.post('/recover/:token/scan', blockStaffDevice, requireCustomerOrCreate, asyncHandler(async (req, res) => {
+  empty.parse(req.body ?? {});
+  const result = await claimRecovery(req.params.token, req.deviceId);
+  if (result.previousDeviceId !== req.deviceId) removeDevice(result.previousDeviceId, result.sessionId);
+  joinDevice(req.deviceId, result.sessionId);
+  await publishSession(result.sessionId);
+  res.json({ approved: true, isOwner: true });
 }));
 
 router.post('/session/invite', requireCustomer, asyncHandler(async (req, res) => {

@@ -1,3 +1,4 @@
+import { usePanelMotion, revealCategory } from '../../lib/motion.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -22,6 +23,9 @@ export default function AddItems() {
   const [qty, setQty] = useState(1);
   const [qrToken, setQrToken] = useState(null);
   const [verifying, setVerifying] = useState(null); // the batch whose customer code is being scanned
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recoveryPhone, setRecoveryPhone] = useState('');
+  const [recovery, setRecovery] = useState(null);
   const [qrJoin, setQrJoin] = useState(false); // true = re-showing the tab's join QR (customer lost it)
   const [voiding, setVoiding] = useState(null);
   const [noting, setNoting] = useState(null);
@@ -47,6 +51,8 @@ export default function AddItems() {
 
   const cats = useMemo(() => [...new Set(menu.map((m) => m.category))], [menu]);
   const activeCat = cats.includes(cat) ? cat : cats[0];
+  const menuMotion = usePanelMotion(activeCat);
+  const viewMotion = usePanelMotion(view);
   const products = useMemo(() => {
     const groups = new Map();
     for (const m of menu) {
@@ -112,14 +118,14 @@ export default function AddItems() {
   const MenuPane = (
     <div>
       <input className="input mb-3 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+      <div className="category-rail -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {cats.map((c) => (
-          <button key={c} onClick={() => setCat(c)} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'border-transparent bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'border-line/10 bg-tint/5 text-content/90'}`}>
+          <button key={c} aria-pressed={c === activeCat} onClick={(e) => { setCat(c); revealCategory(e.currentTarget); }} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'border-transparent bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'border-line/10 bg-tint/5 text-content/90'}`}>
             {categoryIcon(c)} {c}
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
+      <div ref={menuMotion} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => (
           <button key={m.id} disabled={!canAdd} onClick={() => { setPick({ ...m, id: m.variants.length === 1 ? m.variants[0].id : null }); setQty(1); }} className="glass flex min-h-[88px] w-full items-center gap-3 rounded-2xl p-4 text-left transition active:scale-[.98] disabled:opacity-40">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/10 text-3xl">{iconFor(m.name, m.category)}</span>
@@ -234,6 +240,7 @@ export default function AddItems() {
       {tab && tab.session.status !== 'CLOSED' && (
         <button className="btn-danger mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setEscReason(''); setEscaping(true); }}>🚪 Customer left without paying</button>
       )}
+      {tab && tab.session.status !== 'CLOSED' && <button className="btn-ghost mb-3" disabled={!online} onClick={() => { setRecoveryOpen(true); setRecovery(null); setRecoveryPhone(''); }}>Restore customer access</button>}
       {data?.joinToken && !billing && (
         <button className="btn-ghost mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setQrJoin(true); setQrToken(data.joinToken); }}>📲 Show QR again (customer lost it)</button>
       )}
@@ -254,12 +261,12 @@ export default function AddItems() {
       )}
 
       <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-tint/5 p-1 lg:hidden">
-        {[['menu', '🍽️ Menu'], ['order', `🧾 Order${draft ? ` (${draft.items.length})` : ''}`]].map(([v, label]) => (
-          <button key={v} onClick={() => setView(v)} className={`min-h-[48px] rounded-xl font-bold ${view === v ? 'bg-tint/15' : 'text-content/75'}`}>{label}</button>
+        {[['menu', '🥘 Menu'], ['order', `🧾 Order${draft ? ` (${draft.items.length})` : ''}`]].map(([v, label]) => (
+          <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-[48px] rounded-xl font-bold ${view === v ? 'bg-tint/15' : 'text-content/75'}`}>{label}</button>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div ref={viewMotion} className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className={`min-w-0 ${view === 'menu' ? '' : 'hidden lg:block'}`}>{MenuPane}</div>
         <div className={`min-w-0 ${view === 'order' ? '' : 'hidden lg:block'}`}>{OrderPane}</div>
       </div>
@@ -284,11 +291,24 @@ export default function AddItems() {
         )}
       </Sheet>
 
+      <Sheet open={recoveryOpen} onClose={() => setRecoveryOpen(false)} title="Restore customer access">
+        <div className="space-y-4">
+          <p className="text-sm text-content/80">Verify the customer at this table and enter their booking mobile number. Their existing orders and bill will continue.</p>
+          {!recovery ? <>
+            <input className="input" type="tel" autoComplete="off" aria-label="Booking mobile number" placeholder="Booking mobile number" value={recoveryPhone} onChange={(e) => setRecoveryPhone(e.target.value)} />
+            <button className="btn-primary" disabled={busy || !online || !recoveryPhone.trim()} onClick={() => run(async () => setRecovery(await staffApi.post(`/staff/bookings/${bookingId}/recovery`, { customerPhone: recoveryPhone })))}>Verified customer · Show recovery QR</button>
+          </> : <>
+            <div className="qr-frame"><QRCodeSVG value={`${location.origin}/recover/${recovery.token}`} size={240} /></div>
+            <p className="text-sm text-center">Customer scans on their phone. One use only; expires at {timeOf(recovery.expiresAt)}. Previous owner access will be removed.</p>
+            <button className="btn-ghost" onClick={() => setRecovery(null)}>Generate a new QR</button>
+          </>}
+        </div>
+      </Sheet>
       <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : 'Customer scans this'}>
         <div className="text-center">
           <div className="qr-frame"><QRCodeSVG value={qrUrl} size={240} /></div>
           {qrJoin
-            ? <p className="mt-4 rounded-xl bg-tint/[0.06] p-3 text-sm text-content/85">Scanning on a new phone sends a join request. The <b>tab owner</b> must approve it. If the owner&rsquo;s phone is lost, ask the manager to reset the table.</p>
+            ? <p className="mt-4 rounded-xl bg-tint/[0.06] p-3 text-sm text-content/85">Scanning on a new phone sends a join request. The <b>tab owner</b> must approve it. If the owner lost access, close this and use Restore customer access.</p>
             : <div className="mt-4 flex items-center justify-center gap-2 font-semibold text-accent"><span className="h-2.5 w-2.5 animate-ping rounded-full bg-violet-300" /> Waiting for scan…</div>}
           {localOnly && <p className="mt-3 rounded-xl bg-amber-glow/10 p-3 text-sm text-amber-glow">You opened this on “localhost”, so a phone can't reach this QR. Open the staff app using the PC's network address (e.g. http://192.168.x.x:5173).</p>}
           <p className="mt-3 break-all text-xs text-content/60">{qrUrl}</p>

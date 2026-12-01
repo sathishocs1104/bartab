@@ -57,7 +57,7 @@ export function CustomerProvider({ children }) {
     setTab(t);
   }, [announceChanges]);
 
-  const refresh = useCallback(() => api.get('/session/current').then((r) => apply(r.tab)).catch(() => apply(null)), [apply]);
+  const refresh = useCallback(() => api.get('/session/current').then((r) => { setOnline(true); apply(r.tab); }).catch((e) => { if (e.status === 401) apply(null); else setOnline(false); }), [apply]);
 
   useEffect(() => {
     // Browsers allow sound only after a tap: unlock on the first one (a waiting announcement then plays).
