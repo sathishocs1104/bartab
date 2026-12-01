@@ -62,6 +62,28 @@ export default function TabPage() {
     prevStatus.current = status;
   }, [status, nav]);
 
+  const seenRounds = useRef({ sessionId: null, rounds: new Map() });
+  useEffect(() => {
+    if (!tab || tab.pending || tab.session.status !== 'OPEN') return;
+    const previous = seenRounds.current.sessionId === tab.session.id ? seenRounds.current.rounds : new Map();
+    const next = new Map();
+    let shouldOpen = false;
+    for (const round of tab.rounds) {
+      if (!round.ackCode || round.ackedAt) continue;
+      const ready = !tab.items.some((item) => item.roundId === round.id && item.status === 'PENDING');
+      next.set(round.id, ready);
+      // Open on arrival and again when review finishes, including changes made by friends.
+      if (!previous.has(round.id) || (!previous.get(round.id) && ready)) shouldOpen = true;
+    }
+    seenRounds.current = { sessionId: tab.session.id, rounds: next };
+    if (shouldOpen) {
+      setOrderTab('current');
+      setReview(false);
+      setInvite(null);
+      setShowCode(true);
+    } else if (!next.size) setShowCode(false);
+  }, [tab]);
+
   if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><Spinner /></div>;
   if (tab === null) return <NoTab />;
   if (tab.pending) return <Navigate to="/waiting" replace />;
@@ -78,8 +100,8 @@ export default function TabPage() {
   const denyMember = (id) => api.post(`/members/${id}/deny`).catch((e) => setErr(e.message));
   const needsVerification = session.awaitingScanCount > 0 || tab.rounds.some((r) => !r.ackedAt);
   const billing = session.status === 'BILLING';
-  // Batches fully confirmed and not yet verified by the waiter: their code must be reachable WITHOUT scrolling a long list.
-  const readyRounds = tab.rounds.filter((r) => r.ackCode && items.some((i) => i.roundId === r.id) && items.filter((i) => i.roundId === r.id).every((i) => i.status !== 'PENDING'));
+  // Keep every undelivered round reachable, with review actions inside the code sheet.
+  const codeRounds = [...tab.rounds].reverse().filter((r) => r.ackCode && !r.ackedAt);
   const alerts = (tab.activity || []).filter((a) => !a.mine && ['JOINED', 'VOID_ASK'].includes(a.type) && Date.now() - new Date(a.at) < 120_000 && !dismissed.has(a.id));
   const actText = (a) => t(`a_${a.type}`, { by: a.by, n: String(a.n ?? ''), name: a.name ?? '' });
   const newestRound = tab.rounds[tab.rounds.length - 1]?.id;
@@ -195,18 +217,28 @@ export default function TabPage() {
       </main>
 
       <MobileActions>
-        {readyRounds.length > 0 && <button onClick={() => setShowCode(true)} className="btn-green">📲 {t('codeBtn')}</button>}
+        {codeRounds.length > 0 && <button onClick={() => setShowCode(true)} className="btn-green">📲 {t('codeBtn')}</button>}
         <Action />
       </MobileActions>
-      {readyRounds.length > 0 && <button onClick={() => setShowCode(true)} className="btn-green !w-auto fixed bottom-8 right-8 z-40 hidden lg:flex">📲 {t('codeBtn')}</button>}
-      <Sheet open={showCode && readyRounds.length > 0} onClose={() => setShowCode(false)} title={t('showWaiter')}>
+      {codeRounds.length > 0 && <button onClick={() => setShowCode(true)} className="btn-green !w-auto fixed bottom-8 right-8 z-40 hidden lg:flex">📲 {t('codeBtn')}</button>}
+      <Sheet open={showCode && codeRounds.length > 0} onClose={() => setShowCode(false)} title={t('showWaiter')}>
         <div className="space-y-4">
-          {readyRounds.map((r) => <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-center">
-            <div className="mb-3 font-semibold">{t('round')} {r.n}</div>
-            <div className="qr-frame"><QRCodeSVG value={r.ackCode} size={240} /></div>
-            <div className="mt-3 text-4xl font-black tracking-[.15em]">{r.ackCode}</div>
-          </div>)}
-          <p className="text-center text-sm text-white/80">{t('showWaiterBody')}</p>
+          {codeRounds.map((r) => {
+            const roundPending = items.filter((i) => i.roundId === r.id && i.status === 'PENDING');
+            const label = `${t('round')} ${r.n}`;
+            const labelImage = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="24"><rect width="60" height="24" fill="white"/><text x="30" y="16" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="bold">${label}</text></svg>`);
+            return <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-center">
+              <div className="mb-3 font-semibold">{label}</div>
+              <div className="qr-frame"><QRCodeSVG value={r.ackCode} size={240} level="H" marginSize={4} title={label} imageSettings={{ src: labelImage, width: 60, height: 24, excavate: true }} /></div>
+              <div className="mt-3 text-4xl font-black tracking-[.15em]">{r.ackCode}</div>
+              <p className="mt-3 text-sm text-white/80">{t(roundPending.length ? 'reviewBeforeScan' : 'showWaiterBody')}</p>
+              {roundPending.length > 0 && <div className="mt-4 space-y-3 text-left">
+                {roundPending.map((item) => <ItemCard key={item.id} item={item} me={me}
+                  queued={queued[item.id]?.kind || (queued.all ? 'confirm' : undefined)}
+                  onConfirm={() => confirm(item)} onDispute={() => reject(item)} />)}
+              </div>}
+            </div>;
+          })}
         </div>
       </Sheet>
 
