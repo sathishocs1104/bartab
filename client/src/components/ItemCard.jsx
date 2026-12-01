@@ -13,9 +13,9 @@ const FRAME = {
 /** Customer-facing item card. `queued` = 'confirm' | 'dispute' while the 5s undo window is open. */
 export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoid }) {
   const { t } = useT();
-  const shown = queued ? (queued === 'confirm' ? 'CONFIRMED' : 'DISPUTED') : item.status;
+  const shown = queued ? (queued === 'confirm' ? 'CONFIRMED' : 'VOIDED') : item.status;
   const owner = me.isOwner;
-  const voided = item.status === 'VOIDED';
+  const voided = shown === 'VOIDED';
 
   return (
     <div className={`glass rounded-3xl border p-4 animate-rise ${FRAME[shown]}`}>

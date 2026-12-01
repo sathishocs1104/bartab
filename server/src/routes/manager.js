@@ -124,7 +124,7 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
   const [staff, items, logs] = await Promise.all([
     prisma.staff.findMany({ where: { role: 'WAITER' }, select: { id: true, name: true } }),
     prisma.orderItem.findMany({ where: { createdAt: { gte: since }, NOT: { sessionId: null } }, select: { id: true, sessionId: true, addedByStaffId: true, qty: true, priceSnapshot: true, status: true } }),
-    prisma.auditLog.findMany({ where: { createdAt: { gte: since }, action: { in: ['ITEM_DISPUTED', 'ITEM_VOID_REQUESTED', 'SESSION_ESCAPED', 'ROUND_ACKNOWLEDGED'] } }, select: { action: true, actorId: true, data: true } }),
+    prisma.auditLog.findMany({ where: { createdAt: { gte: since }, action: { in: ['ITEM_DISPUTED', 'ITEM_REJECTED', 'ITEM_VOID_REQUESTED', 'SESSION_ESCAPED', 'ROUND_ACKNOWLEDGED'] } }, select: { action: true, actorId: true, data: true } }),
   ]);
   const sessionIds = [...new Set(items.map((i) => i.sessionId))];
   const [sess, fast] = await Promise.all([prisma.session.findMany({ where: { id: { in: sessionIds } }, select: { id: true, ownerDeviceId: true } }), fastConfirmCounts(sessionIds)]);
@@ -132,7 +132,7 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
   const byItem = Object.fromEntries(items.map((i) => [i.id, i.addedByStaffId]));
   const rows = staff.map((w) => {
     const mine = items.filter((i) => i.addedByStaffId === w.id);
-    const disputed = logs.filter((l) => l.action === 'ITEM_DISPUTED' && byItem[l.data?.itemId] === w.id).length;
+    const disputed = logs.filter((l) => ['ITEM_DISPUTED', 'ITEM_REJECTED'].includes(l.action) && byItem[l.data?.itemId] === w.id).length;
     const rejectRate = mine.length ? disputed / mine.length : 0;
     const escaped = logs.filter((l) => l.action === 'SESSION_ESCAPED' && l.actorId === w.id).length;
     const row = {

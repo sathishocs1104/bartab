@@ -5,7 +5,7 @@ import { audit } from './audit.js';
 // The ONLY allowed status transitions. `by` is the role the verified actor must hold.
 const RULES = [
   { from: 'PENDING', to: 'CONFIRMED', by: ['OWNER', 'MEMBER'], action: 'ITEM_CONFIRMED' },
-  { from: 'PENDING', to: 'DISPUTED', by: ['OWNER', 'MEMBER'], action: 'ITEM_DISPUTED' },
+  { from: 'PENDING', to: 'VOIDED', by: ['OWNER', 'MEMBER'], action: 'ITEM_REJECTED' },
   { from: 'PENDING', to: 'VOID_REQUESTED', by: ['WAITER'], action: 'ITEM_VOID_REQUESTED' },
   { from: 'CONFIRMED', to: 'VOID_REQUESTED', by: ['WAITER'], action: 'ITEM_VOID_REQUESTED' },
   { from: 'VOID_REQUESTED', to: 'VOIDED', by: ['OWNER'], action: 'ITEM_VOID_APPROVED' },
@@ -79,7 +79,7 @@ export function disputeItem(member, itemId) {
   return prisma.$transaction(async (tx) => {
     const item = await loadItem(tx, itemId);
     if (item.sessionId !== member.sessionId) throw new HttpError(404, 'Item not found');
-    await transition(tx, item, 'DISPUTED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id });
+    await transition(tx, item, 'VOIDED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id });
   });
 }
 

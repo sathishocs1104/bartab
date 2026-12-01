@@ -14,7 +14,7 @@ export const STRINGS = {
     orders: 'Orders', current: 'Current', past: 'Past', noCurrent: 'No orders awaiting verification.', noPast: 'No verified orders yet.', onlyOwner: 'Only the tab owner can request the bill.', waitOwner: 'Waiting for the owner to confirm',
     voidTitle: 'Waiter wants to cancel this', approveVoid: 'Yes, cancel it', keepItem: 'No, keep it',
     billTitle: 'Your bill', total: 'Total', perPerson: 'Each pays', people: 'people', payUpi: 'Pay by UPI', scanPay: 'Scan with any UPI app',
-    mustConfirm: 'Confirm or dispute these first', resolving: 'The manager is resolving these', billSoon: 'After paying, tap "I\'ve paid" or ask your waiter to close the tab.',
+    mustConfirm: 'Confirm or reject these first', resolving: 'The manager is resolving these', billSoon: 'After paying, tap "I\'ve paid" or ask your waiter to close the tab.',
     closedTitle: 'Tab closed', closedBody: 'Thank you! Scan the QR again to start a new tab.',
     offline: 'Offline — reconnecting…', noItems: 'No items yet. Your waiter will add them here.', back: 'Back to tab',
     billNotYet: 'The bill has not been requested yet.', members: 'At the table', owner: 'Owner', you: 'You',

@@ -321,7 +321,7 @@ describe('sessions & membership', () => {
 });
 
 describe('billing', () => {
-  it('bill total excludes PENDING, DISPUTED, VOIDED items', async () => {
+  it('bill total excludes pending and rejected/cancelled items', async () => {
     const { owner, item } = await openTab();
     const ids = [item.id, ...(await moreItems(owner, 3))];
     await owner.post(`/api/items/${ids[0]}/confirm`).send({}).expect(200); // counts
@@ -330,16 +330,16 @@ describe('billing', () => {
     await owner.post(`/api/items/${ids[2]}/void-decision`).send({ approve: true }).expect(200);
     const bill = (await owner.get('/api/session/bill').expect(200)).body; // ids[3] stays PENDING
     expect(bill.total).toBe(25000);
-    expect(bill.blockers).toBe(1);
+    expect(bill.blockers).toBe(0);
   });
 
-  it('session cannot close with DISPUTED items; closes after resolution', async () => {
+  it('rejected items do not require manager resolution to close', async () => {
     const { owner, session, item } = await openTab();
     await owner.post(`/api/items/${item.id}/dispute`).send({}).expect(200);
     await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
-    await post(managerToken, `/api/admin/sessions/${session.id}/close`, { method: 'CASH' }).expect(409);
-    await post(managerToken, `/api/admin/items/${item.id}/resolve`, { toStatus: 'CONFIRMED', reason: 'customer ordered it' }).expect(200);
+    expect((await owner.get('/api/session/bill')).body).toMatchObject({ total: 0, blockers: 0 });
+    expect((await request(app).get('/api/admin/disputes').set(auth(managerToken))).body.disputes).toHaveLength(0);
     await post(managerToken, `/api/admin/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
   });
 });
@@ -364,6 +364,8 @@ describe('audit log', () => {
     const session = await prisma.session.findFirst();
     await measure('approve member', async () => { await owner.post(`/api/members/${guestMember.id}/approve`).send({}).expect(200); });
     await measure('dispute', async () => { await guest.post(`/api/items/${item.id}/dispute`).send({}).expect(200); });
+    // A pre-existing dispute still supports the legacy manager resolution path.
+    await prisma.orderItem.update({ where: { id: item.id }, data: { status: 'DISPUTED' } });
     await measure('resolve', async () => { await post(managerToken, `/api/admin/items/${item.id}/resolve`, { toStatus: 'CONFIRMED', reason: 'ok' }).expect(200); });
     await measure('request void', async () => { await post(waiterToken, `/api/staff/items/${item.id}/request-void`, { reason: 'r' }).expect(200); });
     await measure('void decision', async () => { await owner.post(`/api/items/${item.id}/void-decision`).send({ approve: false }).expect(200); });
@@ -465,7 +467,7 @@ describe('closing a tab', () => {
     await owner.post(`/api/items/${item.id}/dispute`).send({}).expect(200);
     await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
-    await post(managerToken, `/api/admin/items/${item.id}/resolve`, { toStatus: 'VOIDED', reason: 'mistake' }).expect(200);
+    expect((await owner.get('/api/session/bill')).body.blockers).toBe(0);
     await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
     expect((await prisma.booking.findUnique({ where: { id: booking } })).status).toBe('CLOSED');
     const log = await prisma.auditLog.findFirst({ where: { action: 'SESSION_CLOSED' } });
@@ -544,7 +546,7 @@ describe('consolidated bill & bill history', () => {
     expect(d.bill.total).toBe(50000);
     expect(d.bill.rounds).toEqual(bill.rounds);
     expect(d.notBilled).toHaveLength(1);
-    expect(d.notBilled[0].status).toBe('DISPUTED');
+    expect(d.notBilled[0].status).toBe('VOIDED');
     expect(d.batches.length).toBeGreaterThanOrEqual(2);
     expect(d.session.seats).toEqual([1, 2]);
   });
@@ -627,7 +629,7 @@ describe('customer escaped (left without paying)', () => {
     const row = await prisma.session.findUnique({ where: { id: session.id } });
     expect([row.status, row.paymentMethod, row.paidTotal, row.unpaidTotal]).toEqual(['CLOSED', 'ESCAPED', 0, 25000]);
     const log = await prisma.auditLog.findFirst({ where: { action: 'SESSION_ESCAPED' } });
-    expect(log.data).toMatchObject({ reason: 'Left without paying', unpaidTotal: 25000, unresolved: 1 });
+    expect(log.data).toMatchObject({ reason: 'Left without paying', unpaidTotal: 25000, unresolved: 0 });
     expect((await prisma.booking.findUnique({ where: { id: booking } })).status).toBe('CLOSED');
     await esc({ reason: 'again please' }).expect(409); // already closed
     await seat(table.id, [1]).expect(201); // seat is free again
@@ -750,7 +752,7 @@ describe('customer page shows what the waiter entered; smart join by owner invit
     const [rejectedId] = await moreItems(owner);
     await guest.post(`/api/items/${rejectedId}/dispute`).send({}).expect(200);
     const tab = (await guest.get('/api/session/current')).body.tab;
-    expect(tab.items.find((i) => i.id === rejectedId).status).toBe('DISPUTED');
+    expect(tab.items.find((i) => i.id === rejectedId).status).toBe('VOIDED');
     expect(tab.rounds[1].ackCode).toMatch(/^\d{6}$/);
   });
 

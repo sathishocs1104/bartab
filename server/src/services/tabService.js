@@ -13,7 +13,7 @@ export async function loadSessionData(sessionId) {
   const staff = await prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } });
   const rounds = await prisma.round.findMany({ where: { sessionId, status: 'CLAIMED' }, orderBy: { claimedAt: 'asc' } });
   const awaitingScanCount = session.bookingId ? await prisma.round.count({ where: { bookingId: session.bookingId, status: 'SENT' } }) : 0;
-  const ACT = ['MEMBER_JOIN_REQUESTED', 'MEMBER_APPROVED', 'MEMBER_JOINED_BY_INVITE', 'ITEM_CONFIRMED', 'ITEM_DISPUTED', 'ITEM_VOID_REQUESTED', 'ROUND_ACKNOWLEDGED', 'BILL_REQUESTED', 'ROUND_SENT'];
+  const ACT = ['MEMBER_JOIN_REQUESTED', 'MEMBER_APPROVED', 'MEMBER_JOINED_BY_INVITE', 'ITEM_CONFIRMED', 'ITEM_DISPUTED', 'ITEM_REJECTED', 'ITEM_VOID_REQUESTED', 'ROUND_ACKNOWLEDGED', 'BILL_REQUESTED', 'ROUND_SENT'];
   const activityLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ACT } }, orderBy: { createdAt: 'asc' } });
   const actorStaff = await prisma.staff.findMany({ where: { id: { in: [...new Set(activityLogs.map((l) => l.actorId))] } }, select: { id: true, name: true } });
   const voidLogs = await prisma.auditLog.findMany({ where: { sessionId, action: 'ITEM_VOID_REQUESTED' }, orderBy: { createdAt: 'asc' } });
@@ -53,7 +53,7 @@ function buildActivity(d, meId) {
         else out.push({ ...base, type: 'CONFIRMED', by, n: 1, _actor: l.actorId, _t: l.createdAt });
         break;
       }
-      case 'ITEM_DISPUTED': out.push({ ...base, type: 'REJECTED', by, name: l.data?.name }); break;
+      case 'ITEM_REJECTED': case 'ITEM_DISPUTED': out.push({ ...base, type: 'REJECTED', by, name: l.data?.name }); break;
       case 'ITEM_VOID_REQUESTED': out.push({ ...base, type: 'VOID_ASK', by, name: l.data?.name }); break;
       case 'ROUND_ACKNOWLEDGED': out.push({ ...base, type: 'VERIFIED', by }); break;
       case 'BILL_REQUESTED': out.push({ ...base, type: 'BILL', by }); break;

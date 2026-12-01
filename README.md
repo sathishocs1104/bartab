@@ -25,7 +25,7 @@
 ## Golden rules
 - **Waiter** can only **add** items and **request** voids or the bill (plus take payment and close the tab at the end).
 - **Approved customers**, including friends, can **confirm or reject** items. Only the **tab owner** can **approve voids** and **request the bill** (which the waiter may do too).
-- **Manager** is the only one who can **resolve disputes**, **reset** tabs and manage tables/menu.
+- Customer **Reject** immediately cancels that item; it is excluded from the bill and needs no manager resolution. Managers can still resolve legacy disputes, reset tabs and manage tables/menu.
 - Enforced **on the server**, never only in the UI.
 
 ---
@@ -34,7 +34,7 @@
 
 ### 👤 Customer (web page, no app, no login)
 - **Start a tab by scanning the waiter's order QR**: the first phone to scan becomes the **owner**. Identity is a random device id in an `httpOnly` cookie.
-- **Live tab** (Socket.io): items appear instantly, grouped by batch under **Current** (awaiting waiter verification) and **Past** (waiter verified) tabs, with status badges: *Check this* (pending), *Confirmed*, *Disputed*, *Cancel?*, *Cancelled*.
+- **Live tab** (Socket.io): items appear instantly, grouped by batch under **Current** (awaiting waiter verification) and **Past** (waiter verified) tabs, with status badges: *Check this* (pending), *Confirmed*, *Cancel?*, *Cancelled* (legacy disputed items may still appear).
 - **Confirm or reject** each pending item, or **Confirm all**: a review sheet lists every item and the total first, tags **NEW** items, flags **⚠ Check quantity** for big lines (≥ 6 qty or ≥ ₹2,000) and says *"Nothing is billed until YOU confirm."* **5-second undo** after confirming/rejecting.
 - **Join by friends**: the owner taps **👥 Invite friends** and shows a QR → friends scan to request access (10 min, max 5 people). Both invite and waiter QR joins need the owner's approval via a **full-screen popup** (voice + vibration; "Not now" closes it and shows the page underneath).
 - **Request bill** (owner) → everyone is taken to the **overall bill**: round-wise receipt (confirmation time, item quantities × prices, round subtotals), server-calculated total, equal split (or none when one sponsor pays), and "Your waiter has been notified". **No UPI QR and no self-close on the customer side**: the waiter takes payment.
@@ -63,7 +63,7 @@
 ### 🧑‍💼 Manager (PIN login)
 - **Tables & seats**: add a table or **add many** at once, edit name/seats, disable (never deleted).
 - **Menu & prices**: add / edit / hide / show items, search; price changes affect **new orders only** (old orders keep their snapshot).
-- **Disputes**: charge or void a disputed item, **reason required**.
+- **Legacy disputes**: charge or void an existing disputed item, **reason required**. New customer rejections are cancelled directly and do not enter this queue.
 - **Sessions & bill history**: filter by table / status / date / *Escaped (unpaid)*; party layout (T1 + T2), party size, sponsor; **View bill** (receipt, items *not* on the bill, batches with who added what, payment method and amount); **🖨 Print**.
 - **Close** (record Cash/UPI/Card), **Customer escaped**, **Reset** a stuck tab (reason required), **Override verify** (customer phone lost; reason required).
 - **Audit log** (every status change), with flags and a **Waiter report** (see [Fraud detection](#fraud-detection)).
