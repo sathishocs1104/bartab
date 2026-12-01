@@ -11,7 +11,7 @@ const NAV = {
     { to: '/admin/dashboard', icon: '📊', label: 'Dashboard' },
     { to: '/admin/waiters', icon: '🧑‍🍳', label: 'Waiters' },
     { to: '/admin/tables', icon: '🪑', label: 'Tables' },
-    { to: '/admin/menu', icon: '🍽️', label: 'Menu' },
+    { to: '/admin/menu', icon: '🥘', label: 'Menu' },
     { to: '/admin/sessions', icon: '🧾', label: 'Sessions' },
     { to: '/admin/audit', icon: '🔍', label: 'Audit' },
   ],

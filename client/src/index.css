@@ -112,8 +112,8 @@ h1 { font-weight: 700; }
 [data-theme="light"] body { background: #f5f7fc; }
 [data-theme="light"] .aurora {
   background:
-    radial-gradient(ellipse at 5% 0%, #ede9fe 0, transparent 48%),
-    radial-gradient(ellipse at 100% 18%, #e0f2fe 0, transparent 42%),
+    radial-gradient(ellipse at 5% 0%, #ddd1fc 0, transparent 55%),
+    radial-gradient(ellipse at 100% 18%, #cfebfc 0, transparent 48%),
     #f5f7fc;
 }
 [data-theme="light"] .aurora i { opacity: .045; filter: blur(110px); }
@@ -121,8 +121,8 @@ h1 { font-weight: 700; }
 @layer components {
 :where([data-theme="light"]) .glass {
   background-color: rgb(255 255 255 / .94);
-  border-color: #e0e5ef;
-  box-shadow: 0 8px 28px -16px rgb(42 57 96 / .24), 0 1px 3px rgb(42 57 96 / .04);
+  border-color: #e1daf0;
+  box-shadow: 0 12px 32px -18px rgb(91 54 155 / .32), 0 2px 5px rgb(69 56 105 / .045);
   backdrop-filter: blur(16px);
 }
 :where([data-theme="light"]) .glass-strong {
@@ -186,3 +186,83 @@ h1 { font-weight: 700; }
 }
 
 [data-theme="light"] .bg-violet-500 { background-color: #6d28d9; }
+
+/* Lavender surfaces and distinct selected seats give the light portal more character. */
+[data-theme="light"] .sheet-dialog {
+  background: linear-gradient(160deg, #fff 30%, #faf8ff 100%);
+  border-color: #d8cbef;
+  box-shadow: 0 24px 70px rgb(38 24 71 / .24), 0 0 0 1px rgb(255 255 255 / .75) inset;
+}
+[data-theme="light"] .sheet-heading {
+  background: linear-gradient(110deg, #ede5ff, #edf4ff);
+  border-color: #e0d4f6;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+[data-theme="light"] .sheet-heading h3 { color: #3b2165; }
+[data-theme="light"] .sheet-heading h3::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 18px;
+  margin-right: 10px;
+  vertical-align: -3px;
+  border-radius: 4px;
+  background: linear-gradient(#8b5cf6, #4f46e5);
+}
+[data-theme="light"] .sheet-heading button {
+  color: #5b3a86;
+  background-color: rgb(255 255 255 / .8);
+  box-shadow: 0 1px 4px rgb(67 39 116 / .07);
+}
+[data-theme="light"] .sheet-footer {
+  background: linear-gradient(100deg, #f2ecff, #edf3ff);
+  border-color: #e4daf4;
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+[data-theme="light"] .seat-panel {
+  background: linear-gradient(130deg, #f0e9ff, #edf3ff);
+  border: 1px solid #e0d4f7;
+}
+[data-theme="light"] .seat-table-icon {
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(91 33 182 / .08);
+}
+.seat-choice { position: relative; }
+[data-theme="light"] .seat-choice:not(:disabled) {
+  color: #5a3888;
+  background: #fff;
+  border: 1px solid #d9caef;
+  box-shadow: 0 2px 4px rgb(77 43 130 / .06);
+}
+[data-theme="light"] .seat-choice[aria-pressed="true"] {
+  color: #fff;
+  background: linear-gradient(135deg, #8b3de0, #5145cd);
+  border-color: transparent;
+  box-shadow: 0 4px 10px rgb(109 40 217 / .24);
+}
+.seat-choice[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  right: 5px;
+  top: 1px;
+  font-size: 10px;
+}
+[data-theme="light"] .input {
+  border-color: #dcd1ef;
+  background: linear-gradient(110deg, #fff, #fcfbff);
+}
+[data-theme="light"] .btn-primary:disabled {
+  opacity: 1;
+  color: #79619c;
+  background: #e9e0f8;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  [data-theme="light"] .seat-choice:not(:disabled):not([aria-pressed="true"]):hover {
+    background: #f7f2ff;
+    border-color: #a78bdb;
+  }
+}

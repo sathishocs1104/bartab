@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { useLive } from '../../components/StaffContext.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
+import BookingTimer from '../../components/BookingTimer.jsx';
 import CodeScanner from '../../components/CodeScanner.jsx';
 import Select from '../../components/Select.jsx';
 
@@ -74,7 +75,7 @@ export default function Tables() {
 
       {tables?.length === 0 && <div className="glass rounded-4xl p-10 text-center text-content/80">No tables yet. Ask the manager to add tables.</div>}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {tables?.map((t) => {
           const taken = takenSeats(t);
           const free = t.seats - taken.length;
@@ -97,6 +98,7 @@ export default function Tables() {
                       <div className="font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-accent">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
                       <span className="chip border-line/15 text-content/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : 'Not scanned'}</span>
                     </div>
+                    <div className="mt-2"><BookingTimer startedAt={b.createdAt} /></div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <Count n={b.draft} label="draft" cls="border-line/20 text-content/90" />
                       <Count n={b.awaitingScan} label="QR waiting" cls="border-violet-400/50 bg-violet-400/10 text-accent" />
@@ -131,9 +133,9 @@ export default function Tables() {
               {groups.map((g, idx) => {
                 const t = tableOf(g.tableId);
                 return (
-                  <div key={g.tableId} className="min-w-0 rounded-2xl bg-tint/[0.05] p-2">
+                  <div key={g.tableId} className="seat-panel min-w-0 rounded-2xl bg-tint/[0.05] p-2">
                     <div className="mb-1 flex min-h-[36px] items-center justify-between gap-1">
-                      <div className="min-w-0 break-words text-sm font-bold">{t.name}</div>
+                      <div className="flex min-w-0 items-center gap-2 break-words text-sm font-bold"><span className="seat-table-icon grid h-7 w-7 shrink-0 place-items-center rounded-lg text-accent" aria-hidden="true">▦</span>{t.name}</div>
                       {idx > 0 && <button className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-bold text-rose-glow" aria-label={`Remove table ${t.name}`} title="Remove table" onClick={() => dropTable(g.tableId)}>×</button>}
                     </div>
                     <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1">
@@ -141,7 +143,7 @@ export default function Tables() {
                         const busySeat = takenSeats(t).includes(n);
                         const on = g.seats.includes(n);
                         return <button key={n} disabled={busySeat} aria-label={`${t.name}, seat ${n}`} aria-pressed={on} onClick={() => toggleIn(g.tableId, n)}
-                          className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-xl text-base font-bold transition active:scale-95 ${busySeat ? 'bg-tint/[0.03] text-content/20 line-through' : on ? 'bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'bg-tint/[0.08] text-content/80'}`}>{n}</button>;
+                          className={`seat-choice grid min-h-[44px] min-w-[44px] place-items-center rounded-xl text-base font-bold transition active:scale-95 ${busySeat ? 'bg-tint/[0.03] text-content/20 line-through' : on ? 'bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'bg-tint/[0.08] text-content/80'}`}>{n}</button>;
                       })}
                     </div>
                   </div>
@@ -155,8 +157,14 @@ export default function Tables() {
             )}
 
             <div className="space-y-2">
-              <input className="input !min-h-[44px] !text-base" aria-label="Customer name (optional)" placeholder="Customer name (optional)" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-              <input className="input !min-h-[44px] !text-base" aria-label="Mobile number (optional)" placeholder="Mobile number (optional)" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-accent" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="3.5" /><path d="M5 21v-3a7 7 0 0 1 14 0v3" /></svg></span>
+                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Customer name (optional)" placeholder="Customer name (optional)" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-accent" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10 5h4M11 18h2" /></svg></span>
+                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Mobile number (optional)" placeholder="Mobile number (optional)" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
             </div>
           </div>
         )}

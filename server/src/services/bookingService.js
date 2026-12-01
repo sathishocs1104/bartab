@@ -77,6 +77,7 @@ export async function listTablesForStaff() {
         const count = (st) => (s ? s.items.filter((i) => i.status === st).length : 0);
         return {
           id: b.id,
+          createdAt: b.createdAt,
           seats: groupsOf(b).find((g) => g.tableId === t.id).seats, // seats of this party ON THIS TABLE
           layout: layoutOf(b, names),
           partySize: b.partySize,
@@ -120,7 +121,7 @@ export async function bookingOverview(bookingId) {
     items: r.items.map((i) => ({ id: i.id, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, waiterNote: i.waiterNote })),
   });
   return {
-    booking: { id: b.id, status: b.status, seats: b.seats, layout: layoutOf(b, names), partySize: b.partySize, sponsorPays: b.sponsorPays, customerName: b.customerName, customerPhone: b.customerPhone, table: b.table },
+    booking: { id: b.id, createdAt: b.createdAt, status: b.status, seats: b.seats, layout: layoutOf(b, names), partySize: b.partySize, sponsorPays: b.sponsorPays, customerName: b.customerName, customerPhone: b.customerPhone, table: b.table },
     sessionId: active ? b.session.id : null,
     joinToken: joinRound?.token ?? null,
     draft: b.rounds.filter((r) => r.status === 'DRAFT').map(shape)[0] ?? null,

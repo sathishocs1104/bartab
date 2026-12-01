@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../../lib/api.js';
-import { CATEGORY_ICON, iconFor, layoutLabel, rupees, timeOf } from '../../lib/format.js';
+import { categoryIcon, iconFor, layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive, useStaff } from '../../components/StaffContext.jsx';
 import { ErrorToast, Sheet, StatusBadge } from '../../components/ui.jsx';
+import BookingTimer from '../../components/BookingTimer.jsx';
 import CodeScanner from '../../components/CodeScanner.jsx';
 import PrintBill, { UpiQr } from '../../components/PrintBill.jsx';
 
@@ -114,14 +115,14 @@ export default function AddItems() {
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {cats.map((c) => (
           <button key={c} onClick={() => setCat(c)} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'border-transparent bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'border-line/10 bg-tint/5 text-content/90'}`}>
-            {CATEGORY_ICON[c] || '🍽️'} {c}
+            {categoryIcon(c)} {c}
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => (
-          <button key={m.id} disabled={!canAdd} onClick={() => { setPick({ ...m, id: m.variants.length === 1 ? m.variants[0].id : null }); setQty(1); }} className="glass flex min-h-[72px] w-full items-center gap-3 rounded-2xl p-3 text-left transition active:scale-[.98] disabled:opacity-40">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-tint/[0.08] text-3xl">{iconFor(m.name)}</span>
+          <button key={m.id} disabled={!canAdd} onClick={() => { setPick({ ...m, id: m.variants.length === 1 ? m.variants[0].id : null }); setQty(1); }} className="glass flex min-h-[88px] w-full items-center gap-3 rounded-2xl p-4 text-left transition active:scale-[.98] disabled:opacity-40">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/10 text-3xl">{iconFor(m.name, m.category)}</span>
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 block break-words text-base font-semibold leading-tight">{m.name}</span>
               <span className="block font-bold text-sky-glow">{m.variants.length > 1 ? `From ${rupees(Math.min(...m.variants.map((v) => v.price)))} · ${m.variants.length} sizes` : `${m.size || 'Standard'} · ${rupees(m.price)}`}</span>
@@ -129,7 +130,7 @@ export default function AddItems() {
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-2xl font-bold">+</span>
           </button>
         ))}
-        {menu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2 xl:col-span-3">No items are in stock. Ask the manager to update availability.</div>}
+        {menu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">No items are in stock. Ask the manager to update availability.</div>}
       </div>
     </div>
   );
@@ -224,6 +225,7 @@ export default function AddItems() {
             {(data?.booking.customerName || data?.booking.customerPhone) && ' · '}
             {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
           </div>
+          {data?.booking.status === 'ACTIVE' && <div className="mt-2"><BookingTimer startedAt={data.booking.createdAt} /></div>}
         </div>
       {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
       </div>
@@ -257,12 +259,12 @@ export default function AddItems() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className={`min-w-0 ${view === 'menu' ? '' : 'hidden lg:block'}`}>{MenuPane}</div>
         <div className={`min-w-0 ${view === 'order' ? '' : 'hidden lg:block'}`}>{OrderPane}</div>
       </div>
 
-      <Sheet open={!!pick} onClose={() => setPick(null)} title={pick && `${iconFor(pick.name)} ${pick.name}`}>
+      <Sheet open={!!pick} onClose={() => setPick(null)} title={pick && `${iconFor(pick.name, pick.category)} ${pick.name}`}>
         {pick && (
           <div className="space-y-5">
             <div>

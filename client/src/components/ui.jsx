@@ -92,12 +92,12 @@ export function Sheet({ open, onClose, title, children, footer, layer = 70 }) {
     <div data-sheet className="sheet-overlay fixed inset-x-0 flex items-end justify-center md:items-center" style={{ zIndex: layer, ...(viewport || {}) }} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : t('close')}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div ref={panel} className="sheet-dialog glass-strong relative flex w-full min-w-0 flex-col rounded-t-3xl md:max-w-md md:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/10 px-4 py-3 sm:px-5">
+        <div className="sheet-heading flex shrink-0 items-center justify-between gap-3 border-b border-line/10 px-4 py-3 sm:px-5">
           {title && <h3 id={titleId} className="min-w-0 break-words text-lg font-bold leading-snug">{title}</h3>}
           <button ref={closeButton} type="button" className="ml-auto min-h-[44px] shrink-0 rounded-xl bg-tint/10 px-3 font-semibold" onClick={onClose}>{t('close')} ✕</button>
         </div>
         <div className={`sheet-content min-h-0 overflow-y-auto px-4 pt-3 sm:px-5 ${footer ? 'pb-3' : 'pb-safe'}`}>{children}</div>
-        {footer && <div className="shrink-0 border-t border-line/10 px-4 pt-3 pb-safe sm:px-5">{footer}</div>}
+        {footer && <div className="sheet-footer shrink-0 border-t border-line/10 px-4 pt-3 pb-safe sm:px-5">{footer}</div>}
       </div>
     </div>, document.body
   );
