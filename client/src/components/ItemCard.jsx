@@ -7,7 +7,7 @@ const FRAME = {
   CONFIRMED: 'border-mint/20',
   DISPUTED: 'border-rose-glow/60 bg-rose-glow/[0.08]',
   VOID_REQUESTED: 'border-sky-glow/50 bg-sky-glow/[0.07]',
-  VOIDED: 'border-white/5 opacity-50',
+  VOIDED: 'border-line/5 opacity-50',
 };
 
 /** Customer-facing item card. `queued` = 'confirm' | 'dispute' while the 5s undo window is open. */
@@ -20,11 +20,11 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
   return (
     <div className={`glass rounded-3xl border p-4 animate-rise ${FRAME[shown]}`}>
       <div className="item-summary flex items-start gap-3">
-        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/[0.07] text-3xl">{iconFor(item.name)}</div>
+        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-tint/[0.07] text-3xl">{iconFor(item.name)}</div>
         <div className="min-w-0 flex-1">
           <div className={`break-words text-lg font-bold leading-snug ${voided ? 'line-through' : ''}`}>{item.name}</div>
-          <div className="mt-0.5 text-sm font-medium text-white/90">{item.qty} × {rupees(item.price)}</div>
-          <div className="text-xs text-white/75">{timeOf(item.createdAt)} · {t('byWaiter')} {item.waiter}</div>
+          <div className="mt-0.5 text-sm font-medium text-content/90">{item.qty} × {rupees(item.price)}</div>
+          <div className="text-xs text-content/75">{timeOf(item.createdAt)} · {t('byWaiter')} {item.waiter}</div>
         </div>
         <div className="item-amount min-w-0 text-right">
           <div className="break-words text-xl font-extrabold">{rupees(item.price * item.qty)}</div>
@@ -32,7 +32,7 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
         </div>
       </div>
 
-      {item.waiterNote && <div className="mt-3 rounded-xl bg-white/[0.06] px-3 py-2 text-sm text-white/90">📝 {item.waiterNote}</div>}
+      {item.waiterNote && <div className="mt-3 rounded-xl bg-tint/[0.06] px-3 py-2 text-sm text-content/90">📝 {item.waiterNote}</div>}
 
       {item.status === 'PENDING' && !queued && (
         <div className="mt-4 grid grid-cols-2 gap-3">

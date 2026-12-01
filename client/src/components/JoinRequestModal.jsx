@@ -32,11 +32,11 @@ export default function JoinRequestModal() {
           <span className="absolute inset-0 animate-ping rounded-full bg-amber-glow/30" />
           <span className="relative text-4xl">🙋</span>
         </div>
-        <p className="mt-1 text-white/80">{t('table')} {layoutLabel(tab.session.layout, t('seat'))}</p>
+        <p className="mt-1 text-content/80">{t('table')} {layoutLabel(tab.session.layout, t('seat'))}</p>
 
         <ul className="mt-5 space-y-3">
           {waiting.map((m) => (
-            <li key={m.id} className="rounded-3xl bg-white/[0.07] p-4">
+            <li key={m.id} className="rounded-3xl bg-tint/[0.07] p-4">
               <div className="break-words text-xl font-black">{m.name}</div>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <button className="btn-green" disabled={!!busy} onClick={() => decide(m, true)}>✓ {t('allow')}</button>

@@ -72,7 +72,7 @@ export default function Tables() {
         <button className="btn-ghost !w-auto !min-h-[48px] !px-4 !text-base" onClick={() => setScan(true)}>📷 Verify</button>
       </PageHeader>
 
-      {tables?.length === 0 && <div className="glass rounded-4xl p-10 text-center text-white/80">No tables yet. Ask the manager to add tables.</div>}
+      {tables?.length === 0 && <div className="glass rounded-4xl p-10 text-center text-content/80">No tables yet. Ask the manager to add tables.</div>}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {tables?.map((t) => {
@@ -86,20 +86,20 @@ export default function Tables() {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => (
-                  <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${taken.includes(n) ? 'bg-violet-500/30 text-violet-100 ring-1 ring-violet-400/60' : 'bg-white/[0.07] text-white/75'}`}>{n}</span>
+                  <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${taken.includes(n) ? 'bg-violet-500/30 text-accent ring-1 ring-violet-400/60' : 'bg-tint/[0.07] text-content/75'}`}>{n}</span>
                 ))}
               </div>
 
               <div className="mt-4 space-y-2">
                 {[...t.bookings].sort((a, b) => (b.session?.status === 'BILLING') - (a.session?.status === 'BILLING')).map((b) => (
-                  <Link key={b.id} to={`/staff/booking/${b.id}`} className={`block rounded-2xl p-3 transition active:scale-[.98] ${b.session?.status === 'BILLING' ? 'border border-amber-glow/70 bg-amber-glow/10 animate-pulseGlow' : 'bg-white/[0.06]'}`}>
+                  <Link key={b.id} to={`/staff/booking/${b.id}`} className={`block rounded-2xl p-3 transition active:scale-[.98] ${b.session?.status === 'BILLING' ? 'border border-amber-glow/70 bg-amber-glow/10 animate-pulseGlow' : 'bg-tint/[0.06]'}`}>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-violet-200">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
-                      <span className="chip border-white/15 text-white/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : 'Not scanned'}</span>
+                      <div className="font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-accent">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
+                      <span className="chip border-line/15 text-content/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : 'Not scanned'}</span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Count n={b.draft} label="draft" cls="border-white/20 text-white/90" />
-                      <Count n={b.awaitingScan} label="QR waiting" cls="border-violet-400/50 bg-violet-400/10 text-violet-200" />
+                      <Count n={b.draft} label="draft" cls="border-line/20 text-content/90" />
+                      <Count n={b.awaitingScan} label="QR waiting" cls="border-violet-400/50 bg-violet-400/10 text-accent" />
                       {b.session && <>
                         <Count n={b.session.counts.PENDING} label="pending" cls="border-amber-glow/50 bg-amber-glow/10 text-amber-glow" />
                         <Count n={b.session.counts.DISPUTED} label="disputed" cls="border-rose-glow/50 bg-rose-glow/10 text-rose-glow" />
@@ -131,7 +131,7 @@ export default function Tables() {
               {groups.map((g, idx) => {
                 const t = tableOf(g.tableId);
                 return (
-                  <div key={g.tableId} className="min-w-0 rounded-2xl bg-white/[0.05] p-2">
+                  <div key={g.tableId} className="min-w-0 rounded-2xl bg-tint/[0.05] p-2">
                     <div className="mb-1 flex min-h-[36px] items-center justify-between gap-1">
                       <div className="min-w-0 break-words text-sm font-bold">{t.name}</div>
                       {idx > 0 && <button className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-bold text-rose-glow" aria-label={`Remove table ${t.name}`} title="Remove table" onClick={() => dropTable(g.tableId)}>×</button>}
@@ -141,7 +141,7 @@ export default function Tables() {
                         const busySeat = takenSeats(t).includes(n);
                         const on = g.seats.includes(n);
                         return <button key={n} disabled={busySeat} aria-label={`${t.name}, seat ${n}`} aria-pressed={on} onClick={() => toggleIn(g.tableId, n)}
-                          className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-xl text-base font-bold transition active:scale-95 ${busySeat ? 'bg-white/[0.03] text-white/20 line-through' : on ? 'bg-gradient-to-br from-violet-500 to-cyan-400 text-white' : 'bg-white/[0.08] text-white/80'}`}>{n}</button>;
+                          className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-xl text-base font-bold transition active:scale-95 ${busySeat ? 'bg-tint/[0.03] text-content/20 line-through' : on ? 'bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'bg-tint/[0.08] text-content/80'}`}>{n}</button>;
                       })}
                     </div>
                   </div>

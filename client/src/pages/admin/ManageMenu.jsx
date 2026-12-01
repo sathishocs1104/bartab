@@ -52,7 +52,7 @@ export default function ManageMenu() {
       <Link className="btn-ghost !w-auto !px-3 !text-sm" to="/admin/categories">Categories</Link>
       <button className="btn-primary !w-auto !px-3 !text-sm" disabled={!categories.length} onClick={() => open()}>＋ Item / size</button>
     </PageHeader>
-    {!categories.length && <p className="mb-4 rounded-2xl bg-white/10 p-4">Start by adding a <Link to="/admin/categories" className="underline">category</Link>.</p>}
+    {!categories.length && <p className="mb-4 rounded-2xl bg-tint/10 p-4">Start by adding a <Link to="/admin/categories" className="underline">category</Link>.</p>}
     <div className="mb-5 grid gap-3 md:grid-cols-3">
       <input className="input" aria-label="Search menu" placeholder="Search item, category or size…" value={q} onChange={(e) => setQ(e.target.value)} />
       <Select ariaLabel="Filter category" value={filter} onChange={setFilter} options={[{ value: '', label: 'All categories' }, ...categories.map((c) => ({ value: c.name, label: c.name }))]} />
@@ -62,13 +62,13 @@ export default function ManageMenu() {
       {!groups.length && <p className="glass rounded-2xl p-6">No matching items.</p>}
       {groups.map((g) => <section key={JSON.stringify([g.category, g.name])} className="glass rounded-3xl p-4">
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{g.name}</h2><p className="text-sm text-white/70">{g.category}{!availableCategory(g.category) && ' · Category off'}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{g.name}</h2><p className="text-sm text-content/70">{g.category}{!availableCategory(g.category) && ' · Category off'}</p></div>
           <button className="btn-ghost !w-auto !text-sm" disabled={busy} onClick={() => open(g, true)}>＋ Size</button>
           {g.variants.length > 1 && <button className="btn-ghost !w-auto !text-sm" disabled={busy} onClick={() => run(() => staffApi.post('/admin/menu/availability', { ids: g.variants.map((m) => m.id), active: !g.variants.some((m) => m.active) }))}>{g.variants.some((m) => m.active) ? 'All sizes off' : 'All sizes on'}</button>}
         </div>
-        <div className="space-y-2">{g.variants.map((m) => <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/5 p-3">
-          <div className="min-w-0 flex-1"><div className="font-semibold">{m.size || 'Standard serving'} · {rupees(m.price)}</div><div className={`text-xs ${m.active && availableCategory(m.category) ? 'text-mint' : 'text-white/60'}`}>{!m.active ? 'Out of stock' : !availableCategory(m.category) ? 'Unavailable — category off' : 'In stock'}</div></div>
-          <button className="min-h-[44px] rounded-xl bg-white/10 px-3" disabled={busy} onClick={() => open(m)}>Edit</button>
+        <div className="space-y-2">{g.variants.map((m) => <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-tint/5 p-3">
+          <div className="min-w-0 flex-1"><div className="font-semibold">{m.size || 'Standard serving'} · {rupees(m.price)}</div><div className={`text-xs ${m.active && availableCategory(m.category) ? 'text-mint' : 'text-content/60'}`}>{!m.active ? 'Out of stock' : !availableCategory(m.category) ? 'Unavailable — category off' : 'In stock'}</div></div>
+          <button className="min-h-[44px] rounded-xl bg-tint/10 px-3" disabled={busy} onClick={() => open(m)}>Edit</button>
           <button className={`min-h-[44px] rounded-xl px-3 text-sm font-bold ${m.active ? 'bg-rose-glow/15 text-rose-glow' : 'bg-mint/15 text-mint'}`} disabled={busy} onClick={() => run(() => staffApi.patch(`/admin/menu/${m.id}`, { active: !m.active }))}>{m.active ? 'Stock off' : 'Stock on'}</button>
         </div>)}</div>
       </section>)}
@@ -77,7 +77,7 @@ export default function ManageMenu() {
       <div className="space-y-4">
         <label className="block">Item / brand<input className="input mt-1" placeholder="e.g. Blenders Pride" maxLength={60} value={form.name} onChange={(e) => change('name', e.target.value)} /></label>
         <div><span className="mb-1 block">Category</span><Select ariaLabel="Category" value={form.category} onChange={(v) => change('category', v)} options={categories.map((c) => ({ value: c.name, label: c.name + (c.active ? '' : ' (off)') }))} /></div>
-        <label className="block">Serving size<input className="input mt-1" list="serving-sizes" placeholder="e.g. 60 ml, Glass or Plate" maxLength={30} value={form.size} onChange={(e) => change('size', e.target.value)} /><datalist id="serving-sizes">{SIZES.map((s) => <option key={s} value={s} />)}</datalist><span className="text-xs text-white/65">Choose a suggestion or enter your own. Blank means standard serving.</span></label>
+        <label className="block">Serving size<input className="input mt-1" list="serving-sizes" placeholder="e.g. 60 ml, Glass or Plate" maxLength={30} value={form.size} onChange={(e) => change('size', e.target.value)} /><datalist id="serving-sizes">{SIZES.map((s) => <option key={s} value={s} />)}</datalist><span className="text-xs text-content/65">Choose a suggestion or enter your own. Blank means standard serving.</span></label>
         <label className="block">Price (₹)<input className="input mt-1" inputMode="decimal" placeholder="0.00" value={form.price} onChange={(e) => change('price', e.target.value)} /></label>
         <button className="btn-primary" disabled={busy || !valid} onClick={save}>{busy ? 'Saving…' : 'Save serving'}</button>
       </div>

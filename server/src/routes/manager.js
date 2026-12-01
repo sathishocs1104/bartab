@@ -30,7 +30,7 @@ router.get('/admin/dashboard', ...requireManager, asyncHandler(async (req, res) 
 }));
 
 const waiterName = z.string().trim().min(1).max(40);
-const waiterPin = z.string().regex(/^\d{4,6}$/, 'PIN must contain 4–6 digits')
+const waiterPin = z.string().regex(/^\d{4}$/, 'PIN must contain exactly 4 digits')
   .refine((v) => !['0000', '1111', '1234', '9999', '123456', '000000'].includes(v), 'Choose a less obvious PIN');
 const waiterView = { id: true, name: true, active: true };
 

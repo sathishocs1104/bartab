@@ -15,7 +15,7 @@ const today = () => {
   return `${value('year')}-${value('month')}-${value('day')}`;
 };
 
-const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-white/10 text-white/70' };
+const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-line/10 text-content/70' };
 
 const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Batch confirmed within seconds' };
 
@@ -70,7 +70,7 @@ export default function Sessions() {
     <div className="space-y-8">
       <section>
         <PageHeader title="Sessions" subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)." />
-        {sessionId && <Link to="/admin/dashboard" className="mb-4 inline-block text-cyan-200 underline">← Dashboard</Link>}
+        {sessionId && <Link to="/admin/dashboard" className="mb-4 inline-block text-sky-glow underline">← Dashboard</Link>}
         <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-5">
           <Select ariaLabel="Waiter" value={fWaiter} onChange={setFWaiter} options={[{ value: '', label: 'All waiters' }, ...waiters.map((w) => ({ value: w.id, label: w.name + (w.active ? '' : ' (disabled)') }))]} />
           <Select ariaLabel="Table" value={fTable} onChange={setFTable} placeholder="All tables" options={[{ value: '', label: 'All tables' }, ...tables.map((t) => ({ value: t.id, label: t.name }))]} />
@@ -91,22 +91,22 @@ export default function Sessions() {
                   {s.reports > 0 && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">🚩 {s.reports} customer report{s.reports > 1 ? 's' : ''}</span>}
                 </div>
               )}
-              <div className="mt-1 text-sm text-white/70">{s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`}{s.partySize ? ` · 👥 ${s.partySize}` : ''}{s.sponsorPays ? ' · sponsor' : ''} · Started {timeOf(s.createdAt)} · 👥 {s.members}</div>
-              {(s.customerName || s.customerPhone) && <div className="text-sm text-white/80">👤 {s.customerName || 'Guest'}{s.customerPhone ? ` · 📞 ${s.customerPhone}` : ''}</div>}
+              <div className="mt-1 text-sm text-content/70">{s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`}{s.partySize ? ` · 👥 ${s.partySize}` : ''}{s.sponsorPays ? ' · sponsor' : ''} · Started {timeOf(s.createdAt)} · 👥 {s.members}</div>
+              {(s.customerName || s.customerPhone) && <div className="text-sm text-content/80">👤 {s.customerName || 'Guest'}{s.customerPhone ? ` · 📞 ${s.customerPhone}` : ''}</div>}
               <div className="mt-3 text-3xl font-extrabold gradient-text">{rupees(s.totals.confirmedTotal)}</div>
               {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' && <div className="text-sm font-bold text-rose-glow">🚪 Escaped · unpaid {rupees(s.unpaidTotal || 0)}</div>}
               {s.status === 'CLOSED' && s.paymentMethod && s.paymentMethod !== 'ESCAPED' && <div className="text-sm font-semibold text-mint">Paid {rupees(s.paidTotal)} · {s.paymentMethod.replace('_', ' ').toLowerCase()}</div>}
-              <div className="text-sm text-white/70">{s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}</div>
+              <div className="text-sm text-content/70">{s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}</div>
               <div className="mt-4 grid gap-2">
                 {s.status === 'BILLING' && <button className="btn-green !min-h-[52px]" disabled={s.unresolved > 0} onClick={() => setPaying(s)}>{s.unresolved ? 'Resolve disputes first' : '✓ Record payment & close'}</button>}
                 {s.status !== 'CLOSED' && <button className="btn-danger !min-h-[52px]" onClick={() => { setEsc(s); setEscReason(''); }}>🚪 Customer escaped</button>}
                 {s.status !== 'CLOSED' && <button className="btn-ghost !min-h-[52px]" onClick={() => { setReset(s); setReason(''); }}>Reset session</button>}
                 <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => openBill(s)}>🧾 View bill</button>
-                <Link className="text-center text-sm text-white/75 underline" to={`/admin/audit?sessionId=${s.id}`}>Audit trail</Link>
+                <Link className="text-center text-sm text-content/75 underline" to={`/admin/audit?sessionId=${s.id}`}>Audit trail</Link>
               </div>
             </div>
           ))}
-          {rows?.length === 0 && <div className="text-white/75">No sessions match these filters.</div>}
+          {rows?.length === 0 && <div className="text-content/75">No sessions match these filters.</div>}
         </div>
       </section>
 
@@ -121,28 +121,28 @@ export default function Sessions() {
                 {detail.reports > 0 && <div>🚩 {detail.reports} report(s) from customers at this table — see the audit trail for notes.</div>}
               </div>
             )}
-            <div className="text-sm text-white/80">
+            <div className="text-sm text-content/80">
               {detail.session.customerName && <>👤 {detail.session.customerName} </>}{detail.session.customerPhone && <>📞 {detail.session.customerPhone} </>}
               <div>Opened {new Date(detail.session.createdAt).toLocaleString()}{detail.session.closedAt && <> · Closed {new Date(detail.session.closedAt).toLocaleString()}</>}</div>
               <div>Status {detail.session.status}{detail.session.paymentMethod && ` · paid by ${detail.session.paymentMethod.replace('_', ' ').toLowerCase()}`} · 👥 {detail.session.members.join(', ')}</div>
             </div>
-            <div className="rounded-2xl bg-white/[0.06] p-3">
-              {detail.bill.lines.length === 0 && <div className="py-2 text-white/75">No confirmed items.</div>}
+            <div className="rounded-2xl bg-tint/[0.06] p-3">
+              {detail.bill.lines.length === 0 && <div className="py-2 text-content/75">No confirmed items.</div>}
               <RoundBill rounds={detail.bill.rounds} />
-              <div className="mt-2 flex justify-between border-t border-white/20 pt-2 text-lg font-extrabold"><span>{detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (escaped)' : 'Bill total'}</span><span className={detail.session.paymentMethod === 'ESCAPED' ? 'text-rose-glow' : ''}>{rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : (detail.session.paidTotal ?? detail.bill.total))}</span></div>
+              <div className="mt-2 flex justify-between border-t border-line/20 pt-2 text-lg font-extrabold"><span>{detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (escaped)' : 'Bill total'}</span><span className={detail.session.paymentMethod === 'ESCAPED' ? 'text-rose-glow' : ''}>{rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : (detail.session.paidTotal ?? detail.bill.total))}</span></div>
             </div>
             {detail.notBilled.length > 0 && (
               <div>
                 <div className="mb-1 text-sm font-semibold text-amber-glow">Not on the bill</div>
-                {detail.notBilled.map((i, k) => <div key={k} className="flex justify-between text-sm text-white/85"><span>{i.qty} × {i.name}</span><span>{i.status.replace('_', ' ').toLowerCase()}</span></div>)}
+                {detail.notBilled.map((i, k) => <div key={k} className="flex justify-between text-sm text-content/85"><span>{i.qty} × {i.name}</span><span>{i.status.replace('_', ' ').toLowerCase()}</span></div>)}
               </div>
             )}
             <div>
-              <div className="mb-1 text-sm font-semibold uppercase tracking-widest text-white/75">Batches</div>
+              <div className="mb-1 text-sm font-semibold uppercase tracking-widest text-content/75">Batches</div>
               {detail.batches.map((b) => (
-                <div key={b.n} className="mb-2 rounded-2xl bg-white/[0.05] p-3 text-sm">
-                  <div className="mb-1 flex items-center justify-between gap-2 font-semibold"><span>Batch {b.n} · {timeOf(b.claimedAt)}{b.verifiedAt ? ' · ✓ verified' : ''}</span>{!b.verifiedAt && ['OPEN', 'BILLING'].includes(detail.session.status) && <button className="chip min-h-[36px] border-white/25 bg-white/10 px-3 text-xs text-white" onClick={() => overrideVerify(b)}>Override verify</button>}</div>
-                  {b.items.map((i, k) => <div key={k} className="flex justify-between text-white/85"><span>{i.qty} × {i.name}{i.note ? ` (${i.note})` : ''} <span className="text-white/60">· {i.by}</span></span><span>{i.status.replace('_', ' ').toLowerCase()}</span></div>)}
+                <div key={b.n} className="mb-2 rounded-2xl bg-tint/[0.05] p-3 text-sm">
+                  <div className="mb-1 flex items-center justify-between gap-2 font-semibold"><span>Batch {b.n} · {timeOf(b.claimedAt)}{b.verifiedAt ? ' · ✓ verified' : ''}</span>{!b.verifiedAt && ['OPEN', 'BILLING'].includes(detail.session.status) && <button className="chip min-h-[36px] border-line/25 bg-tint/10 px-3 text-xs text-content" onClick={() => overrideVerify(b)}>Override verify</button>}</div>
+                  {b.items.map((i, k) => <div key={k} className="flex justify-between text-content/85"><span>{i.qty} × {i.name}{i.note ? ` (${i.note})` : ''} <span className="text-content/60">· {i.by}</span></span><span>{i.status.replace('_', ' ').toLowerCase()}</span></div>)}
                 </div>
               ))}
             </div>
@@ -153,20 +153,20 @@ export default function Sessions() {
       <PrintBill sessionId={printId} open={!!printId} onClose={() => setPrintId(null)} />
 
       <Sheet open={!!esc} onClose={() => setEsc(null)} title={esc && `Customer escaped · ${esc.table}`}>
-        <p className="mb-3 text-white/85">Closes the tab and frees the seats. Confirmed items {esc && <b className="text-white">{rupees(esc.totals.confirmedTotal)}</b>} are logged as unpaid. A reason is required.</p>
+        <p className="mb-3 text-content/85">Closes the tab and frees the seats. Confirmed items {esc && <b className="text-content">{rupees(esc.totals.confirmedTotal)}</b>} are logged as unpaid. A reason is required.</p>
         <input className="input mb-4" placeholder="Reason (required)" value={escReason} onChange={(e) => setEscReason(e.target.value)} autoFocus />
         <button className="btn-danger" disabled={escReason.trim().length < 3} onClick={markEscaped}>Close as unpaid</button>
       </Sheet>
 
       <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying && `Record payment · ${paying.table}`}>
-        <p className="mb-4 text-white/80">Amount due <b className="text-white">{paying && rupees(paying.totals.confirmedTotal)}</b>. How did they pay?</p>
+        <p className="mb-4 text-content/80">Amount due <b className="text-content">{paying && rupees(paying.totals.confirmedTotal)}</b>. How did they pay?</p>
         <div className="grid gap-3">
           {[['CASH', '💵 Cash'], ['UPI', '📱 UPI'], ['CARD', '💳 Card']].map(([m, label]) => <button key={m} className="btn-ghost" onClick={() => close(m)}>{label}</button>)}
         </div>
       </Sheet>
 
       <Sheet open={!!reset} onClose={() => setReset(null)} title={reset && `Reset ${reset.table}`}>
-        <p className="mb-3 text-sm text-white/80">The tab closes and the table becomes free. A reason is required.</p>
+        <p className="mb-3 text-sm text-content/80">The tab closes and the table becomes free. A reason is required.</p>
         <input className="input mb-4" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
         <button className="btn-danger" disabled={busy || !reason.trim()} onClick={doReset}>Reset session</button>
       </Sheet>

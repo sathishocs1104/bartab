@@ -16,7 +16,7 @@ import { publishSession, publishStaff } from '../socket/index.js';
 
 const router = Router();
 
-// Tiny in-memory brute-force guard for PIN login (4-6 digit PINs are guessable).
+// Tiny in-memory brute-force guard for PIN login (4-digit PINs are guessable).
 const attempts = new Map();
 function throttle(key) {
   const now = Date.now();
@@ -27,7 +27,7 @@ function throttle(key) {
 }
 
 router.post('/staff/login', asyncHandler(async (req, res) => {
-  const { name, pin } = z.object({ name: z.string().trim().min(1).max(40), pin: z.string().regex(/^\d{4,6}$/) }).strict().parse(req.body);
+  const { name, pin } = z.object({ name: z.string().trim().min(1).max(40), pin: z.string().regex(/^\d{4}$/) }).strict().parse(req.body);
   if (process.env.NODE_ENV !== 'test') throttle(`${req.ip}:${name.toLowerCase()}`);
   const staff = await prisma.staff.findUnique({ where: { name } });
   // Same error for unknown name / wrong PIN.
@@ -38,7 +38,7 @@ router.post('/staff/login', asyncHandler(async (req, res) => {
 
 // Any staff member can change their own PIN (waiter or manager). Needs the current PIN.
 router.post('/staff/change-pin', requireStaff, asyncHandler(async (req, res) => {
-  const { currentPin, newPin } = z.object({ currentPin: z.string().regex(/^\d{4,6}$/), newPin: z.string().regex(/^\d{4,6}$/) }).strict().parse(req.body);
+  const { currentPin, newPin } = z.object({ currentPin: z.string().regex(/^\d{4}$/), newPin: z.string().regex(/^\d{4}$/) }).strict().parse(req.body);
   if (process.env.NODE_ENV !== 'test') throttle(`pin:${req.staff.id}`);
   if (newPin === currentPin) throw new HttpError(400, 'New PIN must be different');
   if (['0000', '1111', '1234', '9999', '123456', '000000'].includes(newPin)) throw new HttpError(400, 'Choose a less obvious PIN');

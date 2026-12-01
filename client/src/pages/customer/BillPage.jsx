@@ -65,20 +65,20 @@ export default function BillPage() {
 
           {bill && bill.lines.length > 0 && (
             <div className="glass rounded-4xl p-5 animate-rise">
-              <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-white/75">{t('receipt')}</div>
+              <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-content/75">{t('receipt')}</div>
               <RoundBill rounds={bill.rounds} />
-              <div className="mt-2 flex items-center justify-between border-t border-white/20 pt-3 text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(bill.total)}</span></div>
+              <div className="mt-2 flex items-center justify-between border-t border-line/20 pt-3 text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(bill.total)}</span></div>
             </div>
           )}
         </section>
 
         <aside className={`space-y-4 ${pending.length + unresolved.length === 0 ? 'order-first lg:order-none' : ''}`}>
           <div className="glass rounded-4xl p-6 text-center animate-rise">
-            <div className="text-sm font-semibold uppercase tracking-widest text-white/70">{t('paid')}</div>
+            <div className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('paid')}</div>
             <div className="mt-1 break-all text-4xl sm:text-6xl font-black gradient-text">{bill ? rupees(bill.total) : '…'}</div>
             {bill && !bill.sponsorPays && bill.memberCount > 1 && (
-              <div className="mt-4 rounded-2xl bg-white/[0.06] p-4">
-                <div className="text-sm text-white/75">{t('perPerson')} ({bill.memberCount} {t('people')})</div>
+              <div className="mt-4 rounded-2xl bg-tint/[0.06] p-4">
+                <div className="text-sm text-content/75">{t('perPerson')} ({bill.memberCount} {t('people')})</div>
                 <div className="text-3xl font-extrabold">{rupees(bill.perMember)}</div>
               </div>
             )}
@@ -88,7 +88,7 @@ export default function BillPage() {
             <div className="glass rounded-4xl border border-mint/40 p-6 text-center animate-rise">
               <div className="text-4xl">🧑‍🍳</div>
               <div className="mt-2 text-lg font-bold">{t('billWaiter')}</div>
-              <p className="mt-1 text-sm text-white/80">{t('billWaiterBody')}</p>
+              <p className="mt-1 text-sm text-content/80">{t('billWaiterBody')}</p>
             </div>
           )}
 

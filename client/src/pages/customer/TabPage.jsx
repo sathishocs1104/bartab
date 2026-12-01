@@ -22,8 +22,8 @@ export function NoTab() {
       <div className="glass max-w-sm rounded-4xl p-8 animate-rise">
         <div className="text-6xl">📷</div>
         <h1 className="mt-4 text-2xl font-black">{t('scanTitle')}</h1>
-        <p className="mt-2 text-white/80">{t('scanBody')}</p>
-        <Link to="/staff" className="mt-6 inline-block text-sm text-white/70 underline">{t('staffLogin')}</Link>
+        <p className="mt-2 text-content/80">{t('scanBody')}</p>
+        <Link to="/staff" className="mt-6 inline-block text-sm text-content/70 underline">{t('staffLogin')}</Link>
       </div>
     </div>
   );
@@ -37,7 +37,7 @@ function ClosedView() {
       <div className="glass max-w-sm rounded-4xl p-8 animate-rise">
         <div className="text-6xl">🥂</div>
         <h1 className="mt-4 text-2xl font-black">{t('closedTitle')}</h1>
-        <p className="mt-2 text-white/80">{t('closedBody')}</p>
+        <p className="mt-2 text-content/80">{t('closedBody')}</p>
       </div>
     </div>
   );
@@ -118,12 +118,12 @@ export default function TabPage() {
     if (pending.length > 0) return (
       <div className="space-y-2">
         <button className="btn-green" disabled={Object.keys(queued).length > 0 || Object.keys(confirming).length > 0} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
-        <p className="px-2 text-center text-xs text-white/80">{t('confirmAllHint')}</p>
+        <p className="px-2 text-center text-xs text-content/80">{t('confirmAllHint')}</p>
       </div>
     );
     if (me.isOwner && needsVerification) return <p className="px-2 text-center text-sm text-amber-glow">{t('verifyBeforeBill')}</p>;
     if (me.isOwner) return <button className="btn-primary" disabled={!items.length} onClick={() => api.post('/session/request-bill').catch((e) => setErr(e.message))}>🧾 {t('requestBill')}</button>;
-    return <p className="px-2 text-center text-sm text-white/75">{t('onlyOwner')}</p>;
+    return <p className="px-2 text-center text-sm text-content/75">{t('onlyOwner')}</p>;
   };
 
   return (
@@ -138,13 +138,13 @@ export default function TabPage() {
             <div key={a.id} className="glass flex items-center gap-3 rounded-3xl border border-amber-glow/60 bg-amber-glow/10 p-4 animate-rise" role="alert">
               <div className="text-2xl">⚠️</div>
               <div className="flex-1 font-semibold">{actText(a)}</div>
-              <button className="min-h-[44px] rounded-xl bg-white/10 px-3 text-sm font-semibold" onClick={() => setDismissed((d) => new Set(d).add(a.id))}>{t('dismiss')}</button>
+              <button className="min-h-[44px] rounded-xl bg-tint/10 px-3 text-sm font-semibold" onClick={() => setDismissed((d) => new Set(d).add(a.id))}>{t('dismiss')}</button>
             </div>
           ))}
           {tab.pendingMembers.map((m) => (
             <div key={m.id} className="glass flex flex-wrap items-center gap-3 rounded-3xl border border-violet-400/40 p-4 animate-rise">
               <div className="text-3xl">🙋</div>
-              <div className="min-w-0 flex-1 break-words font-bold">{m.name} <span className="font-normal text-white/80">{t('wantsJoin')}</span></div>
+              <div className="min-w-0 flex-1 break-words font-bold">{m.name} <span className="font-normal text-content/80">{t('wantsJoin')}</span></div>
               <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-col">
                 <button className="btn-primary !w-auto" onClick={() => approveMember(m.id)}>{t('approve')}</button>
                 <button className="btn-danger !w-auto" onClick={() => denyMember(m.id)}>{t('deny')}</button>
@@ -154,14 +154,14 @@ export default function TabPage() {
 
           <div className="glass grid grid-cols-2 gap-2 rounded-2xl p-2" role="tablist" aria-label={t('orders')}>
             {['current', 'past'].map((key) => (
-              <button key={key} id={`tab-${key}`} role="tab" aria-selected={orderTab === key} aria-controls="order-panel" onClick={() => setOrderTab(key)} className={`min-h-[48px] min-w-0 break-words rounded-xl px-2 py-2 text-sm font-bold sm:text-base ${orderTab === key ? 'bg-white/15 text-white' : 'text-white/65'}`}>
+              <button key={key} id={`tab-${key}`} role="tab" aria-selected={orderTab === key} aria-controls="order-panel" onClick={() => setOrderTab(key)} className={`min-h-[48px] min-w-0 break-words rounded-xl px-2 py-2 text-sm font-bold sm:text-base ${orderTab === key ? 'bg-tint/15 text-content' : 'text-content/65'}`}>
                 {t(key)} ({tab.rounds.filter((r) => key === 'past' ? !!r.ackedAt : !r.ackedAt).length})
               </button>
             ))}
           </div>
           <div id="order-panel" role="tabpanel" aria-labelledby={`tab-${orderTab}`} className="space-y-3">
           {visibleRounds.length === 0 && (
-            <div className="glass rounded-4xl p-10 text-center text-white/80 animate-rise">
+            <div className="glass rounded-4xl p-10 text-center text-content/80 animate-rise">
               <div className="text-5xl">🍹</div>
               <p className="mt-3">{t(orderTab === 'past' ? 'noPast' : 'noCurrent')}</p>
             </div>
@@ -172,7 +172,7 @@ export default function TabPage() {
             const allDone = list.length > 0 && list.every((i) => i.status !== 'PENDING');
             return (
               <div key={r.id} className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2 px-1 pt-2 text-sm font-semibold uppercase tracking-widest text-white/70">
+                <div className="flex flex-wrap items-center gap-2 px-1 pt-2 text-sm font-semibold uppercase tracking-widest text-content/70">
                   <span>{t('round')} {r.n}</span><span>· {timeOf(r.claimedAt)}</span>
                   {r.ackedAt && <span className="chip border-mint/40 bg-mint/10 text-mint normal-case tracking-normal">✓ {t('verified')}</span>}
                 </div>
@@ -194,12 +194,12 @@ export default function TabPage() {
           </div>
           {tab.activity?.length > 0 && (
             <details className="glass rounded-3xl p-4">
-              <summary className="cursor-pointer text-sm font-semibold uppercase tracking-widest text-white/80">{t('activity')}</summary>
+              <summary className="cursor-pointer text-sm font-semibold uppercase tracking-widest text-content/80">{t('activity')}</summary>
               <ul className="mt-3 space-y-2">
                 {tab.activity.slice(0, 8).map((a) => (
-                  <li key={a.id} className="flex items-start justify-between gap-3 text-sm text-white/90">
-                    <span>{actText(a)}{a.mine && <span className="ml-1 text-white/60">({t('you')})</span>}</span>
-                    <span className="shrink-0 text-white/60">{timeOf(a.at)}</span>
+                  <li key={a.id} className="flex items-start justify-between gap-3 text-sm text-content/90">
+                    <span>{actText(a)}{a.mine && <span className="ml-1 text-content/60">({t('you')})</span>}</span>
+                    <span className="shrink-0 text-content/60">{timeOf(a.at)}</span>
                   </li>
                 ))}
               </ul>
@@ -210,10 +210,10 @@ export default function TabPage() {
 
         <aside className="hidden lg:block">
           <div className="glass sticky top-40 space-y-4 rounded-4xl p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-widest text-white/70">{t('members')}</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('members')}</h2>
             <ul className="space-y-2">
               {tab.members.map((m) => (
-                <li key={m.id} className="flex items-center gap-2"><span className="text-xl">{m.isOwner ? '👑' : '🧑'}</span>{m.name}{m.id === me.id && <span className="chip border-white/15 text-white/75">{t('you')}</span>}</li>
+                <li key={m.id} className="flex items-center gap-2"><span className="text-xl">{m.isOwner ? '👑' : '🧑'}</span>{m.name}{m.id === me.id && <span className="chip border-line/15 text-content/75">{t('you')}</span>}</li>
               ))}
             </ul>
             <Action />
@@ -233,8 +233,8 @@ export default function TabPage() {
             // Excavate a small centre area; render the label in HTML so the loaded
             // Sora / Tamil fonts stay crisp instead of tiny text inside an SVG image.
             const labelImage = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="88" height="36"><rect width="88" height="36" fill="white"/></svg>');
-            return <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-center">
-              <div className="mb-4 font-display text-xl font-extrabold text-violet-200">{label}</div>
+            return <div key={r.id} className="rounded-2xl bg-tint/5 p-3 text-center">
+              <div className="mb-4 font-display text-xl font-extrabold text-accent">{label}</div>
               <div className="qr-frame">
                 <div className="relative">
                   <QRCodeSVG value={r.ackCode} size={256} level="H" minVersion={4} marginSize={4} title={label} imageSettings={{ src: labelImage, width: 88, height: 36, excavate: true }} />
@@ -246,24 +246,24 @@ export default function TabPage() {
                 </div>
               </div>
               <div className="mt-3 text-4xl font-black tracking-[.15em]">{r.ackCode}</div>
-              <p className="mt-3 text-sm text-white/80">{t('showWaiterBody')}</p>
+              <p className="mt-3 text-sm text-content/80">{t('showWaiterBody')}</p>
             </div>;
           })}
         </div>
       </Sheet>
 
       <Sheet open={review} onClose={() => setReview(false)} title={t('reviewTitle')}>
-        <ul className="mb-4 divide-y divide-white/10">
+        <ul className="mb-4 divide-y divide-line/10">
           {pending.map((i) => (
             <li key={i.id} className={`flex items-center gap-3 py-3 ${i.qty >= 6 || i.price * i.qty >= 200000 ? '-mx-2 rounded-2xl border border-amber-glow/60 bg-amber-glow/10 px-2' : ''}`}>
-              <span className="grid h-10 min-w-[2.5rem] place-items-center rounded-xl bg-white/10 px-2 text-lg font-extrabold">{i.qty}</span>
+              <span className="grid h-10 min-w-[2.5rem] place-items-center rounded-xl bg-tint/10 px-2 text-lg font-extrabold">{i.qty}</span>
               <span className="min-w-0 flex-1 font-semibold leading-tight">{i.name}{(i.qty >= 6 || i.price * i.qty >= 200000) && <span className="chip ml-2 border-amber-glow/60 bg-amber-glow/20 text-amber-glow">⚠ {t('checkQty')}</span>}{tab.rounds.length > 1 && i.roundId === newestRound && <span className="chip ml-2 border-amber-glow/50 bg-amber-glow/15 text-amber-glow">{t('reviewNew')}</span>}</span>
               <span className="font-bold">{rupees(i.price * i.qty)}</span>
             </li>
           ))}
         </ul>
         <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
-        <p className="mb-3 rounded-2xl bg-white/[0.07] px-3 py-2 text-center text-sm text-white/90">🔒 {t('trustLine')}</p>
+        <p className="mb-3 rounded-2xl bg-tint/[0.07] px-3 py-2 text-center text-sm text-content/90">🔒 {t('trustLine')}</p>
         <button className="btn-green" disabled={Object.keys(confirming).length > 0 || Object.keys(queued).length > 0} onClick={() => { setReview(false); confirmAll(); }}>✓ {pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</button>
       </Sheet>
 
@@ -271,7 +271,7 @@ export default function TabPage() {
         {invite && (
           <div className="text-center">
             <div className="qr-frame"><QRCodeSVG value={`${window.location.origin}/j/${invite.token}`} size={220} /></div>
-            <p className="mt-4 text-white/85">{t('inviteBody')}</p>
+            <p className="mt-4 text-content/85">{t('inviteBody')}</p>
           </div>
         )}
       </Sheet>

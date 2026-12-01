@@ -46,7 +46,7 @@ export default function ManageTables() {
       </PageHeader>
 
       {tables?.length === 0 && (
-        <div className="glass rounded-4xl p-12 text-center text-white/80"><div className="text-5xl">🪑</div><p className="mt-3">No tables yet. Add your first table to start taking orders.</p></div>
+        <div className="glass rounded-4xl p-12 text-center text-content/80"><div className="text-5xl">🪑</div><p className="mt-3">No tables yet. Add your first table to start taking orders.</p></div>
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -54,11 +54,11 @@ export default function ManageTables() {
           <div key={t.id} className={`glass rounded-4xl p-5 animate-rise ${t.active ? '' : 'opacity-50'}`}>
             <div className="flex items-center justify-between">
               <div className="text-4xl font-black">{t.name}</div>
-              <span className="chip border-white/15 bg-white/5 text-white/90">{t.seats} seats</span>
+              <span className="chip border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => (
-                <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${t.occupiedSeats.includes(n) ? 'bg-amber-glow/20 text-amber-glow ring-1 ring-amber-glow/50' : 'bg-white/[0.07] text-white/80'}`}>{n}</span>
+                <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${t.occupiedSeats.includes(n) ? 'bg-amber-glow/20 text-amber-glow ring-1 ring-amber-glow/50' : 'bg-tint/[0.07] text-content/80'}`}>{n}</span>
               ))}
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
@@ -72,12 +72,12 @@ export default function ManageTables() {
       <Sheet open={!!mode} onClose={() => setMode(null)} title={mode === 'one' ? 'Add table' : mode === 'bulk' ? 'Add many tables' : `Edit ${edit?.name}`}>
         <div className="space-y-4">
           {mode === 'bulk' ? (
-            <div className="flex items-center justify-between"><span className="font-semibold text-white/90">How many tables</span><Stepper value={count} set={setCount} max={50} /></div>
+            <div className="flex items-center justify-between"><span className="font-semibold text-content/90">How many tables</span><Stepper value={count} set={setCount} max={50} /></div>
           ) : (
             <input className="input" placeholder="Table name (e.g. T5, Garden 1)" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           )}
-          <div className="flex items-center justify-between"><span className="font-semibold text-white/90">Seats per table</span><Stepper value={seats} set={setSeats} /></div>
-          {mode === 'bulk' && <p className="text-sm text-white/70">Names continue from your highest existing T-number (T1, T2, …).</p>}
+          <div className="flex items-center justify-between"><span className="font-semibold text-content/90">Seats per table</span><Stepper value={seats} set={setSeats} /></div>
+          {mode === 'bulk' && <p className="text-sm text-content/70">Names continue from your highest existing T-number (T1, T2, …).</p>}
           <button className="btn-primary" disabled={busy || (mode !== 'bulk' && !name.trim())} onClick={submit}>{mode === 'bulk' ? `Create ${count} tables` : 'Save'}</button>
         </div>
       </Sheet>

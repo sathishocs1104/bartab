@@ -61,6 +61,7 @@
 - Cancel a booking the customer never started; **change own PIN**.
 
 ### 🧑‍💼 Manager (PIN login)
+- **Appearance**: Light / Dark switch in the desktop sidebar or mobile More menu. The choice is saved on this device. Waiter/customer screens and the shared login always use the light palette, including dialogs, dropdowns and bills.
 - **Dashboard**: Today / Yesterday / This week (Monday onward) / This month / custom dates, all in India time, plus a waiter filter. Paid sales use the recorded close time and Cash/UPI/Card payments; escaped and force-reset tabs are excluded. Sales comparisons use the preceding equal-day range, capped at the same elapsed time for the current period.
 - **Collections and live work**: paid bills, average bill, recorded party headcount (with missing-headcount count), escaped amount, hourly/daily sales chart and payment split. Open amounts, occupied tables, pending reviews/scans/payments, tabs open over two hours and stock availability show the current state independently of the selected historical date range.
 - **Waiter attribution**: the payment-closing audit identifies exactly one collector per bill. Manager/unknown collections remain in overall sales, displayed separately from waiter totals. Sessions handled counts sessions started in the range where the waiter seated the party or added orders; multiple waiters may handle one session. Action links open the matching session bill.
@@ -176,7 +177,7 @@ One host, one https origin (cookies, sockets and the waiter's camera scan all ne
 
 1. Push to GitHub (`server/.env` is git-ignored).
 2. Render → **New → Blueprint** → select the repo (uses `render.yaml`: web service `easy-bar` + Postgres).
-3. Fill the prompted values: `UPI_ID`, `UPI_NAME`, `MANAGER_PIN` (4-6 digits, not 1234/9999/0000). `JWT_SECRET` is generated; `COOKIE_SECURE=true` is preset. Optionally `BUSINESS_*` for the printed bill.
+3. Fill the prompted values: `UPI_ID`, `UPI_NAME`, `MANAGER_PIN` (4 digits, not 1234/9999/0000). `JWT_SECRET` is generated; `COOKIE_SECURE=true` is preset. Optionally `BUSINESS_*` for the printed bill.
 4. First boot runs `prisma db push` + seed (creates the manager account and demo menu; the manager adds waiters/tables and edits menu prices).
 5. Open `https://<service>.onrender.com/staff/login`.
 

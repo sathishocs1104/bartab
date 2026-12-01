@@ -1060,6 +1060,9 @@ describe('manager waiter management', () => {
     await post(waiterToken, '/api/admin/waiters', { name: 'New Waiter', pin: '7351' }).expect(403);
     await post(managerToken, '/api/admin/waiters', { name: 'New Waiter', pin: '1234' }).expect(400);
     await post(managerToken, '/api/admin/waiters', { name: 'New Waiter', pin: '7351', role: 'MANAGER' }).expect(400);
+    for (const pin of ['735', '73512', '735126']) {
+      await post(managerToken, '/api/admin/waiters', { name: 'New Waiter', pin }).expect(400);
+    }
     const result = await post(managerToken, '/api/admin/waiters', { name: 'New Waiter', pin: '7351' }).expect(201);
     expect(result.body.waiter).toMatchObject({ name: 'New Waiter', active: true });
     expect(result.body.waiter.pinHash).toBeUndefined();

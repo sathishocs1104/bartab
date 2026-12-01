@@ -32,12 +32,12 @@ export default function Login() {
         <div className="text-center">
           <div className="text-6xl">🍸</div>
           <h1 className="mt-2 text-3xl font-black gradient-text">Easy Bar Staff</h1>
-          <p className="text-sm text-white/70">Sign in with your name and PIN</p>
+          <p className="text-sm text-content/70">Sign in with your name and PIN</p>
         </div>
         <input className="input" placeholder="Name" autoCapitalize="words" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className="input text-center text-3xl tracking-[.6em]" placeholder="••••" type="password" inputMode="numeric" pattern="\d*" maxLength={6} autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+        <input className="input text-center text-3xl tracking-[.6em]" placeholder="••••" type="password" inputMode="numeric" pattern="\d*" maxLength={4} autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} />
         {err && <div className="rounded-xl bg-rose-glow/15 px-3 py-2 text-center text-sm font-semibold text-rose-glow">{err}</div>}
-        <button className="btn-primary" disabled={busy || !name.trim() || pin.length < 4}>{busy ? '…' : 'Sign in'}</button>
+        <button className="btn-primary" disabled={busy || !name.trim() || pin.length !== 4}>{busy ? '…' : 'Sign in'}</button>
       </form>
     </div>
   );

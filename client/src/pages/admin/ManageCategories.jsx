@@ -25,7 +25,7 @@ export default function ManageCategories() {
     <div className="space-y-3">
       {!rows.length && <p className="glass rounded-2xl p-6">Add categories such as Whiskey, Brandy, Rum, Cocktails, Mocktails and Beers.</p>}
       {rows.map((c) => <div key={c.id} className="glass flex flex-wrap items-center gap-3 rounded-2xl p-4">
-        <div className="min-w-0 flex-1"><div className="break-words font-bold">{c.name}</div><div className="text-sm text-white/70">{c.active ? 'Available' : 'Unavailable — new orders blocked'}</div></div>
+        <div className="min-w-0 flex-1"><div className="break-words font-bold">{c.name}</div><div className="text-sm text-content/70">{c.active ? 'Available' : 'Unavailable — new orders blocked'}</div></div>
         <button className="btn-ghost !w-auto !px-3 !text-sm" disabled={busy} onClick={() => { setEditing(c); setName(c.name); }}>Rename</button>
         <button className={`${c.active ? 'btn-danger' : 'btn-green'} !w-auto`} disabled={busy} onClick={() => run(() => staffApi.patch(`/admin/categories/${c.id}`, { active: !c.active }))}>{c.active ? 'Turn off' : 'Turn on'}</button>
       </div>)}

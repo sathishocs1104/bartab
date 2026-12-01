@@ -23,7 +23,7 @@ services:
         sync: false
       - key: UPI_NAME
         sync: false
-      - key: MANAGER_PIN       # 4-6 digits, not 1234/9999/0000
+      - key: MANAGER_PIN       # 4 digits, not 1234/9999/0000
         sync: false
       - key: MANAGER_NAME
         value: Admin

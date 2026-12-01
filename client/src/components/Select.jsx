@@ -49,8 +49,8 @@ export default function Select({ value, onChange, options, placeholder = 'Select
         onClick={toggle}
         className={`input flex items-center justify-between gap-2 text-left !text-base disabled:opacity-50 ${className}`}
       >
-        <span className={`min-w-0 flex-1 truncate ${current ? 'text-white' : 'text-white/60'}`}>{current ? current.label : placeholder}</span>
-        <span className={`shrink-0 text-white/80 transition-transform ${pos ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
+        <span className={`min-w-0 flex-1 truncate ${current ? 'text-content' : 'text-content/60'}`}>{current ? current.label : placeholder}</span>
+        <span className={`shrink-0 text-content/80 transition-transform ${pos ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
       </button>
 
       {pos && createPortal(
@@ -59,19 +59,19 @@ export default function Select({ value, onChange, options, placeholder = 'Select
           <ul
             ref={list}
             role="listbox"
-            className="glass-strong fixed z-[121] overflow-y-auto rounded-2xl border border-white/20 p-1.5 shadow-2xl animate-fade"
+            className="glass-strong fixed z-[121] overflow-y-auto rounded-2xl border border-line/20 p-1.5 shadow-2xl animate-fade"
             style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }}
           >
-            {options.length === 0 && <li className="px-3 py-3 text-white/70">Nothing to choose</li>}
+            {options.length === 0 && <li className="px-3 py-3 text-content/70">Nothing to choose</li>}
             {options.map((o) => (
               <li key={String(o.value)} role="option" aria-selected={o.value === value}>
                 <button
                   type="button"
                   onClick={() => { onChange(o.value); close(); }}
-                  className={`flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-base font-semibold transition active:scale-[.99] ${o.value === value ? 'bg-violet-500/25 text-white' : 'text-white/95 hover:bg-white/10'}`}
+                  className={`flex min-h-[48px] w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-base font-semibold transition active:scale-[.99] ${o.value === value ? 'bg-violet-500/25 text-content' : 'text-content/95 hover:bg-tint/10'}`}
                 >
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                  {o.hint && <span className="shrink-0 text-sm font-normal text-white/70">{o.hint}</span>}
+                  {o.hint && <span className="shrink-0 text-sm font-normal text-content/70">{o.hint}</span>}
                   {o.value === value && <span className="shrink-0 text-mint">✓</span>}
                 </button>
               </li>

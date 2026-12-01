@@ -12,7 +12,7 @@ async function seed() {
   if (existing && existing.role !== 'MANAGER') throw new Error('MANAGER_NAME belongs to a waiter. Choose a different manager name.');
   if (!existing) {
     const pin = process.env.MANAGER_PIN || (prod ? '' : '9999');
-    if (!/^\d{4,6}$/.test(pin) || (prod && weak.has(pin))) throw new Error('Set MANAGER_PIN to a non-default 4–6 digit PIN.');
+    if (!/^\d{4}$/.test(pin) || (prod && weak.has(pin))) throw new Error('Set MANAGER_PIN to a non-default 4-digit PIN.');
     await prisma.staff.create({ data: { name, role: 'MANAGER', pinHash: await bcrypt.hash(pin, 10) } });
   }
   // Only populate an empty catalogue. Restarts never overwrite manager edits or stock settings.

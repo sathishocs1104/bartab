@@ -13,7 +13,7 @@ export default function JoinWaiting() {
       <Aurora />
       <div className="glass w-full max-w-sm rounded-4xl p-8">
         <h1 className="text-2xl font-black">{t('joinEnded')}</h1>
-        <p className="mt-3 text-white/80">{t('joinEndedBody')}</p>
+        <p className="mt-3 text-content/80">{t('joinEndedBody')}</p>
         <div className="mt-5"><LangToggle /></div>
       </div>
     </div>
@@ -31,8 +31,8 @@ export default function JoinWaiting() {
           <span className="relative text-5xl">🔐</span>
         </div>
         <h1 className="mt-6 text-2xl font-black">{t('waitingTitle')}</h1>
-        <p className="mt-2 text-white/80">{tab.host ? `${t('waitingFor')} ${tab.host} ${t('toApprove')}.` : t('waitingBody')}</p>
-        {tab.host && <p className="mt-1 text-sm text-white/70">{t('waitingBody')}</p>}
+        <p className="mt-2 text-content/80">{tab.host ? `${t('waitingFor')} ${tab.host} ${t('toApprove')}.` : t('waitingBody')}</p>
+        {tab.host && <p className="mt-1 text-sm text-content/70">{t('waitingBody')}</p>}
         <div className="mt-6 flex flex-col items-center gap-1"><LangToggle /><ReportButton className="mt-2" /></div>
       </div>
     </div>

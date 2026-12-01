@@ -18,7 +18,7 @@ export default function ReportButton({ className = '' }) {
 
   return (
     <>
-      <button onClick={() => { setOpen(true); setState({ busy: false, done: false, err: '' }); }} className={`min-h-[44px] text-sm font-semibold text-white/80 underline ${className}`}>🚩 {t('report')}</button>
+      <button onClick={() => { setOpen(true); setState({ busy: false, done: false, err: '' }); }} className={`min-h-[44px] text-sm font-semibold text-content/80 underline ${className}`}>🚩 {t('report')}</button>
       <Sheet open={open} onClose={() => setOpen(false)} title={`🚩 ${t('report')}`}>
         {state.done ? (
           <p className="rounded-2xl bg-mint/15 px-4 py-3 font-semibold text-mint">{t('reportDone')}</p>

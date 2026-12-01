@@ -89,12 +89,12 @@ export default function PrintBill({ sessionId, open, onClose, title = 'Print bil
       <Sheet open={open} onClose={onClose} title={title}>
         {note && <p className="mb-3 rounded-2xl bg-mint/15 px-3 py-2 font-semibold text-mint">{note}</p>}
         {err && <p className="mb-3 text-rose-glow">{err}</p>}
-        <label className="mb-1 block text-sm font-semibold text-white/80">Paper / printer type</label>
+        <label className="mb-1 block text-sm font-semibold text-content/80">Paper / printer type</label>
         <Select className="mb-3" ariaLabel="Paper type" value={format} onChange={setFormat} options={Object.entries(FORMATS).map(([k, f]) => ({ value: k, label: f.label }))} />
         <div className="mb-3 max-h-[42vh] overflow-auto rounded-2xl bg-white p-3">
           {bill ? <div className="mx-auto w-fit"><Receipt bill={bill} format={format} /></div> : <div className="py-8 text-center text-gray-500">Loading…</div>}
         </div>
-        <p className="mb-3 text-xs text-white/75">The next window lets you pick any connected printer (USB, network or Bluetooth) and, for a thermal printer, set margins to “None”.</p>
+        <p className="mb-3 text-xs text-content/75">The next window lets you pick any connected printer (USB, network or Bluetooth) and, for a thermal printer, set margins to “None”.</p>
         <button className="btn-primary" disabled={!bill} onClick={print}>🖨 Print</button>
       </Sheet>
       {open && bill && createPortal(<div id="print-area"><Receipt bill={bill} format={format} /></div>, document.body)}

@@ -9,7 +9,7 @@ export const Aurora = () => (
 export function LangToggle() {
   const { lang, setLang } = useT();
   return (
-    <button onClick={() => setLang(lang === 'en' ? 'ta' : 'en')} className="chip border-white/15 bg-white/[0.06] min-h-[44px] px-3 text-sm" aria-label="Language">
+    <button onClick={() => setLang(lang === 'en' ? 'ta' : 'en')} className="chip border-line/15 bg-tint/[0.06] min-h-[44px] px-3 text-sm" aria-label="Language">
       🌐 {lang === 'en' ? 'தமிழ்' : 'English'}
     </button>
   );
@@ -29,7 +29,7 @@ const BADGES = {
   CONFIRMED: 'bg-mint/15 border-mint/40 text-mint',
   DISPUTED: 'bg-rose-glow/15 border-rose-glow/50 text-rose-glow',
   VOID_REQUESTED: 'bg-sky-glow/15 border-sky-glow/50 text-sky-glow',
-  VOIDED: 'bg-white/5 border-white/15 text-white/70',
+  VOIDED: 'bg-tint/5 border-line/15 text-content/70',
 };
 const BADGE_ICON = { PENDING: '●', CONFIRMED: '✓', DISPUTED: '!', VOID_REQUESTED: '?', VOIDED: '✕' };
 const BADGE_KEY = { PENDING: 'pending', CONFIRMED: 'confirmed', DISPUTED: 'disputed', VOID_REQUESTED: 'voidReq', VOIDED: 'voided' };
@@ -92,12 +92,12 @@ export function Sheet({ open, onClose, title, children, footer, layer = 70 }) {
     <div data-sheet className="sheet-overlay fixed inset-x-0 flex items-end justify-center md:items-center" style={{ zIndex: layer, ...(viewport || {}) }} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : t('close')}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div ref={panel} className="sheet-dialog glass-strong relative flex w-full min-w-0 flex-col rounded-t-3xl md:max-w-md md:rounded-3xl">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/10 px-4 py-3 sm:px-5">
           {title && <h3 id={titleId} className="min-w-0 break-words text-lg font-bold leading-snug">{title}</h3>}
-          <button ref={closeButton} type="button" className="ml-auto min-h-[44px] shrink-0 rounded-xl bg-white/10 px-3 font-semibold" onClick={onClose}>{t('close')} ✕</button>
+          <button ref={closeButton} type="button" className="ml-auto min-h-[44px] shrink-0 rounded-xl bg-tint/10 px-3 font-semibold" onClick={onClose}>{t('close')} ✕</button>
         </div>
         <div className={`sheet-content min-h-0 overflow-y-auto px-4 pt-3 sm:px-5 ${footer ? 'pb-3' : 'pb-safe'}`}>{children}</div>
-        {footer && <div className="shrink-0 border-t border-white/10 px-4 pt-3 pb-safe sm:px-5">{footer}</div>}
+        {footer && <div className="shrink-0 border-t border-line/10 px-4 pt-3 pb-safe sm:px-5">{footer}</div>}
       </div>
     </div>, document.body
   );
@@ -127,7 +127,7 @@ export function MobileActions({ children }) {
 }
 
 export function Spinner() {
-  return <div className="h-10 w-10 rounded-full border-4 border-white/10 border-t-violet-400 animate-spin" />;
+  return <div className="h-10 w-10 rounded-full border-4 border-line/10 border-t-violet-400 animate-spin" />;
 }
 
 export function ErrorToast({ message, onDone }) {
@@ -167,7 +167,7 @@ export function PageHeader({ title, subtitle, children }) {
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm leading-snug text-white/75 sm:text-base">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-sm leading-snug text-content/75 sm:text-base">{subtitle}</p>}
       </div>
       {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
     </div>

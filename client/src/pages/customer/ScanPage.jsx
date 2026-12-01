@@ -23,7 +23,7 @@ export default function ScanPage() {
       <Aurora />
       <div className="glass rounded-4xl p-10 animate-rise">
         {err ? <><div className="text-5xl">🚫</div><p className="mt-4 text-lg font-semibold text-rose-glow">{err}</p></>
-          : <><div className="flex justify-center"><Spinner /></div><p className="mt-5 text-lg font-semibold text-white/90">{t('opening')}</p></>}
+          : <><div className="flex justify-center"><Spinner /></div><p className="mt-5 text-lg font-semibold text-content/90">{t('opening')}</p></>}
       </div>
     </div>
   );
