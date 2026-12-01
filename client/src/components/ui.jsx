@@ -42,7 +42,7 @@ export function StatusBadge({ status }) {
 // Shared dialogs follow the visible viewport, including the mobile keyboard.
 let openSheets = 0;
 let savedOverflow = '';
-export function Sheet({ open, onClose, title, children, layer = 70 }) {
+export function Sheet({ open, onClose, title, children, footer, layer = 70 }) {
   const { t } = useT();
   const titleId = useId();
   const panel = useRef(null);
@@ -96,7 +96,8 @@ export function Sheet({ open, onClose, title, children, layer = 70 }) {
           {title && <h3 id={titleId} className="min-w-0 break-words text-lg font-bold leading-snug">{title}</h3>}
           <button ref={closeButton} type="button" className="ml-auto min-h-[44px] shrink-0 rounded-xl bg-white/10 px-3 font-semibold" onClick={onClose}>{t('close')} ✕</button>
         </div>
-        <div className="sheet-content min-h-0 overflow-y-auto px-4 pt-4 pb-safe sm:px-5">{children}</div>
+        <div className={`sheet-content min-h-0 overflow-y-auto px-4 pt-3 sm:px-5 ${footer ? 'pb-3' : 'pb-safe'}`}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-white/10 px-4 pt-3 pb-safe sm:px-5">{footer}</div>}
       </div>
     </div>, document.body
   );
