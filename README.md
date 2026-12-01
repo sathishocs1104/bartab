@@ -61,8 +61,16 @@
 - Cancel a booking the customer never started; **change own PIN**.
 
 ### 🧑‍💼 Manager (PIN login)
+- **Dashboard**: Today / Yesterday / This week (Monday onward) / This month / custom dates, all in India time, plus a waiter filter. Paid sales use the recorded close time and Cash/UPI/Card payments; escaped and force-reset tabs are excluded. Sales comparisons use the preceding equal-day range, capped at the same elapsed time for the current period.
+- **Collections and live work**: paid bills, average bill, recorded party headcount (with missing-headcount count), escaped amount, hourly/daily sales chart and payment split. Open amounts, occupied tables, pending reviews/scans/payments, tabs open over two hours and stock availability show the current state independently of the selected historical date range.
+- **Waiter attribution**: the payment-closing audit identifies exactly one collector per bill. Manager/unknown collections remain in overall sales, displayed separately from waiter totals. Sessions handled counts sessions started in the range where the waiter seated the party or added orders; multiple waiters may handle one session. Action links open the matching session bill.
+- **Waiters**: create separate name/PIN logins, rename, reset PINs and enable/disable access. Changes revoke existing logins; order/audit history remains intact. Manager login opens the Dashboard.
 - **Tables & seats**: add a table or **add many** at once, edit name/seats, disable (never deleted).
-- **Menu & prices**: add / edit / hide / show items, search; price changes affect **new orders only** (old orders keep their snapshot).
+- **Menu & stock**: search by item/category/size, filter availability, and group serving sizes under one item. Each serving has its own price and stock switch. Use **All sizes off/on** for a whole item.
+- **Categories** (Menu → Categories): add, rename, or turn a category off/on. Menu editing uses a category dropdown; existing free-text categories are imported automatically.
+- **Waiter ordering**: category → item → serving size → quantity. Single-size items are selected automatically; multiple sizes require a choice. Menu changes update connected waiter screens immediately.
+- **Stock off** blocks new additions across all tables; it never deletes menu entries or existing orders. Items already added, including draft orders, retain their original name, serving size and price through customer confirmation and billing. Re-enabling a category preserves each serving's individual stock setting.
+- This is manual availability control, not an automatic quantity-based inventory counter. To update an existing local installation, run `npm -w server run db:push` before starting the app; Docker already applies the additive schema update at startup.
 - **Legacy disputes**: charge or void an existing disputed item, **reason required**. New customer rejections are cancelled directly and do not enter this queue.
 - **Sessions & bill history**: filter by table / status / date / *Escaped (unpaid)*; party layout (T1 + T2), party size, sponsor; **View bill** (receipt, items *not* on the bill, batches with who added what, payment method and amount); **🖨 Print**.
 - **Close** (record Cash/UPI/Card), **Customer escaped**, **Reset** a stuck tab (reason required), **Override verify** (customer phone lost; reason required).
@@ -99,14 +107,16 @@ cp server/.env.example server/.env
 npm run db:up        # PostgreSQL in Docker (port 5433)
 npm run db:setup     # schema + seed (wait ~10 s after db:up)
 npm run dev          # API :4100 + web :5173 (reachable from phones on the LAN)
-npm test             # 60 vitest/supertest tests (separate bartab_test DB)
+npm test             # 74 vitest/supertest tests (separate bartab_test DB)
 ```
 
-- Dev logins: waiter `Venky / 1234`, manager `Admin / 9999` (local only).
+- Dev manager login: `Admin / 9999` (local only, unless overridden by `MANAGER_NAME` / `MANAGER_PIN`). Create waiter logins under **Admin → Waiters**.
 - Open the staff app via the PC's **LAN address** (not `localhost`) so the QR points somewhere a phone can reach.
 - The waiter's phone is blocked from scanning customer QRs; for one-browser testing set `ALLOW_STAFF_SCAN=true` (already in `.env.example`; ignored in production).
 - Camera scanning needs **https** or `localhost`. Over plain LAN http, type the 6-digit code.
-- No tables are seeded: the manager adds them (**Admin → Tables**).
+- No tables or waiters are seeded: the manager adds them (**Admin → Tables / Waiters**).
+- Fresh installs include **135 demo servings across 17 categories**: spirits (30/60 ml), beers (labelled bottle sizes), cocktails/mocktails (glass), shots, wines, soft drinks and food (plate). These are editable example prices/sizes inspired by the reference menu images, not a real tariff.
+- To deliberately erase local data and reinstall the demo menu, run `npm run db:fresh`. This resets the database configured in `server/.env`, then creates the manager and menu. Ordinary `db:seed` / Docker restarts only fill an empty menu and preserve edits, stock settings and existing PINs.
 
 ---
 
@@ -120,8 +130,7 @@ npm test             # 60 vitest/supertest tests (separate bartab_test DB)
 | `COOKIE_SECURE` | `true` in production (device cookie must be Secure) |
 | `UPI_ID`, `UPI_NAME` | Bar's UPI id (shown to the **waiter** for UPI payments) and payee name |
 | `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_GSTIN` | Header of the printed bill |
-| `MANAGER_PIN`, `WAITER_PIN`, `MANAGER_NAME`, `WAITER_NAME` | Seed accounts (production refuses weak PINs; seed never overwrites a changed PIN) |
-| `SEED_SAMPLE_MENU` | `true` to seed a demo menu in production |
+| `MANAGER_PIN`, `MANAGER_NAME` | Initial manager account (production refuses weak PINs; seed never overwrites a changed PIN) |
 | `ALLOW_STAFF_SCAN` | Dev/demo only |
 
 ---
@@ -156,7 +165,9 @@ Signals only point the manager at something worth a look (nothing is blocked):
 ---
 
 ## Tests
-`npm test` runs 60 vitest + supertest tests against a throw-away `bartab_test` database: role separation, price snapshots, no-delete, status machine, billing totals, audit-row-per-mutation, seats/tables/menu management, multi-table parties, invites, scan-only verification, escaped customers, detection flags, printable bill, PIN change, and more.
+Set `BARTAB_TEST_DATABASE_URL` to use a separate test instance; the database name must end in `_test`. The test setup resets that database only.
+
+`npm test` runs 74 vitest + supertest tests against a throw-away `bartab_test` database: role separation, price snapshots, no-delete, status machine, billing totals, audit-row-per-mutation, seats/tables/menu management, multi-table parties, invites, scan-only verification, escaped customers, detection flags, printable bill, PIN change, and more.
 
 ---
 
@@ -165,8 +176,8 @@ One host, one https origin (cookies, sockets and the waiter's camera scan all ne
 
 1. Push to GitHub (`server/.env` is git-ignored).
 2. Render → **New → Blueprint** → select the repo (uses `render.yaml`: web service `easy-bar` + Postgres).
-3. Fill the prompted values: `UPI_ID`, `UPI_NAME`, `MANAGER_PIN`, `WAITER_PIN` (4-6 digits, not 1234/9999/0000). `JWT_SECRET` is generated; `COOKIE_SECURE=true` is preset. Optionally `BUSINESS_*` for the printed bill.
-4. First boot runs `prisma db push` + seed (creates the two staff accounts; the manager builds tables and menu in the app).
+3. Fill the prompted values: `UPI_ID`, `UPI_NAME`, `MANAGER_PIN` (4-6 digits, not 1234/9999/0000). `JWT_SECRET` is generated; `COOKIE_SECURE=true` is preset. Optionally `BUSINESS_*` for the printed bill.
+4. First boot runs `prisma db push` + seed (creates the manager account and demo menu; the manager adds waiters/tables and edits menu prices).
 5. Open `https://<service>.onrender.com/staff/login`.
 
 Plans in `render.yaml` are paid (always-on web, persistent DB): the free tiers sleep / expire. `db push` is non-destructive here (it aborts instead of dropping data); move to `prisma migrate` before production data matters.
@@ -205,5 +216,5 @@ Dockerfile, render.yaml, docker-compose.yml
 - Bill has **no GST/service-charge/discount/tip** calculation (the GSTIN is printed if set); the split is equal only.
 - Items still *pending* when the waiter closes the tab are simply **not billed**.
 - Detection **points, it does not prevent**: a patient accomplice on a fresh phone can still confirm fake items. SMS OTP on the booked mobile number would be the strongest fix (not built).
-- One waiter + one manager are seeded; there is no staff-management screen yet.
+- Waiter management supports create, rename, PIN reset and enable/disable; managers cannot be created or edited through the waiter page.
 - Printing uses the browser's print dialog (the browser cannot list printers itself).

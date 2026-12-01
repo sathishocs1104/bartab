@@ -7,7 +7,8 @@
     "start": "node --env-file=.env src/index.js",
     "db:push": "prisma db push --skip-generate && prisma generate",
     "db:seed": "node --env-file=.env prisma/seed.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:fresh": "prisma db push --force-reset --skip-generate && prisma generate && node --env-file=.env prisma/seed.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
@@ -19,5 +20,9 @@
     "socket.io": "^4.8.0",
     "zod": "^3.23.8"
   },
-  "devDependencies": { "prisma": "^5.22.0", "supertest": "^7.0.0", "vitest": "^2.1.0" }
+  "devDependencies": {
+    "prisma": "^5.22.0",
+    "supertest": "^7.0.0",
+    "vitest": "^2.1.0"
+  }
 }

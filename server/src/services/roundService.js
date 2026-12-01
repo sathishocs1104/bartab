@@ -3,6 +3,8 @@ import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
 import { audit } from './audit.js';
 
+import { lockMenu, menuLabel } from './menuService.js';
+
 const ACTIVE = ['OPEN', 'BILLING'];
 const TOKEN_TTL_MS = 3 * 60 * 60 * 1000;
 
@@ -26,17 +28,21 @@ export function addToRound(staff, bookingId, { menuItemId, qty }) {
     const booking = await loadBooking(tx, bookingId);
     const session = await bookingSession(tx, bookingId);
     if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session'); // rule 11
+    await lockMenu(tx);
     const menu = await tx.menuItem.findUnique({ where: { id: menuItemId } });
     if (!menu || !menu.active) throw new HttpError(404, 'Menu item not available');
+
+    const category = await tx.menuCategory.findUnique({ where: { name: menu.category } });
+    if (category && !category.active) throw new HttpError(409, 'This category is unavailable');
 
     let round = await tx.round.findFirst({ where: { bookingId, status: 'DRAFT' } });
     if (!round) round = await tx.round.create({ data: { tableId: booking.tableId, bookingId, createdByStaffId: staff.id } });
     const item = await tx.orderItem.create({
-      data: { roundId: round.id, menuItemId, nameSnapshot: menu.name, priceSnapshot: menu.price, qty, addedByStaffId: staff.id },
+      data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, qty, addedByStaffId: staff.id },
     });
     await audit(tx, {
       sessionId: session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'ITEM_ADDED',
-      data: { itemId: item.id, roundId: round.id, table: booking.table.name, seats: booking.seats, name: menu.name, price: menu.price, qty },
+      data: { itemId: item.id, roundId: round.id, table: booking.table.name, seats: booking.seats, name: menuLabel(menu), price: menu.price, qty },
     });
     return item;
   });

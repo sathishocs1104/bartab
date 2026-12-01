@@ -1,12 +1,13 @@
 import jwt from 'jsonwebtoken';
+import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { HttpError } from '../errors.js';
 
 export function signStaffToken(staff) {
-  return jwt.sign({ typ: 'staff', name: staff.name, role: staff.role }, config.jwtSecret, { subject: staff.id, expiresIn: '12h' });
+  return jwt.sign({ typ: 'staff', name: staff.name, role: staff.role, version: staff.tokenVersion ?? 0 }, config.jwtSecret, { subject: staff.id, expiresIn: '12h' });
 }
 
-export function requireStaff(req, _res, next) {
+export async function requireStaff(req, _res, next) {
   const h = req.headers.authorization || '';
   if (!h.startsWith('Bearer ')) {
     // A customer cookie on a staff route is a role violation, not just a missing login.
@@ -15,7 +16,9 @@ export function requireStaff(req, _res, next) {
   try {
     const p = jwt.verify(h.slice(7), config.jwtSecret);
     if (p.typ !== 'staff') throw new Error('bad type');
-    req.staff = { id: p.sub, name: p.name, role: p.role };
+    const staff = await prisma.staff.findUnique({ where: { id: p.sub } });
+    if (!staff?.active || staff.tokenVersion !== (p.version ?? 0)) throw new Error('account unavailable');
+    req.staff = { id: staff.id, name: staff.name, role: staff.role };
     next();
   } catch {
     next(new HttpError(401, 'Invalid or expired staff token'));

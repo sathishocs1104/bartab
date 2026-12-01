@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { HttpError, asyncHandler } from '../errors.js';
@@ -11,10 +12,64 @@ import { computeBill, totals, buildBillRounds } from '../services/billService.js
 import { fastConfirmCounts, flagsFor, repeatOwnerCounts, reportCounts, REPEAT_OWNER_MIN } from '../services/detectionService.js';
 import { layoutOf, tableNames } from '../services/layout.js';
 import * as tableService from '../services/tableService.js';
-import { publishSession, publishStaff } from '../socket/index.js';
+import { publishSession, publishStaff, publishMenu, publishWaiters } from '../socket/index.js';
+
+import { lockMenu, listCategories, requireCategory, checkDuplicate } from '../services/menuService.js';
+
+import { buildDashboard } from '../services/dashboardService.js';
 
 const router = Router();
 const reason = z.string().trim().min(1).max(300);
+
+router.get('/admin/dashboard', ...requireManager, asyncHandler(async (req, res) => {
+  const query = z.object({
+    period: z.enum(['today', 'yesterday', 'week', 'month', 'custom']).default('today'),
+    from: z.string().optional(), to: z.string().optional(), waiterId: z.string().min(1).optional(),
+  }).parse(req.query);
+  res.json(await buildDashboard(query));
+}));
+
+const waiterName = z.string().trim().min(1).max(40);
+const waiterPin = z.string().regex(/^\d{4,6}$/, 'PIN must contain 4–6 digits')
+  .refine((v) => !['0000', '1111', '1234', '9999', '123456', '000000'].includes(v), 'Choose a less obvious PIN');
+const waiterView = { id: true, name: true, active: true };
+
+router.get('/admin/waiters', ...requireManager, asyncHandler(async (_req, res) => {
+  res.json({ waiters: await prisma.staff.findMany({ where: { role: 'WAITER' }, select: waiterView, orderBy: { name: 'asc' } }) });
+}));
+router.post('/admin/waiters', ...requireManager, asyncHandler(async (req, res) => {
+  const { name, pin } = z.object({ name: waiterName, pin: waiterPin }).strict().parse(req.body);
+  const pinHash = await bcrypt.hash(pin, 10);
+  const waiter = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff-accounts'))`;
+    if (await tx.staff.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } })) throw new HttpError(409, 'Staff name already exists');
+    const row = await tx.staff.create({ data: { name, pinHash, role: 'WAITER' }, select: waiterView });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'WAITER_CREATED', data: { waiterId: row.id, name } });
+    return row;
+  });
+  publishWaiters();
+  res.status(201).json({ waiter });
+}));
+router.patch('/admin/waiters/:id', ...requireManager, asyncHandler(async (req, res) => {
+  const body = z.object({ name: waiterName.optional(), pin: waiterPin.optional(), active: z.boolean().optional() }).strict()
+    .refine((v) => Object.keys(v).length > 0, 'No changes supplied').parse(req.body);
+  const pinHash = body.pin ? await bcrypt.hash(body.pin, 10) : undefined;
+  const waiter = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff-accounts'))`;
+    const before = await tx.staff.findUnique({ where: { id: req.params.id } });
+    if (!before || before.role !== 'WAITER') throw new HttpError(404, 'Waiter not found');
+    if (body.name && await tx.staff.findFirst({ where: { id: { not: before.id }, name: { equals: body.name, mode: 'insensitive' } } })) throw new HttpError(409, 'Staff name already exists');
+    const row = await tx.staff.update({ where: { id: before.id }, data: {
+      ...(body.name !== undefined && { name: body.name }), ...(body.active !== undefined && { active: body.active }),
+      ...(pinHash && { pinHash }), tokenVersion: { increment: 1 },
+    }, select: waiterView });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'WAITER_UPDATED',
+      data: { waiterId: row.id, name: row.name, active: row.active, pinReset: !!pinHash } });
+    return row;
+  });
+  publishWaiters(waiter.id);
+  res.json({ waiter });
+}));
 
 router.get('/admin/disputes', ...requireManager, asyncHandler(async (_req, res) => {
   const rows = await prisma.orderItem.findMany({
@@ -65,20 +120,29 @@ router.post('/admin/sessions/:id/close', ...requireManager, asyncHandler(async (
   res.json({ ok: true });
 }));
 
-// Bill history: filter by table / status / date range.
+// Bill history: filter by waiter / table / status / India calendar date range.
 router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) => {
   const q = z.object({
+    sessionId: z.string().optional(),
     tableId: z.string().optional(),
+    waiterId: z.string().min(1).optional(),
     status: z.enum(['OPEN', 'BILLING', 'CLOSED', 'ACTIVE']).optional(),
     payment: z.enum(['ESCAPED']).optional(),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }).parse(req.query);
   const where = {};
+  if (q.sessionId) where.id = q.sessionId;
   if (q.tableId) where.tableId = q.tableId;
+  // A session belongs to a waiter who seated the party or added any of its orders.
+  if (q.waiterId) where.OR = [
+    { booking: { is: { createdByStaffId: q.waiterId } } },
+    { items: { some: { addedByStaffId: q.waiterId } } },
+  ];
+  if (q.from && q.to && q.from > q.to) throw new HttpError(400, 'From date must be on or before To date');
   if (q.payment) where.paymentMethod = q.payment;
   if (q.status) where.status = q.status === 'ACTIVE' ? { in: ['OPEN', 'BILLING'] } : q.status;
-  if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00`).getTime() + 86_400_000) }) };
+  if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00+05:30`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00+05:30`).getTime() + 86_400_000) }) };
   const rows = await prisma.session.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100, include: { table: true, booking: true, items: true, members: true } });
   const ids = rows.map((s) => s.id);
   const [fast, repeat, reports, names] = await Promise.all([fastConfirmCounts(ids), repeatOwnerCounts(14), reportCounts(ids), tableNames()]);
@@ -156,30 +220,84 @@ const menuBody = {
   name: z.string().trim().min(1).max(60),
   price: z.number().int().min(1).max(10_000_000), // paise
   category: z.string().trim().min(1).max(30),
+  size: z.string().trim().max(30).default(''),
 };
 
 router.get('/admin/menu', ...requireManager, asyncHandler(async (_req, res) => {
-  res.json({ menu: await prisma.menuItem.findMany({ orderBy: [{ category: 'asc' }, { name: 'asc' }] }) });
+  res.json({ categories: await listCategories(), menu: await prisma.menuItem.findMany({ orderBy: [{ category: 'asc' }, { name: 'asc' }, { size: 'asc' }] }) });
 }));
 
 router.post('/admin/menu', ...requireManager, asyncHandler(async (req, res) => {
   const body = z.object(menuBody).strict().parse(req.body);
   const item = await prisma.$transaction(async (tx) => {
+    await lockMenu(tx);
+    await requireCategory(tx, body.category);
+    await checkDuplicate(tx, body);
     const created = await tx.menuItem.create({ data: body });
     await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_ITEM_CREATED', data: { menuItemId: created.id, ...body } });
     return created;
   });
+  publishMenu();
   res.status(201).json({ id: item.id });
+}));
+
+router.post('/admin/menu/availability', ...requireManager, asyncHandler(async (req, res) => {
+  const { ids, active } = z.object({ ids: z.array(z.string().min(1)).min(1).max(100), active: z.boolean() }).strict().parse(req.body);
+  await prisma.$transaction(async (tx) => {
+    await lockMenu(tx);
+    const rows = await tx.menuItem.findMany({ where: { id: { in: ids } } });
+    if (rows.length !== new Set(ids).size) throw new HttpError(404, 'Menu item not found');
+    await tx.menuItem.updateMany({ where: { id: { in: ids } }, data: { active } });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_STOCK_UPDATED', data: { ids, active } });
+  });
+  publishMenu();
+  res.json({ ok: true });
 }));
 
 router.patch('/admin/menu/:id', ...requireManager, asyncHandler(async (req, res) => {
   const patch = z.object({ ...menuBody, active: z.boolean() }).partial().strict().parse(req.body);
   await prisma.$transaction(async (tx) => {
+    await lockMenu(tx);
     const before = await tx.menuItem.findUnique({ where: { id: req.params.id } });
     if (!before) throw new HttpError(404, 'Menu item not found');
+    if (patch.category) await requireCategory(tx, patch.category);
+    await checkDuplicate(tx, { ...before, ...patch }, before.id);
     await tx.menuItem.update({ where: { id: before.id }, data: patch });
-    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_ITEM_UPDATED', data: { menuItemId: before.id, from: { name: before.name, price: before.price, category: before.category, active: before.active }, patch } });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_ITEM_UPDATED', data: { menuItemId: before.id, from: { name: before.name, price: before.price, category: before.category, size: before.size, active: before.active }, patch } });
   });
+  publishMenu();
+  res.json({ ok: true });
+}));
+
+// Categories are managed separately; disabling one preserves every item and order.
+router.get('/admin/categories', ...requireManager, asyncHandler(async (_req, res) => {
+  res.json({ categories: await listCategories() });
+}));
+const categoryBody = z.object({ name: z.string().trim().min(1).max(30), active: z.boolean().optional() }).strict();
+router.post('/admin/categories', ...requireManager, asyncHandler(async (req, res) => {
+  const body = categoryBody.parse(req.body);
+  const row = await prisma.$transaction(async (tx) => {
+    await lockMenu(tx);
+    if (await tx.menuCategory.findFirst({ where: { name: { equals: body.name, mode: 'insensitive' } } })) throw new HttpError(409, 'Category already exists');
+    const created = await tx.menuCategory.create({ data: body });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_CATEGORY_CREATED', data: body });
+    return created;
+  });
+  publishMenu();
+  res.status(201).json({ id: row.id });
+}));
+router.patch('/admin/categories/:id', ...requireManager, asyncHandler(async (req, res) => {
+  const patch = categoryBody.partial().parse(req.body);
+  await prisma.$transaction(async (tx) => {
+    await lockMenu(tx);
+    const before = await tx.menuCategory.findUnique({ where: { id: req.params.id } });
+    if (!before) throw new HttpError(404, 'Category not found');
+    if (patch.name && await tx.menuCategory.findFirst({ where: { id: { not: before.id }, name: { equals: patch.name, mode: 'insensitive' } } })) throw new HttpError(409, 'Category already exists');
+    await tx.menuCategory.update({ where: { id: before.id }, data: patch });
+    if (patch.name) await tx.menuItem.updateMany({ where: { category: before.name }, data: { category: patch.name } });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_CATEGORY_UPDATED', data: { categoryId: before.id, from: before, patch } });
+  });
+  publishMenu();
   res.json({ ok: true });
 }));
 

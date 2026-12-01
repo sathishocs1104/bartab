@@ -86,6 +86,7 @@ export function disputeItem(member, itemId) {
 export function voidDecision(member, itemId, approve) {
   return prisma.$transaction(async (tx) => {
     const item = await loadItem(tx, itemId);
+    if (item.status !== 'VOID_REQUESTED') throw new HttpError(409, 'No cancellation request to decide');
     if (item.sessionId !== member.sessionId) throw new HttpError(404, 'Item not found');
     await transition(tx, item, approve ? 'VOIDED' : 'PREVIOUS', { role: 'OWNER', id: member.id });
   });

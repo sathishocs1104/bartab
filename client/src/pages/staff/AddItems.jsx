@@ -29,7 +29,8 @@ export default function AddItems() {
   const [err, setErr] = useState('');
   const [flash, setFlash] = useState('');
 
-  useEffect(() => { staffApi.get('/menu').then((r) => setMenu(r.menu)); }, []);
+  const loadMenu = useCallback(() => staffApi.get('/menu').then((r) => setMenu(r.menu)).catch((e) => setErr(e.message)), []);
+  useLive('menu:update', loadMenu);
   const load = useCallback(() => staffApi.get(`/staff/bookings/${bookingId}`).then(setData).catch((e) => setErr(e.message)), [bookingId]);
   useLive('tables:update', load); // fires on every change: customer scan, confirm, dispute, void...
 
@@ -44,7 +45,20 @@ export default function AddItems() {
   }, [data, qrToken, qrJoin]);
 
   const cats = useMemo(() => [...new Set(menu.map((m) => m.category))], [menu]);
-  const activeCat = cat || cats[0];
+  const activeCat = cats.includes(cat) ? cat : cats[0];
+  const products = useMemo(() => {
+    const groups = new Map();
+    for (const m of menu) {
+      const key = JSON.stringify([m.category, m.name]);
+      if (!groups.has(key)) groups.set(key, { ...m, variants: [] });
+      groups.get(key).variants.push(m);
+    }
+    return [...groups.values()];
+  }, [menu]);
+  const servings = pick ? menu.filter((m) => m.name === pick.name && m.category === pick.category) : [];
+  const selected = pick ? menu.find((m) => m.id === pick.id) : null;
+  const selectedLabel = selected ? [selected.name, selected.size].filter(Boolean).join(' · ') : '';
+
   const tab = data?.tab;
   const billing = tab?.session.status === 'BILLING';
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
@@ -56,10 +70,11 @@ export default function AddItems() {
 
   // Only menuItemId + qty are ever sent. Prices are decided by the server.
   const add = () => run(async () => {
-    if (qty >= 10 && !window.confirm(`Add ${qty} × ${pick.name}? That is a big quantity.`)) return;
-    await staffApi.post(`/staff/bookings/${bookingId}/items`, { menuItemId: pick.id, qty });
+    if (!selected) throw new Error('This serving is now out of stock. Choose another size.');
+    if (qty >= 10 && !window.confirm(`Add ${qty} × ${selectedLabel}? That is a big quantity.`)) return;
+    await staffApi.post(`/staff/bookings/${bookingId}/items`, { menuItemId: selected.id, qty });
     navigator.vibrate?.(40);
-    setFlash(`Added ${qty} × ${pick.name}`); setTimeout(() => setFlash(''), 1500);
+    setFlash(`Added ${qty} × ${selectedLabel}`); setTimeout(() => setFlash(''), 1500);
     setPick(null); setQty(1); await load();
   });
   const send = () => run(async () => {
@@ -104,17 +119,17 @@ export default function AddItems() {
         ))}
       </div>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
-        {menu.filter((m) => (q.trim() ? m.name.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => (
-          <button key={m.id} disabled={!canAdd} onClick={() => { setPick(m); setQty(1); }} className="glass flex min-h-[72px] w-full items-center gap-3 rounded-2xl p-3 text-left transition active:scale-[.98] disabled:opacity-40">
+        {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => (
+          <button key={m.id} disabled={!canAdd} onClick={() => { setPick({ ...m, id: m.variants.length === 1 ? m.variants[0].id : null }); setQty(1); }} className="glass flex min-h-[72px] w-full items-center gap-3 rounded-2xl p-3 text-left transition active:scale-[.98] disabled:opacity-40">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-3xl">{iconFor(m.name)}</span>
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 block break-words text-base font-semibold leading-tight">{m.name}</span>
-              <span className="block font-bold text-cyan-200">{rupees(m.price)}</span>
+              <span className="block font-bold text-cyan-200">{m.variants.length > 1 ? `From ${rupees(Math.min(...m.variants.map((v) => v.price)))} · ${m.variants.length} sizes` : `${m.size || 'Standard'} · ${rupees(m.price)}`}</span>
             </span>
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-2xl font-bold">+</span>
           </button>
         ))}
-        {menu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-white/75 sm:col-span-2 xl:col-span-3">The menu is empty. Ask the manager to add items.</div>}
+        {menu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-white/75 sm:col-span-2 xl:col-span-3">No items are in stock. Ask the manager to update availability.</div>}
       </div>
     </div>
   );
@@ -250,13 +265,19 @@ export default function AddItems() {
       <Sheet open={!!pick} onClose={() => setPick(null)} title={pick && `${iconFor(pick.name)} ${pick.name}`}>
         {pick && (
           <div className="space-y-5">
+            <div>
+              <p className="mb-2 font-semibold">Choose serving size</p>
+              <div className="grid grid-cols-2 gap-2">{servings.map((m) => <button key={m.id} disabled={busy} onClick={() => setPick(m)} aria-pressed={selected?.id === m.id} className={`min-h-[64px] rounded-2xl border p-3 text-left ${selected?.id === m.id ? 'border-mint bg-mint/15' : 'border-white/15 bg-white/5'}`}><span className="block font-bold">{m.size || 'Standard serving'}</span><span>{rupees(m.price)}</span></button>)}</div>
+              {!servings.length && <p className="text-rose-glow">This item is now out of stock.</p>}
+              {!selected && servings.length > 0 && <p className="mt-2 text-sm text-white/70">Select an available size to continue.</p>}
+            </div>
             <div className="flex items-center justify-between gap-4">
               <button className="btn-ghost !w-20 !text-3xl" onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
               <div className="text-6xl font-black">{qty}</div>
               <button className="btn-ghost !w-20 !text-3xl" onClick={() => setQty((q) => Math.min(50, q + 1))}>+</button>
             </div>
-            <div className="text-center text-white/75">{rupees(pick.price)} each · menu price</div>
-            <button className="btn-primary" disabled={busy || !canAdd} onClick={add}>{canAdd ? `Add ${qty} to order` : 'Offline'}</button>
+            <div className="text-center text-white/75">{selected ? `${rupees(selected.price)} each · ${rupees(selected.price * qty)} total` : 'Choose a size above'}</div>
+            <button className="btn-primary" disabled={busy || !canAdd || !selected} onClick={add}>{canAdd ? `Add ${qty} to order` : 'Offline'}</button>
           </div>
         )}
       </Sheet>

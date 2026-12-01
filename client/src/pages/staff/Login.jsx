@@ -12,7 +12,7 @@ export default function Login() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (staff) return <Navigate to={staff.role === 'MANAGER' ? '/admin/disputes' : '/staff'} replace />;
+  if (staff) return <Navigate to={staff.role === 'MANAGER' ? '/admin/dashboard' : '/staff'} replace />;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -20,7 +20,7 @@ export default function Login() {
     try {
       const r = await staffApi.post('/staff/login', { name: name.trim(), pin });
       login({ token: r.token, staff: r.staff });
-      nav(r.staff.role === 'MANAGER' ? '/admin/disputes' : '/staff', { replace: true });
+      nav(r.staff.role === 'MANAGER' ? '/admin/dashboard' : '/staff', { replace: true });
     } catch (e2) { setErr(e2.message); setPin(''); }
     setBusy(false);
   };

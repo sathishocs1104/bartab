@@ -34,7 +34,7 @@ export function UndoToasts({ queued, undo }) {
   const keys = Object.keys(queued);
   if (!keys.length) return null;
   return (
-    <div className="fixed inset-x-0 bottom-[calc(var(--mobile-actions-height,100px)+12px)] lg:bottom-6 z-[60] pointer-events-none max-h-[35dvh] overflow-y-auto flex flex-col items-center gap-2 px-4">
+    <div className="fixed inset-x-0 bottom-[calc(var(--mobile-actions-height,100px)+12px)] lg:bottom-6 z-[90] pointer-events-none max-h-[35dvh] overflow-y-auto flex flex-col items-center gap-2 px-4">
       {keys.map((k) => (
         <div key={k} className="glass-strong pointer-events-auto relative w-full max-w-md overflow-hidden rounded-2xl animate-rise">
           <div className="flex items-center gap-3 pl-4 pr-2 py-2">

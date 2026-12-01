@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import ChangePin from './ChangePin.jsx';
 import { useStaff } from './StaffContext.jsx';
-import { Aurora, OfflineBanner } from './ui.jsx';
+import { Aurora, OfflineBanner, Sheet } from './ui.jsx';
 
 const NAV = {
   WAITER: [{ to: '/staff', end: true, icon: '🪑', label: 'Tables' }],
   MANAGER: [
-    { to: '/admin/disputes', icon: '⚖️', label: 'Disputes' },
+    { to: '/admin/dashboard', icon: '📊', label: 'Dashboard' },
+    { to: '/admin/waiters', icon: '🧑‍🍳', label: 'Waiters' },
     { to: '/admin/tables', icon: '🪑', label: 'Tables' },
     { to: '/admin/menu', icon: '🍽️', label: 'Menu' },
     { to: '/admin/sessions', icon: '🧾', label: 'Sessions' },
@@ -37,6 +38,8 @@ export default function StaffShell() {
   }, [socket]);
   const openAlert = (ev) => { setBillAlerts((a) => a.filter((x) => x.sessionId !== ev.sessionId)); nav(staff.role === 'MANAGER' ? '/admin/sessions' : `/staff/booking/${ev.bookingId}`); };
   const [pinOpen, setPinOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const mobileMain = new Set(['/admin/dashboard', '/admin/tables', '/admin/menu', '/admin/sessions']);
   const items = NAV[staff.role];
   const link = ({ isActive }) =>
     `flex min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-0.5 lg:gap-3 rounded-2xl px-1 py-2 lg:px-4 lg:py-3 text-[11px] lg:text-base font-semibold transition ${isActive ? 'bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]' : 'text-white/75 hover:text-white'}`;
@@ -44,6 +47,13 @@ export default function StaffShell() {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
       <Aurora />
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <div className="space-y-3">
+          {items.filter((n) => !mobileMain.has(n.to)).map((n) => <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)} className="btn-ghost">{n.icon} {n.label}</NavLink>)}
+          <button className="btn-ghost" onClick={() => { setMoreOpen(false); setPinOpen(true); }}>🔑 Change PIN</button>
+          <button className="btn-danger" onClick={() => { setMoreOpen(false); logout(); }}>🚪 Logout</button>
+        </div>
+      </Sheet>
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
       <aside className="glass-strong fixed inset-x-2 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-0.5 rounded-3xl p-1.5 lg:static lg:m-4 lg:flex-col lg:gap-1 lg:rounded-4xl lg:p-4 lg:h-[calc(100vh-2rem)] lg:sticky lg:top-4">
         <div className="hidden lg:flex items-center gap-3 px-2 pb-6">
@@ -54,12 +64,13 @@ export default function StaffShell() {
           </div>
         </div>
         {items.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className={link}>
-            <span className="text-xl lg:text-2xl">{n.icon}</span><span className="max-w-full truncate">{n.label}</span>
+          <NavLink key={n.to} to={n.to} end={n.end} className={(state) => `${link(state)} ${staff.role === 'MANAGER' && !mobileMain.has(n.to) ? 'hidden lg:flex' : ''}`}>
+            <span className="text-xl lg:text-2xl">{n.icon}</span><span className="max-w-full truncate"><span className="lg:hidden">{n.label === 'Dashboard' ? 'Home' : n.label}</span><span className="hidden lg:inline">{n.label}</span></span>
           </NavLink>
         ))}
+        {staff.role === 'MANAGER' && <button onClick={() => setMoreOpen(true)} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-semibold text-white/75 lg:hidden"><span className="text-xl">☰</span><span>More</span></button>}
         <button onClick={() => setPinOpen(true)} className="hidden lg:flex lg:mt-auto items-center gap-3 rounded-2xl px-4 py-3 text-base font-semibold text-white/75 hover:text-white"><span className="text-2xl">🔑</span>Change PIN</button>
-        <button onClick={logout} className="flex min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-0.5 lg:gap-3 rounded-2xl px-1 py-2 lg:px-4 lg:py-3 text-[11px] lg:text-base font-semibold text-white/75 hover:text-rose-glow">
+        <button onClick={logout} className={`${staff.role === 'MANAGER' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-0.5 lg:gap-3 rounded-2xl px-1 py-2 lg:px-4 lg:py-3 text-[11px] lg:text-base font-semibold text-white/75 hover:text-rose-glow`}>
           <span className="text-xl lg:text-2xl">🚪</span><span className="max-w-full truncate">Logout</span>
         </button>
       </aside>

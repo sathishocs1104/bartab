@@ -25,12 +25,8 @@ services:
         sync: false
       - key: MANAGER_PIN       # 4-6 digits, not 1234/9999/0000
         sync: false
-      - key: WAITER_PIN
-        sync: false
       - key: MANAGER_NAME
         value: Admin
-      - key: WAITER_NAME
-        value: Venky
 
 databases:
   - name: bartab-db

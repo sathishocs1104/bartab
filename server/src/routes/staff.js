@@ -31,7 +31,7 @@ router.post('/staff/login', asyncHandler(async (req, res) => {
   if (process.env.NODE_ENV !== 'test') throttle(`${req.ip}:${name.toLowerCase()}`);
   const staff = await prisma.staff.findUnique({ where: { name } });
   // Same error for unknown name / wrong PIN.
-  if (!staff || !(await bcrypt.compare(pin, staff.pinHash))) throw new HttpError(401, 'Wrong name or PIN');
+  if (!staff?.active || !(await bcrypt.compare(pin, staff.pinHash))) throw new HttpError(401, 'Wrong name or PIN');
   res.cookie('staffDevice', '1', { httpOnly: true, secure: config.cookieSecure, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 365, path: '/' });
   res.json({ token: signStaffToken(staff), staff: { id: staff.id, name: staff.name, role: staff.role } });
 }));
@@ -53,7 +53,8 @@ router.post('/staff/change-pin', requireStaff, asyncHandler(async (req, res) => 
 }));
 
 router.get('/menu', requireStaff, asyncHandler(async (_req, res) => {
-  const menu = await prisma.menuItem.findMany({ where: { active: true }, orderBy: [{ category: 'asc' }, { name: 'asc' }] });
+  const disabled = await prisma.menuCategory.findMany({ where: { active: false }, select: { name: true } });
+  const menu = await prisma.menuItem.findMany({ where: { active: true, category: { notIn: disabled.map((c) => c.name) } }, orderBy: [{ category: 'asc' }, { name: 'asc' }] });
   res.json({ menu });
 }));
 

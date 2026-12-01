@@ -1,5 +1,5 @@
 import RoundBill from '../../components/RoundBill.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { layoutLabel, rupees, timeOf } from '../../lib/format.js';
@@ -8,17 +8,29 @@ import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 import PrintBill from '../../components/PrintBill.jsx';
 import Select from '../../components/Select.jsx';
 
+// Match the bar's India calendar day, including before 05:30 UTC.
+const today = () => {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const value = (type) => parts.find((p) => p.type === type).value;
+  return `${value('year')}-${value('month')}-${value('day')}`;
+};
+
 const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-white/10 text-white/70' };
 
 const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Batch confirmed within seconds' };
 
 export default function Sessions() {
+  const [initial] = useState(() => new URLSearchParams(window.location.search));
+  const sessionId = initial.get('sessionId') || '';
   const [rows, setRows] = useState(null);
   const [tables, setTables] = useState([]);
+  const [waiters, setWaiters] = useState([]);
+  const [fWaiter, setFWaiter] = useState(() => initial.get('waiterId') || '');
+  const requestId = useRef(0);
   const [fTable, setFTable] = useState('');
   const [fStatus, setFStatus] = useState('');
-  const [fFrom, setFFrom] = useState('');
-  const [fTo, setFTo] = useState('');
+  const [fFrom, setFFrom] = useState(() => sessionId ? '' : (initial.get('from') ?? today()));
+  const [fTo, setFTo] = useState(() => sessionId ? '' : (initial.get('to') ?? today()));
   const [detail, setDetail] = useState(null);
   const [esc, setEsc] = useState(null);
   const [printId, setPrintId] = useState(null);
@@ -29,14 +41,20 @@ export default function Sessions() {
   const [busy, setBusy] = useState(false);
 
   const load = () => {
-    const qs = new URLSearchParams(Object.entries({ tableId: fTable, status: fStatus === 'ESCAPED' ? '' : fStatus, payment: fStatus === 'ESCAPED' ? 'ESCAPED' : '', from: fFrom, to: fTo }).filter(([, v]) => v)).toString();
-    staffApi.get(`/admin/sessions${qs ? `?${qs}` : ''}`).then((r) => setRows(r.sessions)).catch(() => {});
+    const id = ++requestId.current;
+    const qs = new URLSearchParams(Object.entries({ sessionId, waiterId: fWaiter, tableId: fTable, status: fStatus === 'ESCAPED' ? '' : fStatus, payment: fStatus === 'ESCAPED' ? 'ESCAPED' : '', from: fFrom, to: fTo }).filter(([, v]) => v)).toString();
+    staffApi.get(`/admin/sessions${qs ? `?${qs}` : ''}`).then((r) => { if (id === requestId.current) setRows(r.sessions); }).catch((e) => { if (id === requestId.current) setErr(e.message); });
   };
   useEffect(() => { staffApi.get('/admin/tables').then((r) => setTables(r.tables)).catch(() => {}); }, []);
+  useLive('waiters:update', () => staffApi.get('/admin/waiters').then((r) => setWaiters(r.waiters)).catch((e) => setErr(e.message)));
   useLive('tables:update', load);
-  useEffect(() => { load(); }, [fTable, fStatus, fFrom, fTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [fWaiter, fTable, fStatus, fFrom, fTo]); // eslint-disable-line react-hooks/exhaustive-deps
   const overrideVerify = (b) => { const reason = window.prompt('Reason (e.g. customer phone lost). The waiter normally verifies by scanning the customer code.'); if (reason && reason.trim().length >= 3) staffApi.post(`/admin/rounds/${b.id}/verify`, { reason: reason.trim() }).then(() => openBill(detail.session)).catch((e) => setErr(e.message)); };
   const openBill = (s) => staffApi.get(`/admin/sessions/${s.id}/bill`).then(setDetail).catch((e) => setErr(e.message));
+
+  useEffect(() => {
+    if (sessionId) staffApi.get(`/admin/sessions/${sessionId}/bill`).then(setDetail).catch((e) => setErr(e.message));
+  }, [sessionId]);
 
   const [paying, setPaying] = useState(null);
   const markEscaped = () => staffApi.post(`/admin/sessions/${esc.id}/escaped`, { reason: escReason.trim() }).then(() => { setEsc(null); load(); }).catch((e) => setErr(e.message));
@@ -52,7 +70,9 @@ export default function Sessions() {
     <div className="space-y-8">
       <section>
         <PageHeader title="Sessions" subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)." />
-        <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4">
+        {sessionId && <Link to="/admin/dashboard" className="mb-4 inline-block text-cyan-200 underline">← Dashboard</Link>}
+        <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-5">
+          <Select ariaLabel="Waiter" value={fWaiter} onChange={setFWaiter} options={[{ value: '', label: 'All waiters' }, ...waiters.map((w) => ({ value: w.id, label: w.name + (w.active ? '' : ' (disabled)') }))]} />
           <Select ariaLabel="Table" value={fTable} onChange={setFTable} placeholder="All tables" options={[{ value: '', label: 'All tables' }, ...tables.map((t) => ({ value: t.id, label: t.name }))]} />
           <Select ariaLabel="Status" value={fStatus} onChange={setFStatus} options={[{ value: '', label: 'Any status' }, { value: 'ACTIVE', label: 'Active' }, { value: 'CLOSED', label: 'Closed (history)' }, { value: 'ESCAPED', label: 'Escaped (unpaid)' }]} />
           <input className="input !text-base" type="date" aria-label="From" value={fFrom} onChange={(e) => setFFrom(e.target.value)} />
@@ -86,7 +106,7 @@ export default function Sessions() {
               </div>
             </div>
           ))}
-          {rows?.length === 0 && <div className="text-white/75">No sessions yet.</div>}
+          {rows?.length === 0 && <div className="text-white/75">No sessions match these filters.</div>}
         </div>
       </section>
 

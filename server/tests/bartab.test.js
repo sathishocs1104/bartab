@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
+import { execFileSync } from 'node:child_process';
+import { buildDashboard, dashboardRange } from '../src/services/dashboardService.js';
+import { MENU, CATEGORIES } from '../prisma/menuData.js';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +21,7 @@ async function reset() {
   await prisma.booking.deleteMany();
   await prisma.table.deleteMany();
   await prisma.menuItem.deleteMany();
+  await prisma.menuCategory.deleteMany();
   await prisma.staff.deleteMany();
   table = await prisma.table.create({ data: { name: 'T1', seats: 6 } });
   menu = await prisma.menuItem.create({ data: { name: 'Beer', price: 25000, category: 'Beer' } });
@@ -982,5 +986,239 @@ describe('waiter can generate the bill too', () => {
     await verifyAll(owner);
     await post(managerToken, `/api/staff/sessions/${session.id}/request-bill`).expect(200);
     expect((await prisma.auditLog.findFirst({ where: { action: 'BILL_REQUESTED' } })).actorType).toBe('MANAGER');
+  });
+});
+
+describe('menu categories, serving sizes and stock', () => {
+  const patch = (url, body) => request(app).patch(url).set(auth(managerToken)).send(body);
+
+  it('disabling stock blocks new orders but preserves existing sized orders and their bill', async () => {
+    await post(managerToken, '/api/admin/categories', { name: 'Whiskey' }).expect(201);
+    const created = await post(managerToken, '/api/admin/menu', { name: 'House Whiskey', category: 'Whiskey', size: '60 ml', price: 18000 }).expect(201);
+    const id = created.body.id;
+    const ordered = await addDraft({ menuItemId: id, qty: 2 }).expect(201);
+    await patch(`/api/admin/menu/${id}`, { active: false, price: 22000, name: 'Renamed Whiskey', size: '90 ml' }).expect(200);
+    await addDraft({ menuItemId: id, qty: 1 }).expect(404);
+    const available = (await request(app).get('/api/menu').set(auth(waiterToken))).body.menu;
+    expect(available.some((m) => m.id === id)).toBe(false);
+    const stored = await prisma.orderItem.findUnique({ where: { id: ordered.body.id } });
+    expect(stored).toMatchObject({ nameSnapshot: 'House Whiskey · 60 ml', priceSnapshot: 18000, qty: 2 });
+    const owner = device();
+    const sent = (await sendRound().expect(200)).body;
+    await owner.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
+    await verifyAll(owner);
+    const bill = (await owner.get('/api/session/bill').expect(200)).body;
+    expect(bill.total).toBe(36000);
+    expect(bill.lines[0]).toMatchObject({ name: 'House Whiskey · 60 ml', qty: 2, price: 18000 });
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    const session = await prisma.session.findFirst();
+    await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
+    expect((await prisma.session.findUnique({ where: { id: session.id } })).paidTotal).toBe(36000);
+    expect(await prisma.menuItem.findUnique({ where: { id } })).not.toBeNull();
+    await patch(`/api/admin/menu/${id}`, { active: true }).expect(200);
+    expect((await request(app).get('/api/menu').set(auth(waiterToken))).body.menu.find((m) => m.id === id)).toMatchObject({ size: '90 ml', price: 22000 });
+  });
+
+  it('categories import legacy items, rename together, disable without changing individual stock', async () => {
+    const rows = (await request(app).get('/api/admin/categories').set(auth(managerToken)).expect(200)).body.categories;
+    const category = rows.find((c) => c.name === 'Beer');
+    expect(category).toBeTruthy();
+    await patch(`/api/admin/categories/${category.id}`, { name: 'Beers', active: false }).expect(200);
+    expect((await prisma.menuItem.findUnique({ where: { id: menu.id } })).category).toBe('Beers');
+    expect((await request(app).get('/api/menu').set(auth(waiterToken))).body.menu).toHaveLength(0);
+    await addDraft().expect(409);
+    await patch(`/api/admin/menu/${menu.id}`, { active: false }).expect(200);
+    await patch(`/api/admin/categories/${category.id}`, { active: true }).expect(200);
+    await addDraft().expect(404);
+    await patch(`/api/admin/menu/${menu.id}`, { active: true }).expect(200);
+    await addDraft().expect(201);
+  });
+
+  it('validates categories and duplicate servings; stock changes are manager-only', async () => {
+    await post(managerToken, '/api/admin/categories', { name: 'Rum' }).expect(201);
+    await post(managerToken, '/api/admin/categories', { name: 'rum' }).expect(409);
+    const body = { name: 'House Rum', category: 'Rum', size: '30 ml', price: 10000 };
+    const first = (await post(managerToken, '/api/admin/menu', body).expect(201)).body.id;
+    const second = (await post(managerToken, '/api/admin/menu', { ...body, size: '60 ml' }).expect(201)).body.id;
+    await post(managerToken, '/api/admin/menu', { ...body, name: 'house rum' }).expect(409);
+    await post(managerToken, '/api/admin/menu', { ...body, category: 'Not a category' }).expect(400);
+    await patch(`/api/admin/menu/${second}`, { size: '30 ml' }).expect(409);
+    await post(waiterToken, '/api/admin/menu/availability', { ids: [first], active: false }).expect(403);
+    await post(managerToken, '/api/admin/menu/availability', { ids: [first, second], active: false }).expect(200);
+    await addDraft({ menuItemId: first, qty: 1 }).expect(404);
+    await addDraft({ menuItemId: second, qty: 1 }).expect(404);
+    await post(managerToken, '/api/admin/menu/availability', { ids: [first, 'missing'], active: true }).expect(404);
+    expect((await prisma.menuItem.findUnique({ where: { id: first } })).active).toBe(false);
+    await post(managerToken, '/api/admin/menu/availability', { ids: [first, second], active: true }).expect(200);
+    await addDraft({ menuItemId: second, qty: 1 }).expect(201);
+  });
+});
+
+describe('manager waiter management', () => {
+  const patch = (id, body, token = managerToken) => request(app).patch(`/api/admin/waiters/${id}`).set(auth(token)).send(body);
+  it('manager creates a waiter login; credentials are hashed and never returned or audited', async () => {
+    await post(waiterToken, '/api/admin/waiters', { name: 'New Waiter', pin: '7351' }).expect(403);
+    await post(managerToken, '/api/admin/waiters', { name: 'New Waiter', pin: '1234' }).expect(400);
+    await post(managerToken, '/api/admin/waiters', { name: 'New Waiter', pin: '7351', role: 'MANAGER' }).expect(400);
+    const result = await post(managerToken, '/api/admin/waiters', { name: 'New Waiter', pin: '7351' }).expect(201);
+    expect(result.body.waiter).toMatchObject({ name: 'New Waiter', active: true });
+    expect(result.body.waiter.pinHash).toBeUndefined();
+    const row = await prisma.staff.findUnique({ where: { id: result.body.waiter.id } });
+    expect(row.role).toBe('WAITER');
+    expect(await bcrypt.compare('7351', row.pinHash)).toBe(true);
+    await request(app).post('/api/staff/login').send({ name: 'New Waiter', pin: '7351' }).expect(200);
+    await post(managerToken, '/api/admin/waiters', { name: 'new waiter', pin: '7351' }).expect(409);
+    const list = (await request(app).get('/api/admin/waiters').set(auth(managerToken)).expect(200)).body.waiters;
+    expect(list.some((w) => w.name === 'Boss')).toBe(false);
+    expect(JSON.stringify(list)).not.toContain('pinHash');
+    const logs = await prisma.auditLog.findMany({ where: { action: 'WAITER_CREATED' } });
+    expect(JSON.stringify(logs)).not.toContain('7351');
+    expect(JSON.stringify(logs)).not.toContain(row.pinHash);
+  });
+  it('disabling or resetting a waiter revokes old tokens; enabling needs a fresh login', async () => {
+    const waiter = await prisma.staff.findFirst({ where: { role: 'WAITER' } });
+    await patch(waiter.id, { active: false }).expect(200);
+    await request(app).get('/api/menu').set(auth(waiterToken)).expect(401);
+    await request(app).post('/api/staff/login').send({ name: 'Ravi', pin: '1234' }).expect(401);
+    await patch(waiter.id, { active: true }).expect(200);
+    await request(app).get('/api/menu').set(auth(waiterToken)).expect(401);
+    const login = await request(app).post('/api/staff/login').send({ name: 'Ravi', pin: '1234' }).expect(200);
+    await patch(waiter.id, { pin: '7351' }).expect(200);
+    await request(app).get('/api/menu').set(auth(login.body.token)).expect(401);
+    await request(app).post('/api/staff/login').send({ name: 'Ravi', pin: '1234' }).expect(401);
+    await request(app).post('/api/staff/login').send({ name: 'Ravi', pin: '7351' }).expect(200);
+    const manager = await prisma.staff.findFirst({ where: { role: 'MANAGER' } });
+    await patch(manager.id, { active: false }).expect(404);
+    await patch(waiter.id, { name: 'Boss' }).expect(409);
+    await patch(waiter.id, { role: 'MANAGER' }).expect(400);
+  });
+});
+
+describe('fresh-install demo menu', () => {
+  it('seeds clear serving sizes and only a manager; repeated seed preserves edits and PINs', async () => {
+    await prisma.menuItem.deleteMany();
+    await prisma.menuCategory.deleteMany();
+    await prisma.staff.deleteMany();
+    const seed = () => execFileSync(process.execPath, ['prisma/seed.js'], {
+      env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL, MANAGER_NAME: 'Demo Manager', MANAGER_PIN: '7351' },
+      stdio: 'pipe',
+    });
+    seed();
+    expect(await prisma.menuItem.count()).toBe(MENU.length);
+    expect(await prisma.menuCategory.count()).toBe(CATEGORIES.length);
+    expect(await prisma.staff.count({ where: { role: 'WAITER' } })).toBe(0);
+    expect(await prisma.staff.count({ where: { role: 'MANAGER' } })).toBe(1);
+    expect(MENU.every((m) => m.size && Number.isInteger(m.price) && m.price > 0)).toBe(true);
+    expect(new Set(MENU.map((m) => `${m.category}|${m.name}|${m.size}`)).size).toBe(MENU.length);
+    const first = await prisma.menuItem.findFirst();
+    await prisma.menuItem.update({ where: { id: first.id }, data: { price: 12345, active: false } });
+    const manager = await prisma.staff.findFirst();
+    const changed = await bcrypt.hash('8264', 4);
+    await prisma.staff.update({ where: { id: manager.id }, data: { pinHash: changed } });
+    seed();
+    expect(await prisma.menuItem.count()).toBe(MENU.length);
+    expect(await prisma.menuItem.findUnique({ where: { id: first.id } })).toMatchObject({ price: 12345, active: false });
+    expect((await prisma.staff.findUnique({ where: { id: manager.id } })).pinHash).toBe(changed);
+  });
+});
+
+describe('session history filters', () => {
+  const history = (query) => request(app).get('/api/admin/sessions').query(query).set(auth(managerToken));
+  it('filters by seating or ordering waiter, including disabled waiters, together with table/status', async () => {
+    const { session, item } = await openTab();
+    const seatingWaiter = await prisma.staff.findFirst({ where: { role: 'WAITER' } });
+    const other = await prisma.staff.create({ data: { name: 'Second waiter', role: 'WAITER', pinHash: 'unused', active: false } });
+    await prisma.orderItem.update({ where: { id: item.id }, data: { addedByStaffId: other.id } });
+    for (const waiterId of [seatingWaiter.id, other.id]) {
+      const res = await history({ waiterId, tableId: table.id, status: 'ACTIVE' }).expect(200);
+      expect(res.body.sessions.map((s) => s.id)).toEqual([session.id]);
+    }
+    expect((await history({ waiterId: other.id, status: 'CLOSED' }).expect(200)).body.sessions).toEqual([]);
+    expect((await history({ waiterId: other.id, tableId: 'missing' }).expect(200)).body.sessions).toEqual([]);
+    expect((await history({ waiterId: 'missing' }).expect(200)).body.sessions).toEqual([]);
+    expect((await history({}).expect(200)).body.sessions).toHaveLength(1);
+  });
+  it('includes the full India calendar day and rejects reversed ranges', async () => {
+    const { session } = await openTab();
+    for (const [at, count] of [
+      ['2026-11-30T18:29:59.999Z', 0],
+      ['2026-11-30T18:30:00.000Z', 1],
+      ['2026-12-01T18:29:59.999Z', 1],
+      ['2026-12-01T18:30:00.000Z', 0],
+    ]) {
+      await prisma.session.update({ where: { id: session.id }, data: { createdAt: new Date(at) } });
+      expect((await history({ from: '2026-12-01', to: '2026-12-01' }).expect(200)).body.sessions).toHaveLength(count);
+    }
+    await history({ from: '2026-12-02', to: '2026-12-01' }).expect(400);
+  });
+});
+
+describe('manager dashboard', () => {
+  const now = new Date('2026-12-01T06:30:00Z'); // noon IST
+  it('uses India presets and comparable elapsed periods, validating custom dates', () => {
+    const today = dashboardRange({ period: 'today' }, now);
+    expect(today.start.toISOString()).toBe('2026-11-30T18:30:00.000Z');
+    expect(today.previousEnd.toISOString()).toBe('2026-11-30T06:30:00.000Z');
+    expect(dashboardRange({ period: 'yesterday' }, now).from).toBe('2026-11-30');
+    expect(dashboardRange({ period: 'week' }, now).from).toBe('2026-11-30');
+    expect(dashboardRange({ period: 'month' }, now).from).toBe('2026-12-01');
+    const range = dashboardRange({ period: 'custom', from: '2026-11-01', to: '2026-11-30' }, now);
+    expect(range.days).toBe(30);
+    expect(range.end.toISOString()).toBe('2026-11-30T18:30:00.000Z');
+    for (const dates of [{ from: '2026-02-30', to: '2026-03-01' }, { from: '2026-12-02', to: '2026-12-02' }, { from: '2026-11-30', to: '2026-11-01' }, { from: '2024-01-01', to: '2026-11-30' }]) {
+      expect(() => dashboardRange({ period: 'custom', ...dates }, now)).toThrow();
+    }
+  });
+  it('counts collections once by collector/closed date, keeps live amounts separate, and excludes resets/escaped from sales', async () => {
+    const waiter = await prisma.staff.findFirst({ where: { role: 'WAITER' } });
+    const manager = await prisma.staff.findFirst({ where: { role: 'MANAGER' } });
+    const second = await prisma.staff.create({ data: { name: 'Other waiter', role: 'WAITER', pinHash: 'unused' } });
+    let n = 0;
+    const make = async ({ amount, method = 'CASH', at = '2026-12-01T04:30:00Z', collector = waiter, ...extra }) => {
+      const row = await prisma.session.create({ data: {
+        tableId: table.id, ownerDeviceId: 'dashboard-' + ++n, status: 'CLOSED',
+        createdAt: new Date('2026-11-28T04:30:00Z'), closedAt: new Date(at),
+        paymentMethod: method, paidTotal: amount, ...extra,
+      } });
+      if (collector) await prisma.auditLog.create({ data: { sessionId: row.id, actorType: collector.role === 'WAITER' ? 'STAFF' : 'MANAGER', actorId: collector.id, action: 'SESSION_CLOSED', data: { paidTotal: amount } } });
+      return row;
+    };
+    await prisma.booking.update({ where: { id: booking }, data: { partySize: 3, status: 'CLOSED' } });
+    const first = await make({ amount: 10000, bookingId: booking });
+    await make({ amount: 20000, method: 'UPI', collector: second });
+    await make({ amount: 30000, method: 'CARD', collector: manager });
+    await make({ amount: 4000, method: 'CASH', collector: null }); // legacy unassigned
+    await make({ amount: 0, method: 'ESCAPED', unpaidTotal: 40000 });
+    await make({ amount: null, method: null, collector: null }); // manager reset
+    await make({ amount: 5000, at: '2026-11-30T04:30:00Z' });
+    await make({ amount: 99999, at: '2026-11-30T07:30:00Z' }); // previous day after comparison cutoff
+    await prisma.orderItem.create({ data: { sessionId: first.id, menuItemId: menu.id, nameSnapshot: 'Beer', priceSnapshot: 10000, qty: 1, addedByStaffId: second.id, status: 'CONFIRMED' } });
+    const live = await prisma.session.create({ data: { tableId: table.id, ownerDeviceId: 'live', status: 'BILLING', createdAt: new Date('2026-11-29T04:30:00Z') } });
+    await prisma.orderItem.createMany({ data: [
+      { sessionId: live.id, menuItemId: menu.id, nameSnapshot: 'Beer', priceSnapshot: 7000, qty: 2, addedByStaffId: waiter.id, status: 'CONFIRMED' },
+      { sessionId: live.id, menuItemId: menu.id, nameSnapshot: 'Beer', priceSnapshot: 8000, qty: 1, addedByStaffId: waiter.id, status: 'PENDING' },
+    ] });
+    await prisma.menuItem.update({ where: { id: menu.id }, data: { active: false } });
+    const result = await buildDashboard({ period: 'today' }, now);
+    expect(result.summary).toMatchObject({ sales: 64000, previousSales: 5000, bills: 4, average: 16000, customers: 3, missingHeadcounts: 3, unpaid: 40000, openAmount: 14000, openTabs: 1 });
+    expect(result.chart.reduce((sum, b) => sum + b.amount, 0)).toBe(64000);
+    expect(result.payments.map((p) => p.amount)).toEqual([14000, 20000, 30000]);
+    expect(result.otherCollections).toBe(34000);
+    expect(result.waiters.find((w) => w.id === waiter.id).amount).toBe(10000);
+    expect(result.waiters.find((w) => w.id === second.id).amount).toBe(20000);
+    expect(result.stock.count).toBe(1);
+    expect(result.actions.map((a) => a.kind)).toEqual(expect.arrayContaining(['CONFIRM', 'PAYMENT', 'LONG_OPEN']));
+    const filtered = await buildDashboard({ period: 'today', waiterId: second.id }, now);
+    expect(filtered.summary.sales).toBe(20000); // not the bill whose order this waiter entered
+    expect(filtered.summary.openTabs).toBe(0);
+    expect(filtered.waiters).toHaveLength(1);
+  });
+  it('requires manager access and returns zero-safe empty dashboard data', async () => {
+    await request(app).get('/api/admin/dashboard').set(auth(waiterToken)).expect(403);
+    await request(app).get('/api/admin/dashboard').expect(401);
+    const res = await request(app).get('/api/admin/dashboard').set(auth(managerToken)).expect(200);
+    expect(res.body.summary).toMatchObject({ sales: 0, bills: 0, average: 0, customers: 0, changePercent: null });
+    expect(res.body.chart).toHaveLength(24);
+    await request(app).get('/api/admin/dashboard?period=custom&from=bad&to=bad').set(auth(managerToken)).expect(400);
   });
 });

@@ -12,13 +12,15 @@ export function initSocket(httpServer) {
   io = new Server(httpServer, config.prod ? {} : { cors: { origin: true, credentials: true } });
 
   // Authenticate every connection: JWT for staff, device cookie for customers.
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (token) {
       try {
         const p = jwt.verify(token, config.jwtSecret);
         if (p.typ !== 'staff') throw new Error();
-        socket.data.viewer = { kind: 'staff', id: p.sub, role: p.role };
+        const staff = await prisma.staff.findUnique({ where: { id: p.sub } });
+        if (!staff?.active || staff.tokenVersion !== (p.version ?? 0)) throw new Error();
+        socket.data.viewer = { kind: 'staff', id: staff.id, role: staff.role };
         return next();
       } catch {
         return next(new Error('unauthorized'));
@@ -36,6 +38,7 @@ export function initSocket(httpServer) {
     const v = socket.data.viewer;
     if (v.kind === 'staff') {
       socket.join('staff');
+      socket.join(`staff:${v.id}`);
       if (v.role === 'MANAGER') socket.join('managers');
       socket.on('watch', async ({ sessionId } = {}) => {
         if (typeof sessionId !== 'string') return;
@@ -98,4 +101,16 @@ export async function notifyBillRequested(sessionId) {
   const s = await prisma.session.findUnique({ where: { id: sessionId }, include: { table: true, booking: true } });
   if (!s) return;
   io.to('staff').emit('bill:requested', { sessionId: s.id, bookingId: s.bookingId, table: s.table.name, seats: s.booking?.seats ?? [], customerName: s.booking?.customerName ?? null });
+}
+
+export function publishMenu() {
+  io?.to('staff').emit('menu:update');
+}
+
+export function publishWaiters(staffId) {
+  if (staffId) {
+    io?.to(`staff:${staffId}`).emit('staff:revoked');
+    io?.in(`staff:${staffId}`).disconnectSockets(true);
+  }
+  io?.to('managers').emit('waiters:update');
 }

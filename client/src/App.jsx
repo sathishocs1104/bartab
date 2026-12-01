@@ -12,7 +12,10 @@ import Tables from './pages/staff/Tables.jsx';
 import AddItems from './pages/staff/AddItems.jsx';
 import Disputes from './pages/admin/Disputes.jsx';
 import ManageTables from './pages/admin/ManageTables.jsx';
+import ManageCategories from './pages/admin/ManageCategories.jsx';
+import ManageWaiters from './pages/admin/ManageWaiters.jsx';
 import ManageMenu from './pages/admin/ManageMenu.jsx';
+import Dashboard from './pages/admin/Dashboard.jsx';
 import Sessions from './pages/admin/Sessions.jsx';
 import AuditLog from './pages/admin/AuditLog.jsx';
 
@@ -38,7 +41,10 @@ export default function App() {
           <Route path="/staff/booking/:bookingId" element={<RequireStaff role="WAITER"><AddItems /></RequireStaff>} />
           <Route path="/admin/disputes" element={<RequireStaff role="MANAGER"><Disputes /></RequireStaff>} />
           <Route path="/admin/tables" element={<RequireStaff role="MANAGER"><ManageTables /></RequireStaff>} />
+          <Route path="/admin/categories" element={<RequireStaff role="MANAGER"><ManageCategories /></RequireStaff>} />
+          <Route path="/admin/waiters" element={<RequireStaff role="MANAGER"><ManageWaiters /></RequireStaff>} />
           <Route path="/admin/menu" element={<RequireStaff role="MANAGER"><ManageMenu /></RequireStaff>} />
+          <Route path="/admin/dashboard" element={<RequireStaff role="MANAGER"><Dashboard /></RequireStaff>} />
           <Route path="/admin/sessions" element={<RequireStaff role="MANAGER"><Sessions /></RequireStaff>} />
           <Route path="/admin/audit" element={<RequireStaff role="MANAGER"><AuditLog /></RequireStaff>} />
         </Route>
