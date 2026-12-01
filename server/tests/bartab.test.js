@@ -274,7 +274,7 @@ describe('sessions & membership', () => {
     await owner.post(`/api/members/${pending[0].id}/approve`).send({}).expect(200);
     await guest.post('/api/session/request-bill').send({}).expect(403);
     await guest.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
-    expect((await guest.get('/api/session/current')).body.tab.rounds[0].ackCode).toBe(null); // only the owner sees it
+    expect((await guest.get('/api/session/current')).body.tab.rounds[0].ackCode).toBe((await owner.get('/api/session/current')).body.tab.rounds[0].ackCode);
   });
 
   it('owner denies a join request without closing the shared tab; denied guest loses access', async () => {
@@ -707,6 +707,7 @@ describe('customer page shows what the waiter entered; smart join by owner invit
     const gtab = (await guest.get('/api/session/current')).body.tab;
     expect(gtab.pending).toBe(true);
     expect(gtab.items).toBeUndefined();
+    expect(gtab.rounds).toBeUndefined();
     await guest.post('/api/items/confirm-all').send({}).expect(403);
     await guest.post('/api/session/request-bill').send({}).expect(403);
     await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
@@ -730,6 +731,27 @@ describe('customer page shows what the waiter entered; smart join by owner invit
     await device().post(`/api/j/${inv.token}/scan`).send({}).expect(410);
     await device().post('/api/j/bogus/scan').send({}).expect(404);
     await post(waiterToken, `/api/j/${inv.token}/scan`).expect(403); // staff JWT
+  });
+
+  it('approved invited friends can confirm, reject and show verification codes', async () => {
+    const { owner, item } = await openTab();
+    const guest = device();
+    const inv = (await owner.post('/api/session/invite').send({}).expect(200)).body;
+    await guest.post(`/api/j/${inv.token}/scan`).send({}).expect(200);
+    const pending = (await owner.get('/api/session/current')).body.tab.pendingMembers[0];
+    await owner.post(`/api/members/${pending.id}/approve`).send({}).expect(200);
+
+    await guest.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    const round = (await guest.get('/api/session/current')).body.tab.rounds[0];
+    expect(round.ackCode).toMatch(/^\d{6}$/);
+    await post(waiterToken, '/api/staff/rounds/ack', { code: round.ackCode, roundId: round.id }).expect(200);
+    expect((await guest.get('/api/session/current')).body.tab.rounds[0].ackCode).toBeNull();
+
+    const [rejectedId] = await moreItems(owner);
+    await guest.post(`/api/items/${rejectedId}/dispute`).send({}).expect(200);
+    const tab = (await guest.get('/api/session/current')).body.tab;
+    expect(tab.items.find((i) => i.id === rejectedId).status).toBe('DISPUTED');
+    expect(tab.rounds[1].ackCode).toMatch(/^\d{6}$/);
   });
 
   it('a pending guest scanning the invite still needs owner approval', async () => {

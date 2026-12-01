@@ -149,7 +149,7 @@ export default function TabPage() {
                   <span>{t('round')} {r.n}</span><span>· {timeOf(r.claimedAt)}</span>
                   {r.ackedAt && <span className="chip border-mint/40 bg-mint/10 text-mint normal-case tracking-normal">✓ {t('verified')}</span>}
                 </div>
-                {me.isOwner && allDone && r.ackCode && <div className="rounded-2xl bg-mint/15 px-3 py-2 text-sm font-semibold text-mint">✓ {t('codeReady')}</div>}
+                {allDone && r.ackCode && <div className="rounded-2xl bg-mint/15 px-3 py-2 text-sm font-semibold text-mint">✓ {t('codeReady')}</div>}
                 {list.map((item) => (
                   <ItemCard
                     key={item.id}

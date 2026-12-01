@@ -93,7 +93,7 @@ export function viewTab(data, viewer) {
     // What the waiter entered when seating the party, shown so the customer can check it (full number for the owner only).
     booking: { name: session.booking?.customerName ?? null, phone: me.isOwner ? session.booking?.customerPhone ?? null : maskPhone(session.booking?.customerPhone) },
     activity: buildActivity(data, me.id),
-    rounds: roundsView(data, me.isOwner), // only the owner ever sees the code that the waiter verifies
+    rounds: roundsView(data, true), // all approved customers can show the waiter verification code
     items: session.items.map((i) => publicItem(i, data)),
     totals: totals(session.items),
   };
