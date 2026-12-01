@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { readyCustomerRounds } from '../../lib/customerRounds.js';
 import { api } from '../../lib/api.js';
 import { rupees, timeOf } from '../../lib/format.js';
 import { useT } from '../../lib/i18n.jsx';
@@ -52,6 +53,8 @@ export default function TabPage() {
   const [invite, setInvite] = useState(null);
   const [dismissed, setDismissed] = useState(() => new Set());
   const [showCode, setShowCode] = useState(false);
+  const [confirming, setConfirming] = useState({});
+  const inFlight = useRef(new Set());
   const { queued, queue, undo } = useUndoable(setErr);
 
   // Bill requested (by the owner) -> everyone is taken to the overall bill. Only on the transition, so "Back to tab" still works.
@@ -62,26 +65,19 @@ export default function TabPage() {
     prevStatus.current = status;
   }, [status, nav]);
 
-  const seenRounds = useRef({ sessionId: null, rounds: new Map() });
+  const seenRounds = useRef({ sessionId: null, ids: new Set() });
   useEffect(() => {
-    if (!tab || tab.pending || tab.session.status !== 'OPEN') return;
-    const previous = seenRounds.current.sessionId === tab.session.id ? seenRounds.current.rounds : new Map();
-    const next = new Map();
-    let shouldOpen = false;
-    for (const round of tab.rounds) {
-      if (!round.ackCode || round.ackedAt) continue;
-      const ready = !tab.items.some((item) => item.roundId === round.id && item.status === 'PENDING');
-      next.set(round.id, ready);
-      // Open on arrival and again when review finishes, including changes made by friends.
-      if (!previous.has(round.id) || (!previous.get(round.id) && ready)) shouldOpen = true;
-    }
-    seenRounds.current = { sessionId: tab.session.id, rounds: next };
+    const ready = readyCustomerRounds(tab);
+    const previous = seenRounds.current.sessionId === tab?.session?.id ? seenRounds.current.ids : new Set();
+    const shouldOpen = ready.some((round) => !previous.has(round.id));
+    seenRounds.current = { sessionId: tab?.session?.id, ids: new Set(ready.map((round) => round.id)) };
+    // Open only after the server confirms review is complete, including friends' decisions.
     if (shouldOpen) {
       setOrderTab('current');
       setReview(false);
       setInvite(null);
       setShowCode(true);
-    } else if (!next.size) setShowCode(false);
+    } else if (!ready.length) setShowCode(false);
   }, [tab]);
 
   if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><Spinner /></div>;
@@ -93,15 +89,24 @@ export default function TabPage() {
   const sorted = [...items].sort((a, b) => ORDER[a.status] - ORDER[b.status] || new Date(a.createdAt) - new Date(b.createdAt));
   const pending = items.filter((i) => i.status === 'PENDING');
   const reject = (item) => queue(item.id, { label: item.name, kind: 'dispute' }, () => api.post(`/items/${item.id}/dispute`));
-  const confirm = (item) => queue(item.id, { label: item.name, kind: 'confirm' }, () => api.post(`/items/${item.id}/confirm`));
-  const confirmAll = () => queue('all', { label: `${t('confirmAll')} (${pending.length})`, kind: 'confirm' }, () => api.post('/items/confirm-all'));
+  const submitConfirmation = async (key, url) => {
+    if (inFlight.current.has(key) || inFlight.current.has('all') || (key === 'all' && inFlight.current.size)) return;
+    inFlight.current.add(key);
+    setConfirming((current) => ({ ...current, [key]: true }));
+    try { await api.post(url); } catch (e) { setErr(e.message); }
+    finally {
+      inFlight.current.delete(key);
+      setConfirming((current) => { const next = { ...current }; delete next[key]; return next; });
+    }
+  };
+  const confirm = (item) => submitConfirmation(item.id, `/items/${item.id}/confirm`);
+  const confirmAll = () => submitConfirmation('all', '/items/confirm-all');
   const decideVoid = (item, approve) => api.post(`/items/${item.id}/void-decision`, { approve }).catch((e) => setErr(e.message));
   const approveMember = (id) => api.post(`/members/${id}/approve`).catch((e) => setErr(e.message));
   const denyMember = (id) => api.post(`/members/${id}/deny`).catch((e) => setErr(e.message));
   const needsVerification = session.awaitingScanCount > 0 || tab.rounds.some((r) => !r.ackedAt);
   const billing = session.status === 'BILLING';
-  // Keep every undelivered round reachable, with review actions inside the code sheet.
-  const codeRounds = [...tab.rounds].reverse().filter((r) => r.ackCode && !r.ackedAt);
+  const codeRounds = readyCustomerRounds(tab);
   const alerts = (tab.activity || []).filter((a) => !a.mine && ['JOINED', 'VOID_ASK'].includes(a.type) && Date.now() - new Date(a.at) < 120_000 && !dismissed.has(a.id));
   const actText = (a) => t(`a_${a.type}`, { by: a.by, n: String(a.n ?? ''), name: a.name ?? '' });
   const newestRound = tab.rounds[tab.rounds.length - 1]?.id;
@@ -112,7 +117,7 @@ export default function TabPage() {
     if (billing) return <Link to="/bill" className="btn-primary">🧾 {t('viewBill')}</Link>;
     if (pending.length > 0) return (
       <div className="space-y-2">
-        <button className="btn-green" disabled={Object.keys(queued).length > 0} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
+        <button className="btn-green" disabled={Object.keys(queued).length > 0 || Object.keys(confirming).length > 0} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
         <p className="px-2 text-center text-xs text-white/80">{t('confirmAllHint')}</p>
       </div>
     );
@@ -177,7 +182,7 @@ export default function TabPage() {
                     key={item.id}
                     item={item}
                     me={me}
-                    queued={queued[item.id]?.kind || (queued.all && item.status === 'PENDING' ? 'confirm' : undefined)}
+                    queued={queued[item.id]?.kind || ((confirming[item.id] || confirming.all) && item.status === 'PENDING' ? 'confirm' : undefined)}
                     onConfirm={() => confirm(item)}
                     onDispute={() => reject(item)}
                     onVoid={(a) => decideVoid(item, a)}
@@ -224,19 +229,24 @@ export default function TabPage() {
       <Sheet open={showCode && codeRounds.length > 0} onClose={() => setShowCode(false)} title={t('showWaiter')}>
         <div className="space-y-4">
           {codeRounds.map((r) => {
-            const roundPending = items.filter((i) => i.roundId === r.id && i.status === 'PENDING');
             const label = `${t('round')} ${r.n}`;
-            const labelImage = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="24"><rect width="60" height="24" fill="white"/><text x="30" y="16" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="bold">${label}</text></svg>`);
+            // Excavate a small centre area; render the label in HTML so the loaded
+            // Sora / Tamil fonts stay crisp instead of tiny text inside an SVG image.
+            const labelImage = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="88" height="36"><rect width="88" height="36" fill="white"/></svg>');
             return <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-center">
-              <div className="mb-3 font-semibold">{label}</div>
-              <div className="qr-frame"><QRCodeSVG value={r.ackCode} size={240} level="H" marginSize={4} title={label} imageSettings={{ src: labelImage, width: 60, height: 24, excavate: true }} /></div>
+              <div className="mb-4 font-display text-xl font-extrabold text-violet-200">{label}</div>
+              <div className="qr-frame">
+                <div className="relative">
+                  <QRCodeSVG value={r.ackCode} size={256} level="H" minVersion={4} marginSize={4} title={label} imageSettings={{ src: labelImage, width: 88, height: 36, excavate: true }} />
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                    <div className="flex items-center justify-center bg-white p-[2px]" style={{ width: '34.375%', height: '14.0625%' }}>
+                      <span className={`flex h-full w-full items-center justify-center whitespace-nowrap rounded-md border border-violet-200 bg-violet-50 font-display font-extrabold leading-none text-violet-800 ${r.n > 99 ? 'text-xs' : 'text-sm'}`}>{label}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div className="mt-3 text-4xl font-black tracking-[.15em]">{r.ackCode}</div>
-              <p className="mt-3 text-sm text-white/80">{t(roundPending.length ? 'reviewBeforeScan' : 'showWaiterBody')}</p>
-              {roundPending.length > 0 && <div className="mt-4 space-y-3 text-left">
-                {roundPending.map((item) => <ItemCard key={item.id} item={item} me={me}
-                  queued={queued[item.id]?.kind || (queued.all ? 'confirm' : undefined)}
-                  onConfirm={() => confirm(item)} onDispute={() => reject(item)} />)}
-              </div>}
+              <p className="mt-3 text-sm text-white/80">{t('showWaiterBody')}</p>
             </div>;
           })}
         </div>
@@ -254,7 +264,7 @@ export default function TabPage() {
         </ul>
         <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
         <p className="mb-3 rounded-2xl bg-white/[0.07] px-3 py-2 text-center text-sm text-white/90">🔒 {t('trustLine')}</p>
-        <button className="btn-green" onClick={() => { setReview(false); confirmAll(); }}>✓ {pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</button>
+        <button className="btn-green" disabled={Object.keys(confirming).length > 0 || Object.keys(queued).length > 0} onClick={() => { setReview(false); confirmAll(); }}>✓ {pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</button>
       </Sheet>
 
       <Sheet open={!!invite} onClose={() => setInvite(null)} title={`👥 ${t('invite')}`}>

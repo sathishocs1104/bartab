@@ -154,13 +154,10 @@ export default function Tables() {
                 options={tables.filter((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0).map((t) => ({ value: t.id, label: t.name, hint: `${freeSeatsOf(t).length} free` }))} />
             )}
 
-            <details className="rounded-2xl bg-white/[0.05] px-3">
-              <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold">＋ Customer details (optional)</summary>
-              <div className="space-y-2 pb-3">
-                <input className="input !min-h-[44px] !text-base" aria-label="Customer name" placeholder="Customer name" value={name} onChange={(e) => setName(e.target.value)} />
-                <input className="input !min-h-[44px] !text-base" aria-label="Mobile number" placeholder="Mobile number" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-              </div>
-            </details>
+            <div className="space-y-2">
+              <input className="input !min-h-[44px] !text-base" aria-label="Customer name (optional)" placeholder="Customer name (optional)" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+              <input className="input !min-h-[44px] !text-base" aria-label="Mobile number (optional)" placeholder="Mobile number (optional)" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </div>
           </div>
         )}
       </Sheet>
