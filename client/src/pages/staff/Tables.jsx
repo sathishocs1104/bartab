@@ -18,6 +18,8 @@ export default function Tables() {
   const [partySize, setPartySize] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const normalizedPhone = phone.trim().replace(/[\s-]/g, '');
+  const validPhone = /^\+?\d{7,15}$/.test(normalizedPhone);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -51,6 +53,8 @@ export default function Tables() {
   const takenSeats = (t) => t.bookings.flatMap((b) => b.seats);
 
   const seatGuests = async () => {
+    if (busy || !pickedCount) return;
+    if (!validPhone) { setErr('Enter a valid customer mobile number'); return; }
     setBusy(true);
     try {
       const used = groups.filter((g) => g.seats.length);
@@ -60,7 +64,7 @@ export default function Tables() {
         extraTables: rest.length ? rest : undefined,
         partySize: partySize ? Number(partySize) : undefined,
         customerName: name.trim() || undefined,
-        customerPhone: phone.trim() || undefined,
+        customerPhone: normalizedPhone,
       });
       nav(`/staff/booking/${r.id}`);
     } catch (e) { setErr(e.message); }
@@ -119,8 +123,8 @@ export default function Tables() {
       </div>
 
       <Sheet open={!!seating} onClose={() => setSeating(null)} title="Seat guests"
-        footer={<button className="btn-primary !min-h-[48px] !py-2 !text-base" disabled={busy || !pickedCount} onClick={seatGuests}>
-          {busy ? 'Seating…' : pickedCount ? `Seat guests · ${pickedCount} seat${pickedCount > 1 ? 's' : ''}` : 'Pick seats to continue'}
+        footer={<button className="btn-primary !min-h-[48px] !py-2 !text-base" disabled={busy || !pickedCount || !validPhone} onClick={seatGuests}>
+          {busy ? 'Seating…' : !pickedCount ? 'Pick seats to continue' : !validPhone ? 'Enter mobile number to continue' : pickedCount ? `Seat guests · ${pickedCount} seat${pickedCount > 1 ? 's' : ''}` : 'Pick seats to continue'}
         </button>}>
         {seating && (
           <div className="space-y-2">
@@ -163,8 +167,9 @@ export default function Tables() {
               </div>
               <div className="relative">
                 <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-accent" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10 5h4M11 18h2" /></svg></span>
-                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Mobile number (optional)" placeholder="Mobile number (optional)" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Mobile number (required)" placeholder="Mobile number (required)" type="tel" inputMode="tel" autoComplete="tel" required aria-describedby="booking-phone-help" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
+              <p id="booking-phone-help" className="px-1 text-xs text-content/70">Mobile number is required. Include country code for international numbers.</p>
             </div>
           </div>
         )}

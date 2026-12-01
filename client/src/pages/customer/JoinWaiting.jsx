@@ -1,3 +1,4 @@
+import { ThemeIconToggle } from '../../components/ThemeContext.jsx';
 import { Navigate } from 'react-router-dom';
 import { useT } from '../../lib/i18n.jsx';
 import { useTab } from '../../components/CustomerContext.jsx';
@@ -14,7 +15,7 @@ export default function JoinWaiting() {
       <div className="glass w-full max-w-sm rounded-4xl p-8">
         <h1 className="text-2xl font-black">{t('joinEnded')}</h1>
         <p className="mt-3 text-content/80">{t('joinEndedBody')}</p>
-        <div className="mt-5"><LangToggle /></div>
+        <div className="mt-5"><div className="flex items-center justify-center gap-2"><ThemeIconToggle /><LangToggle /></div></div>
       </div>
     </div>
   );
@@ -33,7 +34,7 @@ export default function JoinWaiting() {
         <h1 className="mt-6 text-2xl font-black">{t('waitingTitle')}</h1>
         <p className="mt-2 text-content/80">{tab.host ? `${t('waitingFor')} ${tab.host} ${t('toApprove')}.` : t('waitingBody')}</p>
         {tab.host && <p className="mt-1 text-sm text-content/70">{t('waitingBody')}</p>}
-        <div className="mt-6 flex flex-col items-center gap-1"><LangToggle /><ReportButton className="mt-2" /></div>
+        <div className="mt-6 flex flex-col items-center gap-1"><div className="flex items-center justify-center gap-2"><ThemeIconToggle /><LangToggle /></div><ReportButton className="mt-2" /></div>
       </div>
     </div>
   );

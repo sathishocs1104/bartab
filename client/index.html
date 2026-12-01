@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#f5f7fc" />
     <meta name="color-scheme" content="light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,7 +11,8 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍸</text></svg>" />
     <script>
       try {
-        const theme = location.pathname.startsWith('/admin/') && localStorage.getItem('bt_manager_theme') === 'dark' ? 'dark' : 'light';
+        const portal = /^\/admin(?:\/|$)/.test(location.pathname) ? 'manager' : /^\/staff(?:\/|$)/.test(location.pathname) ? 'waiter' : 'customer';
+        const theme = localStorage.getItem(`bt_${portal}_theme`) === 'dark' ? 'dark' : 'light';
         document.documentElement.dataset.theme = theme;
         document.documentElement.style.colorScheme = theme;
         document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#06070f' : '#f5f7fc';

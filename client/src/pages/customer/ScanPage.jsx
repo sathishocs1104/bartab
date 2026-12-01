@@ -1,3 +1,4 @@
+import { ThemeIconToggle } from '../../components/ThemeContext.jsx';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -20,7 +21,7 @@ export default function ScanPage() {
 
   return (
     <div className="grid min-h-screen place-items-center px-6 text-center">
-      <Aurora />
+      <Aurora /><div className="absolute right-4 top-[max(1rem,var(--safe-t))]"><ThemeIconToggle /></div>
       <div className="glass rounded-4xl p-10 animate-rise">
         {err ? <><div className="text-5xl">🚫</div><p className="mt-4 text-lg font-semibold text-rose-glow">{err}</p></>
           : <><div className="flex justify-center"><Spinner /></div><p className="mt-5 text-lg font-semibold text-content/90">{t('opening')}</p></>}

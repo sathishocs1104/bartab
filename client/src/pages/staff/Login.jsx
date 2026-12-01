@@ -1,3 +1,4 @@
+import { ThemeIconToggle } from '../../components/ThemeContext.jsx';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
@@ -26,11 +27,11 @@ export default function Login() {
   };
 
   return (
-    <div className="grid min-h-screen place-items-center px-5">
-      <Aurora />
+    <div className="login-page grid place-items-center px-5">
+      <Aurora /><div className="absolute right-4 top-[max(1rem,var(--safe-t))]"><ThemeIconToggle /></div>
       <form onSubmit={submit} className="glass w-full max-w-sm space-y-4 rounded-4xl p-7 animate-rise">
         <div className="text-center">
-          <div className="text-6xl">🍸</div>
+          <div className="login-brand text-6xl">🍸</div>
           <h1 className="mt-2 text-3xl font-black gradient-text">Easy Bar Staff</h1>
           <p className="text-sm text-content/70">Sign in with your name and PIN</p>
         </div>

@@ -266,3 +266,18 @@ h1 { font-weight: 700; }
     border-color: #a78bdb;
   }
 }
+
+/* Short keyboard viewports retain a scrollable form and reachable dialog actions. */
+.login-page { min-height: var(--visible-height, 100dvh); padding-block: 4.5rem 1.5rem; }
+.sheet-content { flex: 1 1 auto; scroll-padding-block: 12px; touch-action: pan-y; }
+.sheet-content input, .sheet-content textarea, .sheet-content select { scroll-margin-block: 12px; }
+.sheet-short .sheet-dialog { height: 100%; }
+.sheet-short .sheet-heading { padding-block: 4px; }
+.sheet-short .sheet-content { padding-top: 8px; padding-bottom: 12px; }
+.sheet-short .sheet-footer { padding-top: 6px; padding-bottom: max(env(safe-area-inset-bottom, 0px), 6px); }
+.sheet-short .sheet-footer button { min-height: 44px; padding-block: 8px; }
+@media (max-height: 500px) {
+  .login-page { padding-top: 3.5rem; padding-bottom: 1rem; }
+  .login-page form { padding: 1rem; }
+  .login-brand { display: none; }
+}

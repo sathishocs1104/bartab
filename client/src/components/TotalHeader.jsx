@@ -1,3 +1,4 @@
+import { ThemeIconToggle } from './ThemeContext.jsx';
 import { useT } from '../lib/i18n.jsx';
 import { layoutLabel, rupees } from '../lib/format.js';
 import { LangToggle, useCountUp } from './ui.jsx';
@@ -16,7 +17,7 @@ export default function TotalHeader({ tab, onInvite }) {
           <span className="chip min-w-0 max-w-full break-words border-violet-400/40 bg-violet-400/10 text-accent">🪑 {t('table')} {layoutLabel(tab.session.layout, t('seat'))}</span>
           <div className="flex items-center gap-2">
             <button onClick={toggleVoice} aria-label={voiceOn ? t('voiceOn') : t('voiceOff')} aria-pressed={voiceOn} className="grid h-11 w-11 place-items-center rounded-full border border-line/20 bg-tint/10 text-lg">{voiceOn ? '🔊' : '🔇'}</button>
-            <LangToggle />
+            <ThemeIconToggle /><LangToggle />
           </div>
         </div>
         {tab.session.partySize && <div className="mt-1 text-sm font-semibold text-content/85">👥 {tab.session.partySize}{tab.session.sponsorPays ? ' · ' + t('sponsorPays') : ''}</div>}

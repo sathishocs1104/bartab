@@ -87,9 +87,25 @@ export function Sheet({ open, onClose, title, children, footer, layer = 70 }) {
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const reveal = () => {
+      const active = document.activeElement;
+      const content = panel.current?.querySelector('.sheet-content');
+      if (!content?.contains(active)) return;
+      const field = active.getBoundingClientRect();
+      const bounds = content.getBoundingClientRect();
+      if (field.bottom > bounds.bottom - 12) content.scrollTop += field.bottom - bounds.bottom + 12;
+      else if (field.top < bounds.top + 12) content.scrollTop -= bounds.top - field.top + 12;
+    };
+    const frame = requestAnimationFrame(reveal);
+    panel.current?.addEventListener('focusin', reveal);
+    const currentPanel = panel.current;
+    return () => { cancelAnimationFrame(frame); currentPanel?.removeEventListener('focusin', reveal); };
+  }, [open, viewport?.height, viewport?.top]);
   if (!open) return null;
   return createPortal(
-    <div data-sheet className="sheet-overlay fixed inset-x-0 flex items-end justify-center md:items-center" style={{ zIndex: layer, ...(viewport || {}) }} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : t('close')}>
+    <div data-sheet className={`sheet-overlay fixed inset-x-0 flex items-end justify-center md:items-center ${viewport?.height < 480 ? 'sheet-short' : ''}`} style={{ zIndex: layer, ...(viewport || {}) }} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : t('close')}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div ref={panel} className="sheet-dialog glass-strong relative flex w-full min-w-0 flex-col rounded-t-3xl md:max-w-md md:rounded-3xl">
         <div className="sheet-heading flex shrink-0 items-center justify-between gap-3 border-b border-line/10 px-4 py-3 sm:px-5">

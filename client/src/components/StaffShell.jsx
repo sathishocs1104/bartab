@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ManagerThemeToggle } from './ThemeContext.jsx';
+import { ThemeToggle, ThemeIconToggle } from './ThemeContext.jsx';
 import ChangePin from './ChangePin.jsx';
 import { useStaff } from './StaffContext.jsx';
 import { Aurora, OfflineBanner, Sheet } from './ui.jsx';
@@ -50,7 +50,7 @@ export default function StaffShell() {
       <Aurora />
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
         <div className="space-y-3">
-          {staff.role === 'MANAGER' && <ManagerThemeToggle />}
+          <ThemeToggle />
           {items.filter((n) => !mobileMain.has(n.to)).map((n) => <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)} className="btn-ghost">{n.icon} {n.label}</NavLink>)}
           <button className="btn-ghost" onClick={() => { setMoreOpen(false); setPinOpen(true); }}>🔑 Change PIN</button>
           <button className="btn-danger" onClick={() => { setMoreOpen(false); logout(); }}>🚪 Logout</button>
@@ -71,7 +71,7 @@ export default function StaffShell() {
           </NavLink>
         ))}
         {staff.role === 'MANAGER' && <button onClick={() => setMoreOpen(true)} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-semibold text-content/75 lg:hidden"><span className="text-xl">☰</span><span>More</span></button>}
-        {staff.role === 'MANAGER' && <div className="mt-auto hidden lg:block"><ManagerThemeToggle /></div>}
+        <div className="mt-auto hidden lg:block"><ThemeToggle /></div>
         <button onClick={() => setPinOpen(true)} className="hidden lg:flex items-center gap-3 rounded-2xl px-4 py-3 text-base font-semibold text-content/75 hover:text-content"><span className="text-2xl">🔑</span>Change PIN</button>
         <button onClick={logout} className={`${staff.role === 'MANAGER' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-0.5 lg:gap-3 rounded-2xl px-1 py-2 lg:px-4 lg:py-3 text-[11px] lg:text-base font-semibold text-content/75 hover:text-rose-glow`}>
           <span className="text-xl lg:text-2xl">🚪</span><span className="max-w-full truncate">Logout</span>
@@ -99,13 +99,13 @@ export default function StaffShell() {
               <Brand small />
               <span className="font-display text-lg font-bold tracking-tight">Easy Bar</span>
             </div>
-            <button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex items-center gap-2.5 rounded-full py-1 pl-2 active:scale-95">
+            <div className="flex items-center gap-2"><ThemeIconToggle /><button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex items-center gap-2.5 rounded-full py-1 pl-2 active:scale-95">
               <div className="text-right leading-tight">
                 <div className="max-w-[35vw] truncate text-sm font-semibold">{staff.name}</div>
                 <div className="text-[11px] uppercase tracking-wider text-content/70">{staff.role.toLowerCase()}</div>
               </div>
               <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-sm font-bold">{staff.name[0]?.toUpperCase()}</div>
-            </button>
+            </button></div>
           </div>
         </header>
         <div className="mx-auto max-w-6xl px-4 pt-5 lg:px-6 lg:pt-8">
