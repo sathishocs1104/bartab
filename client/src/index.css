@@ -304,3 +304,6 @@ h1 { font-weight: 700; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-iteration-count: 1 !important; }
   :root:is([data-portal="waiter"], [data-portal="customer"]) button { transform: none !important; }
 }
+
+/* Serving tiles fit their card, including split desktop layouts and narrow phones. */
+.serving-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }

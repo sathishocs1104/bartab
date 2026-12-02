@@ -9,7 +9,9 @@
     "db:seed": "node --env-file=.env prisma/seed.js",
     "test": "vitest run",
     "db:fresh": "node --env-file=.env scripts/fresh.js",
-    "db:backup": "node --env-file=.env scripts/backup.js"
+    "db:backup": "node --env-file=.env scripts/backup.js",
+    "db:menu:replace": "node --env-file=.env prisma/seed.js --replace-menu",
+    "db:seed:food": "node --env-file=.env prisma/seed-food.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

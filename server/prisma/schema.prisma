@@ -42,13 +42,29 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum MenuType {
+  BAR
+  FOOD
+}
+
+enum MenuOrigin {
+  LOCAL
+  IMPORTED
+  NOT_APPLICABLE
+}
+
 model MenuCategory {
+  type MenuType @default(BAR)
   id String @id @default(cuid())
   name String @unique
   active Boolean @default(true)
 }
 
 model MenuItem {
+  description String @default("")
+  type MenuType @default(BAR)
+  origin MenuOrigin @default(NOT_APPLICABLE)
+  priceNote String @default("")
   id       String  @id @default(cuid())
   name     String
   price    Int // in paise

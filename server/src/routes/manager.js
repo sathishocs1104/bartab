@@ -220,6 +220,9 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
 
 // ---- Menu management (manager only). Items are never deleted, only disabled; old orders keep their price snapshot. ----
 const menuBody = {
+  description: z.string().trim().max(1000).default(''),
+  type: z.enum(['BAR', 'FOOD']).optional(),
+  origin: z.enum(['LOCAL', 'IMPORTED', 'NOT_APPLICABLE']).default('NOT_APPLICABLE'),
   name: z.string().trim().min(1).max(60),
   price: z.number().int().min(1).max(10_000_000), // paise
   category: z.string().trim().min(1).max(30),
@@ -234,7 +237,10 @@ router.post('/admin/menu', ...requireManager, asyncHandler(async (req, res) => {
   const body = z.object(menuBody).strict().parse(req.body);
   const item = await prisma.$transaction(async (tx) => {
     await lockMenu(tx);
-    await requireCategory(tx, body.category);
+    const category = await requireCategory(tx, body.category);
+    if (body.type && body.type !== category.type) throw new HttpError(400, 'Category does not match the selected type');
+    body.type = category.type;
+    if (body.type === 'FOOD') body.origin = 'NOT_APPLICABLE';
     await checkDuplicate(tx, body);
     const created = await tx.menuItem.create({ data: body });
     await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_ITEM_CREATED', data: { menuItemId: created.id, ...body } });
@@ -263,7 +269,11 @@ router.patch('/admin/menu/:id', ...requireManager, asyncHandler(async (req, res)
     await lockMenu(tx);
     const before = await tx.menuItem.findUnique({ where: { id: req.params.id } });
     if (!before) throw new HttpError(404, 'Menu item not found');
-    if (patch.category) await requireCategory(tx, patch.category);
+    const category = await requireCategory(tx, patch.category || before.category);
+    if (patch.type && patch.type !== category.type) throw new HttpError(400, 'Category does not match the selected type');
+    patch.type = category.type;
+    if (patch.type === 'FOOD') patch.origin = 'NOT_APPLICABLE';
+    if (patch.price !== undefined) patch.priceNote = '';
     await checkDuplicate(tx, { ...before, ...patch }, before.id);
     await tx.menuItem.update({ where: { id: before.id }, data: patch });
     await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_ITEM_UPDATED', data: { menuItemId: before.id, from: { name: before.name, price: before.price, category: before.category, size: before.size, active: before.active }, patch } });
@@ -276,7 +286,7 @@ router.patch('/admin/menu/:id', ...requireManager, asyncHandler(async (req, res)
 router.get('/admin/categories', ...requireManager, asyncHandler(async (_req, res) => {
   res.json({ categories: await listCategories() });
 }));
-const categoryBody = z.object({ name: z.string().trim().min(1).max(30), active: z.boolean().optional() }).strict();
+const categoryBody = z.object({ type: z.enum(['BAR', 'FOOD']).default('BAR'), name: z.string().trim().min(1).max(30), active: z.boolean().optional() }).strict();
 router.post('/admin/categories', ...requireManager, asyncHandler(async (req, res) => {
   const body = categoryBody.parse(req.body);
   const row = await prisma.$transaction(async (tx) => {
@@ -297,7 +307,7 @@ router.patch('/admin/categories/:id', ...requireManager, asyncHandler(async (req
     if (!before) throw new HttpError(404, 'Category not found');
     if (patch.name && await tx.menuCategory.findFirst({ where: { id: { not: before.id }, name: { equals: patch.name, mode: 'insensitive' } } })) throw new HttpError(409, 'Category already exists');
     await tx.menuCategory.update({ where: { id: before.id }, data: patch });
-    if (patch.name) await tx.menuItem.updateMany({ where: { category: before.name }, data: { category: patch.name } });
+    await tx.menuItem.updateMany({ where: { category: before.name }, data: { ...(patch.name && { category: patch.name }), ...(patch.type && { type: patch.type }), ...(patch.type === 'FOOD' && { origin: 'NOT_APPLICABLE' }) } });
     await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'MENU_CATEGORY_UPDATED', data: { categoryId: before.id, from: before, patch } });
   });
   publishMenu();

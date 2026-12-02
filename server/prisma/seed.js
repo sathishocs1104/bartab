@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { MENU, CATEGORIES } from './menuData.js';
+import { MENU, CATEGORIES, CATEGORY_TYPES } from './menuData.js';
 
 const prisma = new PrismaClient();
 const prod = process.env.NODE_ENV === 'production';
@@ -18,8 +18,14 @@ async function seed() {
   // Only populate an empty catalogue. Restarts never overwrite manager edits or stock settings.
   const created = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('menu-catalog'))`;
-    if (await tx.menuItem.count()) return false;
-    await tx.menuCategory.createMany({ data: CATEGORIES.map((name) => ({ name })), skipDuplicates: true });
+    const replaceMenu = process.argv.includes('--replace-menu');
+    if (replaceMenu) {
+      const previousItems = await tx.menuItem.count();
+      await tx.menuItem.deleteMany();
+      await tx.menuCategory.deleteMany();
+      await tx.auditLog.create({ data: { actorType: 'SYSTEM', actorId: 'menu-seeder', action: 'MENU_CATALOG_REPLACED', data: { previousItems, newItems: MENU.length } } });
+    } else if (await tx.menuItem.count()) return false;
+    await tx.menuCategory.createMany({ data: CATEGORIES.map((name) => ({ name, type: CATEGORY_TYPES[name] })), skipDuplicates: true });
     await tx.menuItem.createMany({ data: MENU });
     return true;
   });

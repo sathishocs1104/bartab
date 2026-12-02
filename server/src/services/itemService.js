@@ -57,9 +57,16 @@ const loadItem = async (tx, id) => {
   return item;
 };
 
+// Serialize customer reviews with sends so a completed round never gets reopened by a race.
+async function lockReview(tx, sessionId) {
+  const session = await tx.session.findUnique({ where: { id: sessionId } });
+  if (session?.bookingId) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.bookingId}))`;
+}
+
 // Customer actions — `member` comes from the verified device cookie, never from the body.
 export function confirmItem(member, itemId) {
   return prisma.$transaction(async (tx) => {
+    await lockReview(tx, member.sessionId);
     const item = await loadItem(tx, itemId);
     if (item.sessionId !== member.sessionId) throw new HttpError(404, 'Item not found');
     await transition(tx, item, 'CONFIRMED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id });
@@ -69,6 +76,7 @@ export function confirmItem(member, itemId) {
 
 export function confirmAll(member) {
   return prisma.$transaction(async (tx) => {
+    await lockReview(tx, member.sessionId);
     const items = await tx.orderItem.findMany({ where: { sessionId: member.sessionId, status: 'PENDING' } });
     for (const item of items) await transition(tx, item, 'CONFIRMED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id }, { bulk: true });
     return items.length;
@@ -77,6 +85,7 @@ export function confirmAll(member) {
 
 export function disputeItem(member, itemId) {
   return prisma.$transaction(async (tx) => {
+    await lockReview(tx, member.sessionId);
     const item = await loadItem(tx, itemId);
     if (item.sessionId !== member.sessionId) throw new HttpError(404, 'Item not found');
     await transition(tx, item, 'VOIDED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id });

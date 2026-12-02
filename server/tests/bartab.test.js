@@ -117,7 +117,7 @@ describe('order rounds', () => {
     expect(tab.rounds[0].ackCode).toMatch(/^\d{6}$/);
   });
 
-  it('later rounds appear directly without customer scanning; waiting guests cannot access them', async () => {
+  it('pending additions appear in the same round; waiting guests cannot access them', async () => {
     const { owner, token } = await openTab();
     const guest = device();
     await guest.post(`/api/r/${token}/scan`).send({}).expect(202); // pending member
@@ -128,7 +128,7 @@ describe('order rounds', () => {
     const tab = (await owner.get('/api/session/current')).body.tab;
     expect(tab.items).toHaveLength(2);
     expect(tab.items.every((i) => i.status === 'PENDING')).toBe(true); // owner must still confirm
-    expect(tab.rounds).toHaveLength(2);
+    expect(tab.rounds).toHaveLength(1);
     expect((await guest.get('/api/session/current')).body.tab.items).toBeUndefined();
   });
 
@@ -525,8 +525,8 @@ describe('staff PIN change', () => {
 describe('consolidated bill & bill history', () => {
   it('bill separates rounds with confirmation times across customer, manager and print views', async () => {
     const { owner, session, item } = await openTab();
-    const more = await moreItems(owner, 2); // 3 beers over 2 batches, 1 left PENDING after
     await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    const more = await moreItems(owner, 2); // Complete round 1 before starting round 2.
     await owner.post(`/api/items/${more[0]}/confirm`).send({}).expect(200);
     await owner.post(`/api/items/${more[1]}/dispute`).send({}).expect(200);
     await verifyAll(owner);
@@ -1300,5 +1300,126 @@ describe('recovery and history edge cases', () => {
     expect(second.sessions).toHaveLength(5);
     expect(second.nextCursor).toBeNull();
     expect(new Set([...first.sessions, ...second.sessions].map((s) => s.id)).size).toBe(105);
+  });
+});
+
+
+describe('login casing and pending-round additions', () => {
+  it('accepts login names with different casing and surrounding spaces', async () => {
+    for (const name of ['ravi', 'RAVI', ' RaVi ']) {
+      const response = await request(app).post('/api/staff/login').send({ name, pin: '1234' }).expect(200);
+      expect(response.body.staff.name).toBe('Ravi');
+    }
+    await request(app).post('/api/staff/login').send({ name: 'ravi', pin: '5678' }).expect(401);
+  });
+  it('keeps the original QR and all items when adding before the first customer scan', async () => {
+    await addDraft(); await addDraft();
+    const first = (await sendRound()).body;
+    await addDraft();
+    const next = (await sendRound()).body;
+    expect(next.roundId).toBe(first.roundId);
+    expect(next.token).toBe(first.token);
+    const owner = device();
+    await owner.post(`/api/r/${first.token}/scan`).send({}).expect(200);
+    const tab = (await owner.get('/api/session/current')).body.tab;
+    expect(tab.rounds).toHaveLength(1);
+    expect(tab.items).toHaveLength(3);
+    expect(await prisma.round.count()).toBe(1);
+  });
+  it('preserves partial confirmations, then creates a new round once review is complete', async () => {
+    const { owner, item } = await openTab();
+    await addDraft(); await sendRound();
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    await addDraft(); await sendRound();
+    let tab = (await owner.get('/api/session/current')).body.tab;
+    expect(tab.rounds).toHaveLength(1);
+    expect(tab.items).toHaveLength(3);
+    expect(tab.items.find((i) => i.id === item.id).status).toBe('CONFIRMED');
+    await owner.post('/api/items/confirm-all').send({}).expect(200);
+    await addDraft(); await sendRound();
+    tab = (await owner.get('/api/session/current')).body.tab;
+    expect(tab.rounds).toHaveLength(2);
+    expect(tab.items).toHaveLength(4);
+  });
+  it('serializes sending with customer confirmation without losing items', async () => {
+    const { owner } = await openTab();
+    await addDraft();
+    const results = await Promise.all([sendRound(), owner.post('/api/items/confirm-all').send({})]);
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    const tab = (await owner.get('/api/session/current')).body.tab;
+    expect(tab.items).toHaveLength(2);
+    for (const round of tab.rounds) {
+      const items = tab.items.filter((i) => i.roundId === round.id);
+      expect(items.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+
+describe('typed menu and serving tiles', () => {
+  it('manages Food categories and rejects inconsistent item types', async () => {
+    const category = (await post(managerToken, '/api/admin/categories', { name: 'Meals', type: 'FOOD' }).expect(201)).body;
+    const food = (await post(managerToken, '/api/admin/menu', { name: 'Rice', category: 'Meals', type: 'FOOD', origin: 'IMPORTED', size: 'Plate', price: 15000 }).expect(201)).body;
+    expect(await prisma.menuItem.findUnique({ where: { id: food.id } })).toMatchObject({ type: 'FOOD', origin: 'NOT_APPLICABLE', size: 'Plate' });
+    await post(managerToken, '/api/admin/menu', { name: 'Wrong', category: 'Meals', type: 'BAR', size: 'Glass', price: 10000 }).expect(400);
+    await request(app).patch(`/api/admin/categories/${category.id}`).set(auth(managerToken)).send({ type: 'BAR' }).expect(200);
+    expect((await prisma.menuItem.findUnique({ where: { id: food.id } })).type).toBe('BAR');
+  });
+  it('adds multiple servings atomically and rolls back if any serving is unavailable', async () => {
+    const bottle = await prisma.menuItem.create({ data: { name: 'Beer', category: 'Beer', size: '650 ml bottle', price: 59900, active: false } });
+    const before = await prisma.orderItem.count();
+    const entries = [{ menuItemId: menu.id, qty: 2 }, { menuItemId: bottle.id, qty: 1 }];
+    await post(waiterToken, `/api/staff/bookings/${booking}/items/batch`, { items: entries }).expect(404);
+    expect(await prisma.orderItem.count()).toBe(before);
+    await prisma.menuItem.update({ where: { id: bottle.id }, data: { active: true } });
+    await post(waiterToken, `/api/staff/bookings/${booking}/items/batch`, { items: entries }).expect(201);
+    const items = await prisma.orderItem.findMany();
+    expect(items).toHaveLength(2);
+    expect(new Set(items.map((i) => i.roundId)).size).toBe(1);
+    expect(items.find((i) => i.menuItemId === bottle.id).nameSnapshot).toContain('650 ml bottle');
+  });
+  it('replaces only catalogue data and keeps existing sessions, bills and staff', async () => {
+    await openTab();
+    const before = { sessions: await prisma.session.findMany(), items: await prisma.orderItem.findMany(), staff: await prisma.staff.findMany() };
+    execFileSync(process.execPath, ['prisma/seed.js', '--replace-menu'], { env: { ...process.env, MANAGER_NAME: 'Boss' }, stdio: 'pipe' });
+    expect(await prisma.session.findMany()).toEqual(before.sessions);
+    expect(await prisma.orderItem.findMany()).toEqual(before.items);
+    expect(await prisma.staff.findMany()).toEqual(before.staff);
+    expect(await prisma.menuItem.count()).toBe(MENU.length);
+    const bottles = await prisma.menuItem.findMany({ where: { size: { startsWith: 'Full bottle' } } });
+    expect(bottles.length).toBeGreaterThan(50);
+    expect(bottles.every((m) => !m.active && m.priceNote.includes('Sample bottle price'))).toBe(true);
+    expect(await prisma.menuItem.count({ where: { category: 'Beer', size: '30 ml' } })).toBe(0);
+    expect(await prisma.menuCategory.count({ where: { type: 'FOOD' } })).toBe(8);
+  });
+});
+
+
+describe('food menu import and optional descriptions', () => {
+  it('adds supplied foods without replacing drinks or subsequent manager changes', async () => {
+    const before = await prisma.menuItem.findUnique({ where: { id: menu.id } });
+    const seedFood = () => execFileSync(process.execPath, ['prisma/seed-food.js'], { env: process.env, stdio: 'pipe' });
+    seedFood();
+    expect(await prisma.menuItem.count({ where: { type: 'FOOD' } })).toBe(55);
+    expect(await prisma.menuItem.findUnique({ where: { id: menu.id } })).toEqual(before);
+    const curry = await prisma.menuItem.findMany({ where: { name: 'Sorak Curry' }, orderBy: { price: 'asc' } });
+    expect(curry.map((item) => [item.size, item.price])).toEqual([['Vegetables', 42900], ['Chicken', 47900], ['Prawns', 54900]]);
+    expect(curry.every((item) => item.description.includes('coconut curry'))).toBe(true);
+    await prisma.menuItem.update({ where: { id: curry[0].id }, data: { price: 45000, description: 'Manager edited description', active: false } });
+    seedFood();
+    expect(await prisma.menuItem.count({ where: { type: 'FOOD' } })).toBe(55);
+    expect(await prisma.menuItem.findUnique({ where: { id: curry[0].id } })).toMatchObject({ price: 45000, description: 'Manager edited description', active: false });
+  });
+  it('requires name and price while allowing an omitted or cleared description', async () => {
+    await post(managerToken, '/api/admin/categories', { name: 'Food Test', type: 'FOOD' }).expect(201);
+    const body = { name: 'Soup', price: 15000, category: 'Food Test', type: 'FOOD' };
+    const item = (await post(managerToken, '/api/admin/menu', body).expect(201)).body;
+    expect((await prisma.menuItem.findUnique({ where: { id: item.id } })).description).toBe('');
+    await post(managerToken, '/api/admin/menu', { ...body, name: '' }).expect(400);
+    const { price, ...missingPrice } = body;
+    await post(managerToken, '/api/admin/menu', missingPrice).expect(400);
+    await request(app).patch(`/api/admin/menu/${item.id}`).set(auth(managerToken)).send({ description: 'Warm soup' }).expect(200);
+    await request(app).patch(`/api/admin/menu/${item.id}`).set(auth(managerToken)).send({ description: '' }).expect(200);
+    expect((await prisma.menuItem.findUnique({ where: { id: item.id } })).description).toBe('');
   });
 });

@@ -9,6 +9,7 @@ export const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-d
 export const CATEGORY_ICON = {
   Beer: '🍺', Beers: '🍺', Whisky: '🥃', Whiskey: '🥃', Brandy: '🥃', Rum: '🥃',
   Vodka: '🍸', Gin: '🍸', Cocktails: '🍹', Mocktails: '🥤', Shots: '🥂', Wine: '🍷',
+  'White Wine': '🍷', 'Red Wine': '🍷', 'Rosé Wine': '🍷', 'Sparkling Wine': '🥂', Cognac: '🥃', Liqueurs: '🥃', Water: '💧', 'Fresh Juices': '🍊', 'Canned Juices': '🧃', 'Energy Drinks': '⚡', 'Food Starters': '🍢', 'Food Main Course': '🍛', 'Food Snacks': '🍟',
   'Soft drinks': '🥤', Soft: '🥤', Starters: '🍢', Snacks: '🍟',
   'Chinese Starters Veg': '🥦', 'Chinese Starters Non Veg': '🍗',
   'Chinese Main Course': '🍜', 'Tandoori Veg': '🍢', 'Tandoori Non Veg': '🍗',

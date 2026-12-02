@@ -12,7 +12,9 @@
     "dev": "concurrently -n api,web -c magenta,cyan \"npm -w server run dev\" \"npm -w client run dev\"",
     "test": "npm -w server test",
     "db:fresh": "npm -w server run db:fresh",
-    "db:backup": "npm -w server run db:backup"
+    "db:backup": "npm -w server run db:backup",
+    "db:menu:replace": "npm -w server run db:menu:replace",
+    "db:seed:food": "npm -w server run db:seed:food"
   },
   "devDependencies": {
     "concurrently": "^9.0.0"

@@ -22,29 +22,31 @@ async function loadBooking(tx, bookingId) {
 
 // Rule 5/6: only menuItemId+qty are accepted; name & price are snapshotted from the menu now.
 // Items sit in a DRAFT round (invisible to customers, not billable) until the customer claims it.
-export function addToRound(staff, bookingId, { menuItemId, qty }) {
+export async function addToRound(staff, bookingId, item) {
+  return (await addItemsToRound(staff, bookingId, [item]))[0];
+}
+
+// All selected servings commit together; a stock change cannot leave half an order added.
+export function addItemsToRound(staff, bookingId, entries) {
   return prisma.$transaction(async (tx) => {
     await lockKey(tx, bookingId);
     const booking = await loadBooking(tx, bookingId);
     const session = await bookingSession(tx, bookingId);
-    if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session'); // rule 11
+    if (session && session.status !== 'OPEN') throw new HttpError(409, 'Cannot add items to this session');
     await lockMenu(tx);
-    const menu = await tx.menuItem.findUnique({ where: { id: menuItemId } });
-    if (!menu || !menu.active) throw new HttpError(404, 'Menu item not available');
-
-    const category = await tx.menuCategory.findUnique({ where: { name: menu.category } });
-    if (category && !category.active) throw new HttpError(409, 'This category is unavailable');
-
     let round = await tx.round.findFirst({ where: { bookingId, status: 'DRAFT' } });
     if (!round) round = await tx.round.create({ data: { tableId: booking.tableId, bookingId, createdByStaffId: staff.id } });
-    const item = await tx.orderItem.create({
-      data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, qty, addedByStaffId: staff.id },
-    });
-    await audit(tx, {
-      sessionId: session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'ITEM_ADDED',
-      data: { itemId: item.id, roundId: round.id, table: booking.table.name, seats: booking.seats, name: menuLabel(menu), price: menu.price, qty },
-    });
-    return item;
+    const added = [];
+    for (const { menuItemId, qty } of entries) {
+      const menu = await tx.menuItem.findUnique({ where: { id: menuItemId } });
+      if (!menu || !menu.active) throw new HttpError(404, 'Menu item not available');
+      const category = await tx.menuCategory.findUnique({ where: { name: menu.category } });
+      if (category && !category.active) throw new HttpError(409, 'This category is unavailable');
+      const item = await tx.orderItem.create({ data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, qty, addedByStaffId: staff.id } });
+      await audit(tx, { sessionId: session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'ITEM_ADDED', data: { itemId: item.id, roundId: round.id, table: booking.table.name, seats: booking.seats, name: menuLabel(menu), price: menu.price, qty } });
+      added.push(item);
+    }
+    return added;
   });
 }
 
@@ -70,6 +72,23 @@ export function sendRound(staff, bookingId) {
     if (!round || round.items.length === 0) throw new HttpError(409, 'Nothing to send');
     const session = await bookingSession(tx, bookingId);
     if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session');
+
+    // Keep additions in the current round until the customer finishes reviewing it.
+    const pending = await tx.round.findFirst({
+      where: { bookingId, ackedAt: null, OR: [
+        { status: 'SENT' },
+        { status: 'CLAIMED', items: { some: { status: 'PENDING' } } },
+      ] },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (pending) {
+      await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { roundId: pending.id, sessionId: pending.sessionId } });
+      // Only the now-empty staging container is removed; every order item is preserved.
+      await tx.round.delete({ where: { id: round.id } });
+      const merged = await tx.round.update({ where: { id: pending.id }, data: { sentAt: new Date() } });
+      await audit(tx, { sessionId: pending.sessionId, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_ITEMS_APPENDED', data: { roundId: pending.id, draftRoundId: round.id, itemIds: round.items.map((i) => i.id) } });
+      return { round: merged, released: pending.status === 'CLAIMED', token: pending.status === 'SENT' ? pending.token : undefined, sessionId: pending.sessionId };
+    }
 
     if (session?.status === 'OPEN') {
       await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { sessionId: session.id } });
@@ -105,7 +124,9 @@ export function acknowledgeRound(staff, code, roundId) {
     if (!round) throw new HttpError(404, 'Code not found or already used');
     // Started from a batch's own Verify button: the scanned code must belong to THAT batch.
     if (roundId && round.id !== roundId) throw new HttpError(409, 'This code belongs to a different batch');
-    await verify(tx, round, staff, false);
+    await lockKey(tx, round.bookingId);
+    const current = await tx.round.findUnique({ where: { id: round.id }, include: { items: true, table: true } });
+    await verify(tx, current, staff, false);
     return round;
   });
 }
@@ -116,7 +137,9 @@ export function verifyRoundByManager(manager, roundId, reason) {
   return prisma.$transaction(async (tx) => {
     const round = await tx.round.findUnique({ where: { id: roundId }, include: { items: true, table: true, session: true } });
     if (!round || !round.session || !ACTIVE.includes(round.session.status)) throw new HttpError(404, 'Batch not found');
-    await verify(tx, round, manager, true, reason);
+    await lockKey(tx, round.bookingId);
+    const current = await tx.round.findUnique({ where: { id: round.id }, include: { items: true, table: true } });
+    await verify(tx, current, manager, true, reason);
     return round;
   });
 }

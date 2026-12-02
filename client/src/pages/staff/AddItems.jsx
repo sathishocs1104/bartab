@@ -18,9 +18,10 @@ export default function AddItems() {
   const [data, setData] = useState(null); // { table, draft, sent, tab }
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState('');
-  const [view, setView] = useState('menu'); // phone/tablet: menu | order
-  const [pick, setPick] = useState(null);
-  const [qty, setQty] = useState(1);
+  const [view, setView] = useState('bar'); // Bar | Food | Order on every screen size
+  const [menuType, setMenuType] = useState('BAR');
+  const [origin, setOrigin] = useState('');
+  const [quantities, setQuantities] = useState({});
   const [qrToken, setQrToken] = useState(null);
   const [verifying, setVerifying] = useState(null); // the batch whose customer code is being scanned
   const [recoveryOpen, setRecoveryOpen] = useState(false);
@@ -49,22 +50,20 @@ export default function AddItems() {
     }
   }, [data, qrToken, qrJoin]);
 
-  const cats = useMemo(() => [...new Set(menu.map((m) => m.category))], [menu]);
+  const filteredMenu = useMemo(() => menu.filter((m) => m.type === menuType && (!origin || m.origin === origin)), [menu, menuType, origin]);
+  const cats = useMemo(() => [...new Set(filteredMenu.map((m) => m.category))], [filteredMenu]);
   const activeCat = cats.includes(cat) ? cat : cats[0];
   const menuMotion = usePanelMotion(activeCat);
   const viewMotion = usePanelMotion(view);
   const products = useMemo(() => {
     const groups = new Map();
-    for (const m of menu) {
-      const key = JSON.stringify([m.category, m.name]);
+    for (const m of filteredMenu) {
+      const key = JSON.stringify([m.category, m.name, m.origin]);
       if (!groups.has(key)) groups.set(key, { ...m, variants: [] });
       groups.get(key).variants.push(m);
     }
-    return [...groups.values()];
-  }, [menu]);
-  const servings = pick ? menu.filter((m) => m.name === pick.name && m.category === pick.category) : [];
-  const selected = pick ? menu.find((m) => m.id === pick.id) : null;
-  const selectedLabel = selected ? [selected.name, selected.size].filter(Boolean).join(' · ') : '';
+    return [...groups.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => a.price - b.price || a.size.localeCompare(b.size)) }));
+  }, [filteredMenu]);
 
   const tab = data?.tab;
   const billing = tab?.session.status === 'BILLING';
@@ -75,14 +74,16 @@ export default function AddItems() {
 
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (e) { setErr(e.message); } setBusy(false); };
 
-  // Only menuItemId + qty are ever sent. Prices are decided by the server.
-  const add = () => run(async () => {
-    if (!selected) throw new Error('This serving is now out of stock. Choose another size.');
-    if (qty >= 10 && !window.confirm(`Add ${qty} × ${selectedLabel}? That is a big quantity.`)) return;
-    await staffApi.post(`/staff/bookings/${bookingId}/items`, { menuItemId: selected.id, qty });
+  const addProduct = (product) => run(async () => {
+    const entries = product.variants.filter((v) => quantities[v.id] > 0).map((v) => ({ menuItemId: v.id, qty: quantities[v.id] }));
+    if (!entries.length) return;
+    const count = entries.reduce((total, entry) => total + entry.qty, 0);
+    if (count >= 10 && !window.confirm(`Add ${count} servings of ${product.name}?`)) return;
+    await staffApi.post(`/staff/bookings/${bookingId}/items/batch`, { items: entries });
+    setQuantities((current) => { const next = { ...current }; entries.forEach((e) => delete next[e.menuItemId]); return next; });
     navigator.vibrate?.(40);
-    setFlash(`Added ${qty} × ${selectedLabel}`); setTimeout(() => setFlash(''), 1500);
-    setPick(null); setQty(1); await load();
+    setFlash(`Added ${count} × ${product.name}`); setTimeout(() => setFlash(''), 1500);
+    await load();
   });
   const send = () => run(async () => {
     const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
@@ -90,7 +91,7 @@ export default function AddItems() {
     if (r.released) {
       setQrToken(null);
       setView('order');
-      setFlash('✓ Sent to customer');
+      setFlash('✓ Sent for customer confirmation');
       setTimeout(() => setFlash(''), 2200);
     } else { setQrJoin(false); setQrToken(r.token); } // First order opens the customer interface.
 
@@ -115,9 +116,16 @@ export default function AddItems() {
   const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: text }); setVoiding(null); setText(''); });
   const submitNote = () => run(async () => { await staffApi.post(`/staff/items/${noting.id}/note`, { note: text }); setNoting(null); setText(''); await load(); });
 
+  const selectPanel = (next) => {
+    setView(next);
+    if (next !== 'order') {
+      const type = next === 'food' ? 'FOOD' : 'BAR';
+      if (menuType !== type) { setMenuType(type); setOrigin(''); setCat(null); setQ(''); }
+    }
+  };
+
   const MenuPane = (
     <div>
-      <input className="input mb-3 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="category-rail -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {cats.map((c) => (
           <button key={c} aria-pressed={c === activeCat} onClick={(e) => { setCat(c); revealCategory(e.currentTarget); }} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'border-transparent bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'border-line/10 bg-tint/5 text-content/90'}`}>
@@ -125,18 +133,27 @@ export default function AddItems() {
           </button>
         ))}
       </div>
+      {menuType === 'BAR' && <div className="mb-3 flex flex-wrap gap-2">{[['', 'All'], ['LOCAL', 'Local'], ['IMPORTED', 'Imported']].map(([value, label]) => <button key={value} className={`chip min-h-[44px] px-4 ${origin === value ? 'border-accent bg-accent/10' : 'border-line/15'}`} aria-pressed={origin === value} onClick={() => { setOrigin(value); setCat(null); }}>{label}</button>)}</div>}
+      <input className="input mb-3 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div ref={menuMotion} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => (
-          <button key={m.id} disabled={!canAdd} onClick={() => { setPick({ ...m, id: m.variants.length === 1 ? m.variants[0].id : null }); setQty(1); }} className="glass flex min-h-[88px] w-full items-center gap-3 rounded-2xl p-4 text-left transition active:scale-[.98] disabled:opacity-40">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/10 text-3xl">{iconFor(m.name, m.category)}</span>
-            <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 block break-words text-base font-semibold leading-tight">{m.name}</span>
-              <span className="block font-bold text-sky-glow">{m.variants.length > 1 ? `From ${rupees(Math.min(...m.variants.map((v) => v.price)))} · ${m.variants.length} sizes` : `${m.size || 'Standard'} · ${rupees(m.price)}`}</span>
-            </span>
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-2xl font-bold">+</span>
-          </button>
+          <section key={m.id} className="glass min-w-0 rounded-3xl p-3 sm:p-4">
+            <div className="mb-3 flex items-center gap-3"><span className="text-3xl" aria-hidden="true">{iconFor(m.name, m.category)}</span><div className="min-w-0"><h3 className="break-words text-base font-bold">{m.name}</h3>{m.origin !== 'NOT_APPLICABLE' && <p className="text-xs text-content/65">{m.origin === 'LOCAL' ? 'Local' : 'Imported'}</p>}</div></div>
+            {m.description && <p className="mb-3 text-sm leading-relaxed text-content/75">{m.description}</p>}
+            <div className={`grid gap-2 ${m.variants.length > 1 ? 'serving-grid' : 'grid-cols-1'}`}>
+              {m.variants.map((v) => <div key={v.id} className="min-w-0 rounded-2xl border border-line/15 bg-tint/5 p-2.5">
+                <p className="break-words text-sm font-bold">{v.size || 'Standard serving'}</p><p className="mb-2 text-sm font-semibold text-sky-glow">{rupees(v.price)}</p>
+                <div className="flex items-center justify-between gap-1">
+                  <button aria-label={`Decrease ${m.name} ${v.size}`} disabled={busy || !canAdd || !quantities[v.id]} className="h-11 w-11 shrink-0 rounded-xl bg-accent/10 text-2xl disabled:opacity-30" onClick={() => setQuantities((current) => ({ ...current, [v.id]: Math.max(0, (current[v.id] || 0) - 1) }))}>−</button>
+                  <output className="min-w-[1.5rem] text-center text-xl font-bold" aria-label={`${m.name} ${v.size} quantity`}>{quantities[v.id] || 0}</output>
+                  <button aria-label={`Increase ${m.name} ${v.size}`} disabled={busy || !canAdd || quantities[v.id] >= 50} className="h-11 w-11 shrink-0 rounded-xl bg-accent/10 text-2xl disabled:opacity-30" onClick={() => setQuantities((current) => ({ ...current, [v.id]: Math.min(50, (current[v.id] || 0) + 1) }))}>+</button>
+                </div>
+              </div>)}
+            </div>
+            <button className="btn-primary mt-3 !min-h-[44px] !py-2 !text-sm" disabled={busy || !canAdd || !m.variants.some((v) => quantities[v.id] > 0)} onClick={() => addProduct(m)}>Add to order{m.variants.some((v) => quantities[v.id] > 0) ? ` · ${rupees(m.variants.reduce((total, v) => total + v.price * (quantities[v.id] || 0), 0))}` : ''}</button>
+          </section>
         ))}
-        {menu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">No items are in stock. Ask the manager to update availability.</div>}
+        {filteredMenu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">No available items in this selection. Ask the manager to add items or update stock.</div>}
       </div>
     </div>
   );
@@ -160,7 +177,7 @@ export default function AddItems() {
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-line/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
-            <button className="btn-primary" disabled={busy || !online} onClick={send}>{tab ? '📲 Send to customer' : '📲 Send & show QR'}</button>
+            <button className="btn-primary" disabled={busy || !online} onClick={send}>{tab ? '📲 Send for confirmation' : '📲 Confirm with customer'}</button>
           </div>
         )}
       </section>
@@ -260,36 +277,20 @@ export default function AddItems() {
         <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={cancelBooking}>Cancel booking</button>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl bg-tint/5 p-1 lg:hidden">
-        {[['menu', '🥘 Menu'], ['order', `🧾 Order${draft ? ` (${draft.items.length})` : ''}`]].map(([v, label]) => (
-          <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-[48px] rounded-xl font-bold ${view === v ? 'bg-tint/15' : 'text-content/75'}`}>{label}</button>
+      <div className="mb-4 grid grid-cols-3 gap-2 rounded-2xl bg-tint/5 p-1" role="tablist" aria-label="Waiter menu and order">
+        {[['bar', '🍸 Bar'], ['food', '🍲 Food'], ['order', `🧾 Order${draft ? ` (${draft.items.length})` : ''}`]].map(([v, label]) => (
+          <button key={v} id={`waiter-tab-${v}`} role="tab" aria-selected={view === v} aria-controls={`waiter-panel-${v}`} tabIndex={view === v ? 0 : -1}
+            onClick={() => selectPanel(v)} onKeyDown={(e) => {
+              const keys = ['bar', 'food', 'order'];
+              const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % 3] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + 2) % 3] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'order' : null;
+              if (next) { e.preventDefault(); selectPanel(next); document.getElementById(`waiter-tab-${next}`)?.focus(); }
+            }} className={`min-h-[48px] min-w-0 rounded-xl px-1 text-sm font-bold sm:text-base ${view === v ? 'theme-selected' : 'text-content/75'}`}>{label}</button>
         ))}
       </div>
 
-      <div ref={viewMotion} className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className={`min-w-0 ${view === 'menu' ? '' : 'hidden lg:block'}`}>{MenuPane}</div>
-        <div className={`min-w-0 ${view === 'order' ? '' : 'hidden lg:block'}`}>{OrderPane}</div>
+      <div ref={viewMotion} id={`waiter-panel-${view}`} role="tabpanel" aria-labelledby={`waiter-tab-${view}`} className="min-w-0">
+        {view === 'order' ? OrderPane : MenuPane}
       </div>
-
-      <Sheet open={!!pick} onClose={() => setPick(null)} title={pick && `${iconFor(pick.name, pick.category)} ${pick.name}`}>
-        {pick && (
-          <div className="space-y-5">
-            <div>
-              <p className="mb-2 font-semibold">Choose serving size</p>
-              <div className="grid grid-cols-2 gap-2">{servings.map((m) => <button key={m.id} disabled={busy} onClick={() => setPick(m)} aria-pressed={selected?.id === m.id} className={`min-h-[64px] rounded-2xl border p-3 text-left ${selected?.id === m.id ? 'border-mint bg-mint/15' : 'border-line/15 bg-tint/5'}`}><span className="block font-bold">{m.size || 'Standard serving'}</span><span>{rupees(m.price)}</span></button>)}</div>
-              {!servings.length && <p className="text-rose-glow">This item is now out of stock.</p>}
-              {!selected && servings.length > 0 && <p className="mt-2 text-sm text-content/70">Select an available size to continue.</p>}
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <button className="btn-ghost !w-20 !text-3xl" onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
-              <div className="text-6xl font-black">{qty}</div>
-              <button className="btn-ghost !w-20 !text-3xl" onClick={() => setQty((q) => Math.min(50, q + 1))}>+</button>
-            </div>
-            <div className="text-center text-content/75">{selected ? `${rupees(selected.price)} each · ${rupees(selected.price * qty)} total` : 'Choose a size above'}</div>
-            <button className="btn-primary" disabled={busy || !canAdd || !selected} onClick={add}>{canAdd ? `Add ${qty} to order` : 'Offline'}</button>
-          </div>
-        )}
-      </Sheet>
 
       <Sheet open={recoveryOpen} onClose={() => setRecoveryOpen(false)} title="Restore customer access">
         <div className="space-y-4">

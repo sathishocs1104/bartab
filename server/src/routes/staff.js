@@ -30,7 +30,7 @@ function throttle(key) {
 router.post('/staff/login', asyncHandler(async (req, res) => {
   const { name, pin } = z.object({ name: z.string().trim().min(1).max(40), pin: z.string().regex(/^\d{4}$/) }).strict().parse(req.body);
   if (process.env.NODE_ENV !== 'test') throttle(`${req.ip}:${name.toLowerCase()}`);
-  const staff = await prisma.staff.findUnique({ where: { name } });
+  const staff = await prisma.staff.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });
   // Same error for unknown name / wrong PIN.
   if (!staff?.active || !(await bcrypt.compare(pin, staff.pinHash))) throw new HttpError(401, 'Wrong name or PIN');
   res.cookie('staffDevice', '1', { httpOnly: true, secure: config.cookieSecure, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 365, path: '/' });
@@ -107,6 +107,13 @@ router.post('/staff/bookings/:id/items', ...requireWaiter, asyncHandler(async (r
   const item = await rounds.addToRound(req.staff, req.params.id, body);
   publishStaff();
   res.status(201).json({ id: item.id });
+}));
+
+router.post('/staff/bookings/:id/items/batch', ...requireWaiter, asyncHandler(async (req, res) => {
+  const { items: entries } = z.object({ items: z.array(addSchema.strict()).min(1).max(30) }).strict().parse(req.body);
+  const added = await rounds.addItemsToRound(req.staff, req.params.id, entries);
+  publishStaff();
+  res.status(201).json({ ids: added.map((item) => item.id) });
 }));
 
 router.post('/staff/bookings/:id/send', ...requireWaiter, asyncHandler(async (req, res) => {
