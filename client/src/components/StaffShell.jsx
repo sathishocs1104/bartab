@@ -43,7 +43,11 @@ export default function StaffShell() {
   const mobileMain = new Set(['/admin/dashboard', '/admin/tables', '/admin/menu', '/admin/sessions']);
   const items = NAV[staff.role];
   const link = ({ isActive }) =>
-    `flex min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-0.5 lg:gap-3 rounded-2xl px-1 py-2 lg:px-4 lg:py-3 text-[11px] lg:text-base font-semibold transition ${isActive ? 'bg-tint/10 text-content shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]' : 'text-content/75 hover:text-content'}`;
+    `flex min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3 rounded-2xl px-2 py-2 lg:px-4 lg:py-3 text-xs lg:text-base font-bold transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+      isActive
+        ? 'bg-gradient-to-br from-violet-500/20 to-cyan-400/20 text-content border border-violet-400/40 shadow-sm'
+        : 'text-content/80 hover:bg-tint/10 hover:text-content border border-transparent'
+    }`;
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
@@ -57,7 +61,7 @@ export default function StaffShell() {
         </div>
       </Sheet>
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
-      <aside className="glass-strong fixed inset-x-2 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-0.5 rounded-3xl p-1.5 lg:static lg:m-4 lg:flex-col lg:gap-1 lg:rounded-4xl lg:p-4 lg:h-[calc(100vh-2rem)] lg:sticky lg:top-4">
+      <aside className="glass-strong fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-3xl p-2 lg:static lg:m-4 lg:flex-col lg:gap-1 lg:rounded-4xl lg:p-4 lg:h-[calc(100vh-2rem)] lg:sticky lg:top-4">
         <div className="hidden lg:flex items-center gap-3 px-2 pb-6">
           <Brand />
           <div className="min-w-0">
@@ -73,7 +77,10 @@ export default function StaffShell() {
         {staff.role === 'MANAGER' && <button onClick={() => setMoreOpen(true)} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-semibold text-content/75 lg:hidden"><span className="text-xl">☰</span><span>More</span></button>}
         <div className="mt-auto hidden lg:block"><ThemeToggle /></div>
         <button onClick={() => setPinOpen(true)} className="hidden lg:flex items-center gap-3 rounded-2xl px-4 py-3 text-base font-semibold text-content/75 hover:text-content"><span className="text-2xl">🔑</span>Change PIN</button>
-        <button onClick={logout} className={`${staff.role === 'MANAGER' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-0.5 lg:gap-3 rounded-2xl px-1 py-2 lg:px-4 lg:py-3 text-[11px] lg:text-base font-semibold text-content/75 hover:text-rose-glow`}>
+        <button
+          onClick={logout}
+          className={`${staff.role === 'MANAGER' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-2 py-2 lg:px-4 lg:py-3 text-xs lg:text-base font-bold text-rose-600 dark:text-rose-300 transition-all duration-200 hover:bg-rose-500/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500`}
+        >
           <span className="text-xl lg:text-2xl">🚪</span><span className="max-w-full truncate">Logout</span>
         </button>
       </aside>
