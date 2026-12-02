@@ -15,6 +15,17 @@ export function findMembership(deviceId, db = prisma) {
   });
 }
 
+// Read-only customer landing state. Closed sessions never authorize mutations.
+export async function findCustomerViewMembership(deviceId) {
+  const active = await findMembership(deviceId);
+  if (active) return active;
+  return prisma.member.findFirst({
+    where: { deviceId, approved: true, session: { status: 'CLOSED' } },
+    include: { session: true },
+    orderBy: [{ session: { closedAt: 'desc' } }, { id: 'desc' }],
+  });
+}
+
 export async function requireMembership(deviceId, { approved = true, owner = false } = {}) {
   const m = await findMembership(deviceId);
   if (!m) throw new HttpError(404, 'No active tab');

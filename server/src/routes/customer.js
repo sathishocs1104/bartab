@@ -48,7 +48,7 @@ router.post('/session/invite', requireCustomer, asyncHandler(async (req, res) =>
 }));
 
 router.get('/session/current', requireCustomer, asyncHandler(async (req, res) => {
-  const m = await sessions.findMembership(req.deviceId);
+  const m = await sessions.findCustomerViewMembership(req.deviceId);
   if (!m) return res.json({ tab: null });
   res.json({ tab: await buildTab(m.sessionId, { kind: 'customer', deviceId: req.deviceId }) });
 }));

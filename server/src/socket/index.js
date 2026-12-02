@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { parse } from 'cookie';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
-import { findMembership } from '../services/sessionService.js';
+import { findCustomerViewMembership } from '../services/sessionService.js';
 import { loadSessionData, viewTab } from '../services/tabService.js';
 
 let io = null;
@@ -54,7 +54,7 @@ export function initSocket(httpServer) {
 
     socket.join(`device:${v.deviceId}`);
     const attach = async () => {
-      const m = await findMembership(v.deviceId);
+      const m = await findCustomerViewMembership(v.deviceId);
       if (!m) return socket.emit('tab:update', null);
       socket.join(`session:${m.sessionId}`);
       socket.emit('tab:update', viewTab(await loadSessionData(m.sessionId), v));

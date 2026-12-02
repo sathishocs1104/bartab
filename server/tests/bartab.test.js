@@ -480,6 +480,14 @@ describe('closing a tab', () => {
     expect(log.data).toMatchObject({ method: 'CASH', paidTotal: 0 });
     const closed = await prisma.session.findUnique({ where: { id: session.id } });
     expect(closed.paymentMethod).toBe('CASH');
+    // Polling/reloading after payment must retain completion, not return the scan screen.
+    for (let refresh = 0; refresh < 2; refresh += 1) {
+      const result = await owner.get('/api/session/current').expect(200);
+      expect(result.body.tab.session).toMatchObject({ id: session.id, status: 'CLOSED', paymentMethod: 'CASH' });
+    }
+    // A completed view must never grant permission to modify the old session.
+    await owner.post('/api/session/request-bill').send({}).expect(404);
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(404);
   });
 
   it('payment is recorded with a server-calculated total; method is mandatory for staff', async () => {

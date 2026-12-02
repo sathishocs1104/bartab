@@ -69,7 +69,7 @@ export function viewTab(data, viewer) {
   if (!data) return null;
   const { session } = data;
   const base = {
-    id: session.id, status: session.status, awaitingScanCount: data.awaitingScanCount || 0, table: session.table.name, seats: session.booking?.seats ?? [],
+    id: session.id, status: session.status, paymentMethod: session.paymentMethod, awaitingScanCount: data.awaitingScanCount || 0, table: session.table.name, seats: session.booking?.seats ?? [],
     layout: session.booking ? layoutOf(session.booking, data.names) : [{ table: session.table.name, seats: [] }],
     partySize: session.booking?.partySize ?? null, sponsorPays: session.booking?.sponsorPays ?? false,
   };

@@ -339,3 +339,29 @@ h1 { font-weight: 700; }
 
 /* Serving tiles fit their card, including split desktop layouts and narrow phones. */
 .serving-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }
+
+/* Share the document scroll with booking details; only menu controls stick. */
+.waiter-menu-controls {
+  position: sticky;
+  top: calc(4.25rem + var(--safe-t));
+  z-index: 20;
+  margin-inline: -1rem;
+  padding: .5rem 1rem .25rem;
+  background: rgb(var(--ink-rgb));
+  border-bottom: 1px solid rgb(var(--line-rgb) / .12);
+  margin-bottom: 1rem;
+}
+@media (min-width: 1024px) {
+  .waiter-menu-controls {
+    top: 0;
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}
+/* Keep all controls reachable without covering short landscape screens. */
+@media (max-height: 500px) {
+  .waiter-menu-controls {
+    max-height: 50dvh;
+    overflow-y: auto;
+  }
+}

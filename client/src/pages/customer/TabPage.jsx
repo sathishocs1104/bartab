@@ -30,15 +30,16 @@ export function NoTab() {
   );
 }
 
-function ClosedView() {
+export function ClosedView({ session }) {
   const { t } = useT();
+  const paid = ['CASH', 'UPI', 'CARD'].includes(session?.paymentMethod);
   return (
     <div className="grid min-h-screen place-items-center px-6 text-center">
       <Aurora />
-      <div className="glass max-w-sm rounded-4xl p-8 animate-rise">
-        <div className="text-6xl">🥂</div>
-        <h1 className="mt-4 text-2xl font-black">{t('closedTitle')}</h1>
-        <p className="mt-2 text-content/80">{t('closedBody')}</p>
+      <div role="status" className="glass w-full max-w-md rounded-4xl p-6 sm:p-8 animate-rise">
+        <div className="text-6xl" aria-hidden="true">{paid ? '✅' : '🥂'}</div>
+        <h1 className="mt-4 text-2xl font-black">{t(paid ? 'paidClosedTitle' : 'closedTitle')}</h1>
+        <p className="mt-2 text-content/80">{t(paid ? 'paidClosedBody' : 'closedBody')}</p>
       </div>
     </div>
   );
@@ -85,7 +86,7 @@ export default function TabPage() {
   if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><div className="flex flex-col items-center gap-3"><Spinner />{!online && <p className="px-5 text-center text-content/80">Unable to connect. Your saved orders are safe. Retrying…</p>}</div></div>;
   if (tab === null) return <NoTab />;
   if (tab.pending) return <Navigate to="/waiting" replace />;
-  if (tab.session.status === 'CLOSED') return <ClosedView />;
+  if (tab.session.status === 'CLOSED') return <ClosedView session={tab.session} />;
 
   const { me, items, session } = tab;
   const sorted = [...items].sort((a, b) => ORDER[a.status] - ORDER[b.status] || new Date(a.createdAt) - new Date(b.createdAt));

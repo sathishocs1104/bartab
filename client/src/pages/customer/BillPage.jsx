@@ -9,7 +9,7 @@ import RoundBill from '../../components/RoundBill.jsx';
 import ItemCard from '../../components/ItemCard.jsx';
 import { Aurora, ErrorToast, OfflineBanner, Spinner, MobileActions } from '../../components/ui.jsx';
 import { UndoToasts, useUndoable } from '../../components/undo.jsx';
-import { NoTab } from './TabPage.jsx';
+import { NoTab, ClosedView } from './TabPage.jsx';
 
 export default function BillPage() {
   const { t } = useT();
@@ -20,12 +20,13 @@ export default function BillPage() {
 
   // The amount ALWAYS comes from the server; refetch whenever the live tab changes.
   useEffect(() => {
-    if (tab && !tab.pending) api.get('/session/bill').then(setBill).catch(() => {});
+    if (tab && !tab.pending && tab.session.status !== 'CLOSED') api.get('/session/bill').then(setBill).catch(() => {});
   }, [tab]);
 
   if (tab === undefined) return <div className="grid min-h-screen place-items-center"><Aurora /><div className="flex flex-col items-center gap-3"><Spinner />{!online && <p className="px-5 text-center text-content/80">Unable to connect. Your saved orders are safe. Retrying…</p>}</div></div>;
   if (tab === null) return <NoTab />;
   if (tab.pending) return <Navigate to="/waiting" replace />;
+  if (tab.session.status === 'CLOSED') return <ClosedView session={tab.session} />;
   if (tab.session.status === 'OPEN') return <Navigate to="/tab" replace />;
 
   const { me, items } = tab;

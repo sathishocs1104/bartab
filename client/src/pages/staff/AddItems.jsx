@@ -140,7 +140,7 @@ export default function AddItems() {
     }
   };
 
-  const MenuPane = (
+  const MenuControls = (
     <div>
       <div className="category-rail -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {cats.map((c) => (
@@ -150,8 +150,8 @@ export default function AddItems() {
         ))}
       </div>
       {menuType === 'BAR' && <div className="mb-3 flex flex-wrap gap-2">{[['', 'All'], ['LOCAL', 'Local'], ['IMPORTED', 'Imported']].map(([value, label]) => <button key={value} className={`chip min-h-[44px] px-4 ${origin === value ? 'border-accent bg-accent/10' : 'border-line/15'}`} aria-pressed={origin === value} onClick={() => { setOrigin(value); setCat(null); }}>{label}</button>)}</div>}
-      <div className="mb-3 flex items-center gap-2.5">
-        <input className="input min-w-0 flex-1 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mb-3 flex flex-wrap items-center gap-2.5">
+        <input className="input min-w-0 flex-1 basis-36 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button
           type="button"
           onClick={() => selectPanel('order')}
@@ -165,7 +165,11 @@ export default function AddItems() {
           <span>{draft?.items?.length > 0 ? `Order (${draft.items.length}) · ${rupees(draftTotal)}` : 'Order'}</span>
         </button>
       </div>
-      <p className="mb-3 text-xs text-content/65">+ / − updates your unsent order. Tap Confirm with Customer in the Order tab.</p>
+    </div>
+  );
+
+  const MenuPane = (
+    <div>
       <div ref={menuMotion} className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => {
           const itemTotalQty = m.variants.reduce((sum, v) => sum + (quantities[v.id] || 0), 0);
@@ -322,7 +326,7 @@ export default function AddItems() {
               </div>
               {list.map((i) => (
                 <div key={i.id} className="glass mb-3 rounded-3xl p-4 animate-rise">
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-2.5">
                     <div className="text-3xl">{iconFor(i.name)}</div>
                     <div className="min-w-0 flex-1">
                       <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
@@ -350,20 +354,47 @@ export default function AddItems() {
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-3">
-        <Link to="/staff" aria-label="Back to tables" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-tint/10 text-xl">←</Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="break-words text-2xl font-bold sm:text-3xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
-          <div className="text-sm text-content/70">
-            {data?.booking.partySize && `👥 ${data.booking.partySize}${data.booking.sponsorPays ? ' (sponsor pays all)' : ''} `}{data?.booking.customerName && `👤 ${data.booking.customerName} `}{data?.booking.customerPhone && <a className="underline" href={`tel:${data.booking.customerPhone}`}>📞 {data.booking.customerPhone}</a>}
-            {(data?.booking.customerName || data?.booking.customerPhone) && ' · '}
-            {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
+      <section aria-label="Booking details" className="mb-4 rounded-2xl border border-line/10 bg-ink/80 p-3 shadow-sm sm:p-4">
+        <div className="flex items-start gap-2 sm:gap-3">
+          <Link to="/staff" aria-label="Back to tables" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line/10 bg-tint/5 text-xl transition-colors hover:bg-tint/10">←</Link>
+          <div className="min-w-0 flex-1 py-1">
+            <h1 className="break-words text-lg font-bold leading-snug sm:text-2xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
           </div>
-          {data?.booking.status === 'ACTIVE' && <div className="mt-2"><BookingTimer startedAt={data.booking.createdAt} /></div>}
+          <div className="flex shrink-0 flex-col items-end gap-1 pt-1">
+            {data?.booking.status === 'ACTIVE' && <BookingTimer startedAt={data.booking.createdAt} />}
+          {tab && tab.session.status !== 'CLOSED' && <button type="button" onClick={() => setActionsOpen(true)} aria-label="More booking actions" aria-haspopup="dialog" aria-expanded={actionsOpen} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line/15 bg-tint/5 text-content"><span className="text-2xl leading-none" aria-hidden="true">⋯</span></button>}
+          </div>
         </div>
-        {tab && tab.session.status !== 'CLOSED' && <button type="button" onClick={() => setActionsOpen(true)} aria-label="More booking actions" aria-haspopup="dialog" aria-expanded={actionsOpen} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-line/15 bg-tint/10 text-content"><span className="text-2xl leading-none" aria-hidden="true">⋯</span></button>}
-      {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
-      </div>
+
+        {(data?.booking.customerName || data?.booking.customerPhone || data?.booking.partySize) && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            {data.booking.customerName && <span className="flex min-w-0 items-start gap-2 font-semibold"><span aria-hidden="true">👤</span><span className="break-words">{data.booking.customerName}</span></span>}
+            {data.booking.customerPhone && <a className="inline-flex min-h-[32px] w-fit items-center gap-2 rounded-lg text-content/75 underline decoration-line/30 underline-offset-4 hover:text-accent" href={`tel:${data.booking.customerPhone}`}><span aria-hidden="true">📞</span>{data.booking.customerPhone}</a>}
+            {data.booking.partySize && <span className="text-content/70">👥 {data.booking.partySize} guests{data.booking.sponsorPays ? ' · One person pays' : ''}</span>}
+          </div>
+        )}
+
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/10 pt-2">
+          <p className="min-w-0 flex-1 basis-32 text-sm leading-relaxed text-content/70">
+            {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
+          </p>
+          {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
+          {data && !tab && !data.sent.length && <div className="ml-auto flex shrink-0">
+            <button
+              type="button"
+              disabled={busy || !online}
+              onClick={cancelBooking}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/5 px-3.5 py-2 text-sm font-semibold text-rose-600 transition-colors hover:border-rose-500/35 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
+            >
+              <svg aria-hidden="true" className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="m9 9 6 6m0-6-6 6" />
+              </svg>
+              Cancel booking
+            </button>
+          </div>}
+        </div>
+      </section>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
 
@@ -379,10 +410,8 @@ export default function AddItems() {
           {tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED') && <p className="text-center text-sm text-content/70">Resolve disputed / void-pending items first.</p>}
         </div>
       )}
-      {data && !tab && !data.sent.length && (
-        <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={cancelBooking}>Cancel booking</button>
-      )}
 
+      <div className="waiter-menu-controls">
       <div className="relative mb-4 grid grid-cols-3 rounded-2xl bg-tint/5 p-1" role="tablist" aria-label="Waiter menu types">
         {view !== 'order' && (
           <span
@@ -403,6 +432,9 @@ export default function AddItems() {
             {label}
           </button>
         ))}
+      </div>
+
+      {view !== 'order' && MenuControls}
       </div>
 
       <div ref={viewMotion} id={`waiter-panel-${view}`} role="tabpanel" aria-labelledby={`waiter-tab-${view}`} className="min-w-0">
