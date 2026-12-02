@@ -32,7 +32,7 @@ export default function ManageCategories() {
       </div>)}
     </div>
     <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add category' : 'Edit category'}>
-      <label className="mb-3 block">Type<select className="input mt-2" value={type} onChange={(e) => setType(e.target.value)}><option value="BAR">Bar</option><option value="FOOD">Food</option></select></label>
+      <label className="mb-3 block">Type<select className="input mt-2" value={type} onChange={(e) => setType(e.target.value)}><option value="BAR">Bar</option><option value="FOOD">Food</option><option value="BEVERAGES">Beverages</option></select></label>
       <label className="block">Category name<input className="input mt-2" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="e.g. Whiskey" /></label>
       <button className="btn-primary mt-4" disabled={busy || !name.trim()} onClick={() => run(() => editing === 'new' ? staffApi.post('/admin/categories', { name: name.trim(), type }) : staffApi.patch(`/admin/categories/${editing.id}`, { name: name.trim(), type }))}>Save category</button>
     </Sheet>

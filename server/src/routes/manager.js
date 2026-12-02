@@ -221,7 +221,7 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
 // ---- Menu management (manager only). Items are never deleted, only disabled; old orders keep their price snapshot. ----
 const menuBody = {
   description: z.string().trim().max(1000).default(''),
-  type: z.enum(['BAR', 'FOOD']).optional(),
+  type: z.enum(['BAR', 'FOOD', 'BEVERAGES']).optional(),
   origin: z.enum(['LOCAL', 'IMPORTED', 'NOT_APPLICABLE']).default('NOT_APPLICABLE'),
   name: z.string().trim().min(1).max(60),
   price: z.number().int().min(1).max(10_000_000), // paise
@@ -286,7 +286,7 @@ router.patch('/admin/menu/:id', ...requireManager, asyncHandler(async (req, res)
 router.get('/admin/categories', ...requireManager, asyncHandler(async (_req, res) => {
   res.json({ categories: await listCategories() });
 }));
-const categoryBody = z.object({ type: z.enum(['BAR', 'FOOD']).default('BAR'), name: z.string().trim().min(1).max(30), active: z.boolean().optional() }).strict();
+const categoryBody = z.object({ type: z.enum(['BAR', 'FOOD', 'BEVERAGES']).default('BAR'), name: z.string().trim().min(1).max(30), active: z.boolean().optional() }).strict();
 router.post('/admin/categories', ...requireManager, asyncHandler(async (req, res) => {
   const body = categoryBody.parse(req.body);
   const row = await prisma.$transaction(async (tx) => {

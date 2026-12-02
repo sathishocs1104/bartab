@@ -116,6 +116,11 @@ h1 { font-weight: 700; }
 .animate-bubble-2 { animation: bubble-rise 1.4s ease-out 0.55s infinite; }
 .animate-steam-1 { animation: steam-rise 1.8s ease-out infinite; }
 .animate-steam-2 { animation: steam-rise 1.8s ease-out 0.65s infinite; }
+@keyframes send-pulse {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 1; }
+  50% { transform: translate(3px, -3px) scale(1.12); opacity: 0.85; }
+}
+.animate-send-pulse { animation: send-pulse 1.4s ease-in-out infinite; }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --ink-rgb: 6 7 15;

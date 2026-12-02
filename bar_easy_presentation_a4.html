@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bar Easy — A to Z Presentation | O Clock Software Private Limited</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #e2e8f0;
+      color: #0f172a;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      margin: 12px auto;
+      background: #ffffff;
+      position: relative;
+      overflow: hidden;
+      padding: 14mm 15mm 16mm 15mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 12px 40px rgba(15, 23, 42, 0.15);
+      page-break-after: always;
+    }
+    @media print {
+      body { background: none; }
+      .page {
+        margin: 0;
+        box-shadow: none;
+      }
+      .no-print { display: none !important; }
+    }
+
+    /* Top Print Bar */
+    .no-print {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #1e1b4b;
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .no-print button {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Header & Footer */
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #e0e7ff;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .brand-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: #1e1b4b;
+      letter-spacing: -0.02em;
+    }
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 600;
+      color: #6366f1;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .page-badge {
+      background: #eef2ff;
+      color: #3730a3;
+      border: 1px solid #c7d2fe;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .page-footer {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 8px;
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    /* Typography */
+    h1 {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1.15;
+      color: #0f172a;
+      letter-spacing: -0.03em;
+    }
+    h2 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #1e1b4b;
+      margin-bottom: 6px;
+    }
+    p.lead {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #475569;
+    }
+    .accent-text {
+      color: #4f46e5;
+    }
+
+    /* Cards & Grids */
+    .hero-box {
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 55%, #ecfeff 100%);
+      border: 1.5px solid #c7d2fe;
+      border-radius: 18px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .card-indigo {
+      background: #f5f3ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .card-emerald {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: #4f46e5;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      margin-right: 6px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+    }
+    .card-body {
+      font-size: 11px;
+      line-height: 1.45;
+      color: #475569;
+    }
+
+    /* UI Mockup Frames */
+    .mockup {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+    }
+    .mockup-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+    .pill-indigo { background: #e0e7ff; color: #3730a3; }
+    .pill-emerald { background: #d1fae5; color: #065f46; }
+    .pill-rose { background: #ffe4e6; color: #9f1239; }
+
+    .btn-mock {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      margin-top: 6px;
+    }
+    .btn-mock-green {
+      background: linear-gradient(135deg, #10b981, #14b8a6);
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      margin-top: 6px;
+    }
+    .list-clean {
+      list-style: none;
+      font-size: 11px;
+      line-height: 1.55;
+      color: #334155;
+    }
+    .list-clean li::before {
+      content: "✓ ";
+      color: #4f46e5;
+      font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="no-print">
+    <div><strong>Bar Easy — 4-Page A4 Laminated Print Presentation</strong> (O Clock Software Private Limited)</div>
+    <button onclick="window.print()">🖨️ Print / Save as A4 PDF</button>
+  </div>
+
+  <!-- ==================== PAGE 1 ==================== -->
+  <section class="page">
+    <div>
+      <header class="page-header">
+        <div class="brand">
+          <div class="brand-icon">🍸</div>
+          <div>
+            <div class="brand-name">Bar Easy</div>
+            <div class="brand-sub">O Clock Software Private Limited</div>
+          </div>
+        </div>
+        <span class="page-badge">Page 1 of 4 · Overview</span>
+      </header>
+
+      <div class="hero-box">
+        <span class="pill pill-indigo" style="margin-bottom: 8px;">SMART BAR &amp; TABLE BILLING SYSTEM</span>
+        <h1>Zero Billing Disputes.<br /><span class="accent-text">100% Transparent Bar Orders.</span></h1>
+        <p class="lead" style="margin-top: 8px;">
+          <strong>Bar Easy</strong> connects your waiters, customers, and manager in real time. Every drink and food round is confirmed by the customer on their own phone before it enters the final bill — eliminating wrong-order arguments, missed items, and end-of-night bill surprises.
+        </p>
+      </div>
+
+      <h2>Why Bar Owners Choose Bar Easy</h2>
+      <div class="grid-3" style="margin-bottom: 14px;">
+        <div class="card-indigo">
+          <div class="card-title">📱 No App Download</div>
+          <div class="card-body">Customers simply scan a QR code on their phone browser. Works on any Android or iPhone instantly.</div>
+        </div>
+        <div class="card-emerald">
+          <div class="card-title">✅ Customer-Confirmed</div>
+          <div class="card-body">Customers review &amp; approve every round. Waiters cannot alter confirmed items without manager audit.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">⚡ Live Sync &amp; Speed</div>
+          <div class="card-body">Instant updates across waiter tablets, customer phones, and manager desk. Faster table turnover.</div>
+        </div>
+      </div>
+
+      <h2>How It Works in 3 Simple Steps</h2>
+      <div class="grid-3" style="margin-bottom: 14px;">
+        <div class="card">
+          <div class="card-title"><span class="step-num">1</span> Waiter Takes Order</div>
+          <div class="card-body">Waiter selects Table &amp; Seats, taps <strong>+ / −</strong> on Bar or Food items, and taps <strong>Confirm with Customer</strong>.</div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="step-num">2</span> Customer Approves</div>
+          <div class="card-body">Customer scans the QR, checks quantities &amp; prices, and taps <strong>Yes, confirm all</strong> to generate a 6-digit QR.</div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="step-num">3</span> Verify &amp; Settle</div>
+          <div class="card-body">Waiter scans the customer's QR to lock the round. At the end, generate bill &amp; collect via UPI, Cash, or Card.</div>
+        </div>
+      </div>
+
+      <div class="card" style="background: #f1f5f9;">
+        <div class="card-title">🏢 Built for Modern Bars, Pubs &amp; Lounges</div>
+        <div class="grid-2" style="margin-top: 6px;">
+          <ul class="list-clean">
+            <li>Seat-level &amp; Table-level order tracking</li>
+            <li>Local vs Imported liquor &amp; peg/bottle sizes</li>
+            <li>Multi-friend table sharing with owner approval</li>
+          </ul>
+          <ul class="list-clean">
+            <li>Light &amp; Dark mode for bright or dim bar lighting</li>
+            <li>Complete Manager Audit log for voids &amp; edits</li>
+            <li>Instant printable thermal/A4 bill &amp; UPI QR</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <footer class="page-footer">
+      <span>O Clock Software Private Limited · Bar Easy</span>
+      <span>A4 Laminated Presentation · Page 1</span>
+    </footer>
+  </section>
+
+  <!-- ==================== PAGE 2 ==================== -->
+  <section class="page">
+    <div>
+      <header class="page-header">
+        <div class="brand">
+          <div class="brand-icon">🍸</div>
+          <div>
+            <div class="brand-name">Bar Easy</div>
+            <div class="brand-sub">O Clock Software Private Limited</div>
+          </div>
+        </div>
+        <span class="page-badge">Page 2 of 4 · Waiter Workflow</span>
+      </header>
+
+      <h1>Waiter Flow: <span class="accent-text">Booking to Order</span></h1>
+      <p class="lead" style="margin-bottom: 12px;">
+        Designed for speed during rush hours. Waiters can book a table, add drinks/food in seconds, and send the order for customer confirmation.
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <div class="card">
+          <div class="card-title"><span class="step-num">1</span> Table &amp; Seat Selection</div>
+          <div class="card-body" style="margin-bottom: 8px;">
+            Waiter sees all tables with live status (Available, Active, Billing) and selects specific seats (e.g., <strong>T1 · Seat 1, 2</strong>).
+          </div>
+          <div class="mockup">
+            <div class="mockup-bar"><span>🪑 Tables Overview</span><span class="pill pill-indigo">Live</span></div>
+            <div class="grid-2" style="gap: 6px;">
+              <div style="border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 8px; padding: 6px; font-size: 10px;">
+                <strong>T1 · Seat 1, 2</strong><br /><span style="color: #4f46e5;">Active · ₹1,298</span>
+              </div>
+              <div style="border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 8px; padding: 6px; font-size: 10px;">
+                <strong>T2 · Available</strong><br /><span style="color: #64748b;">Tap to book</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="step-num">2</span> Fast Bar &amp; Food Menu</div>
+          <div class="card-body" style="margin-bottom: 8px;">
+            Switch between <strong>Bar</strong> &amp; <strong>Food</strong>, filter by <strong>All / Local / Imported</strong>, and tap <strong>+ / −</strong> on any size (330 ml, 650 ml, Pitcher).
+          </div>
+          <div class="mockup">
+            <div class="mockup-bar"><span>🍺 Draught Beer</span><span class="pill pill-emerald">2 added</span></div>
+            <div class="grid-2" style="gap: 6px;">
+              <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; font-size: 10px;">
+                <strong>330 ml mug</strong> · ₹349<br />
+                <span style="color: #64748b;">[ − ]  0  [ + ]</span>
+              </div>
+              <div style="border: 1px solid #a5b4fc; background: #f5f3ff; border-radius: 8px; padding: 6px; font-size: 10px;">
+                <strong>650 ml mug</strong> · ₹599<br />
+                <strong style="color: #4f46e5;">[ − ]  2  [ + ]</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-indigo" style="margin-bottom: 12px;">
+        <div class="card-title"><span class="step-num">3</span> Send Order &amp; Customer Scans QR</div>
+        <div class="grid-2" style="margin-top: 6px; align-items: center;">
+          <div class="card-body">
+            <ul class="list-clean">
+              <li>Waiter opens the <strong>Order</strong> tab and reviews unsent items.</li>
+              <li>Taps <strong>Confirm with Customer</strong> to generate a unique Round QR.</li>
+              <li>Customer scans the QR with their phone camera — no app needed.</li>
+              <li>Waiter screen automatically updates the moment customer scans.</li>
+            </ul>
+          </div>
+          <div class="mockup" style="text-align: center;">
+            <div class="mockup-bar"><span>📲 Customer scans this</span><span class="pill pill-indigo">Round 1</span></div>
+            <div style="display: inline-block; padding: 8px; border: 2px solid #c7d2fe; border-radius: 12px; font-size: 11px; font-weight: 800; color: #312e81;">
+              [ QR CODE ]<br /><span style="font-size: 9px; color: #64748b;">Waiting for scan…</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🛡️ Built-in Mistake Protection</div>
+        <div class="card-body">
+          • <strong>No Duplicate Taps:</strong> Rapidly tapping <strong>+</strong> or <strong>−</strong> is locked per item so duplicate network orders never happen.<br />
+          • <strong>Waiter Notes:</strong> Add special instructions (e.g., "Less ice", "Extra spicy") on any item before sending.
+        </div>
+      </div>
+    </div>
+
+    <footer class="page-footer">
+      <span>O Clock Software Private Limited · Bar Easy</span>
+      <span>A4 Laminated Presentation · Page 2</span>
+    </footer>
+  </section>
+
+  <!-- ==================== PAGE 3 ==================== -->
+  <section class="page">
+    <div>
+      <header class="page-header">
+        <div class="brand">
+          <div class="brand-icon">🍸</div>
+          <div>
+            <div class="brand-name">Bar Easy</div>
+            <div class="brand-sub">O Clock Software Private Limited</div>
+          </div>
+        </div>
+        <span class="page-badge">Page 3 of 4 · Customer &amp; Verification</span>
+      </header>
+
+      <h1>Customer Tab &amp; <span class="accent-text">Two-Way Verification</span></h1>
+      <p class="lead" style="margin-bottom: 12px;">
+        Customers see their live tab in real time, confirm every round, and show a 6-digit QR back to the waiter — guaranteeing zero disputes.
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <div class="card">
+          <div class="card-title"><span class="step-num">1</span> Customer Reviews Round</div>
+          <div class="card-body" style="margin-bottom: 8px;">
+            Customer sees every item, quantity, and price. They can <strong>Confirm</strong> or <strong>Reject</strong> any wrong item before it hits the tab.
+          </div>
+          <div class="mockup">
+            <div class="mockup-bar"><span>🧾 Confirm these items?</span><span class="pill pill-indigo">NEW</span></div>
+            <div style="font-size: 10.5px; margin-bottom: 6px;">
+              <strong>2 × Draught Beer (650 ml)</strong> — ₹1,198
+            </div>
+            <div class="btn-mock-green">✓ Yes, confirm all</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="step-num">2</span> Customer Shows 6-Digit QR</div>
+          <div class="card-body" style="margin-bottom: 8px;">
+            Once confirmed, the customer's phone displays a <strong>Round QR</strong> and a <strong>6-digit code</strong> for the waiter to verify.
+          </div>
+          <div class="mockup" style="text-align: center;">
+            <div class="mockup-bar"><span>📲 Show this to your waiter</span><span class="pill pill-indigo">Round 2</span></div>
+            <div style="font-size: 18px; font-weight: 900; letter-spacing: 0.2em; color: #3730a3; background: #eef2ff; padding: 6px; border-radius: 8px;">
+              4 9 3 5 7 0
+            </div>
+            <div style="font-size: 9.5px; color: #64748b; margin-top: 4px;">Review complete. Waiter can scan now.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-indigo" style="margin-bottom: 12px;">
+        <div class="card-title"><span class="step-num">3</span> Waiter Scans &amp; Locks the Round</div>
+        <div class="grid-2" style="margin-top: 6px; align-items: center;">
+          <div class="card-body">
+            <ul class="list-clean">
+              <li>Waiter sees <strong>Customer review complete · Verification needed</strong>.</li>
+              <li>Taps <strong>Verify Customer</strong> to open the live QR camera scanner.</li>
+              <li>Scans the customer's QR (or types the 6-digit code).</li>
+              <li>Round is locked as <strong>Waiter verified</strong> — ready for billing!</li>
+            </ul>
+          </div>
+          <div class="mockup">
+            <div class="mockup-bar"><span>● Customer review complete</span><span class="pill pill-indigo">VERIFICATION NEEDED</span></div>
+            <div class="btn-mock">📷 Verify Customer<br /><span style="font-size: 9px; font-weight: 500;">Round 2 · Scan customer QR</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-emerald">
+        <div class="card-title">👥 Invite Friends at the Table</div>
+        <div class="card-body">
+          Multiple friends at the same table can scan the <strong>Invite Friends</strong> QR to view the live tab. The main <strong>tab owner</strong> approves who joins, so strangers can never access or alter the table's bill.
+        </div>
+      </div>
+    </div>
+
+    <footer class="page-footer">
+      <span>O Clock Software Private Limited · Bar Easy</span>
+      <span>A4 Laminated Presentation · Page 3</span>
+    </footer>
+  </section>
+
+  <!-- ==================== PAGE 4 ==================== -->
+  <section class="page">
+    <div>
+      <header class="page-header">
+        <div class="brand">
+          <div class="brand-icon">🍸</div>
+          <div>
+            <div class="brand-name">Bar Easy</div>
+            <div class="brand-sub">O Clock Software Private Limited</div>
+          </div>
+        </div>
+        <span class="page-badge">Page 4 of 4 · Billing &amp; Manager Control</span>
+      </header>
+
+      <h1>Billing, Settlement &amp; <span class="accent-text">Manager Control</span></h1>
+      <p class="lead" style="margin-bottom: 12px;">
+        Complete control over your bar's revenue, menu pricing, staff access, and daily audit trail — all from one clean dashboard.
+      </p>
+
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <div class="card">
+          <div class="card-title">🧾 Instant Bill &amp; UPI Settlement</div>
+          <div class="card-body">
+            <ul class="list-clean">
+              <li><strong>Generate Bill:</strong> Locks the table from new orders once all rounds are verified.</li>
+              <li><strong>Instant UPI QR:</strong> Displays exact bill amount UPI QR for fast customer payment.</li>
+              <li><strong>Cash / Card / UPI:</strong> Record payment method and print receipt in one tap.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📊 Manager Admin Portal</div>
+          <div class="card-body">
+            <ul class="list-clean">
+              <li><strong>Live Dashboard:</strong> Track active tables, today's sales, and pending bills.</li>
+              <li><strong>Menu &amp; Stock:</strong> Update drink/food prices, sizes, and availability live.</li>
+              <li><strong>Waiters &amp; PINs:</strong> Create waiter accounts and reset PINs anytime.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-indigo" style="margin-bottom: 14px;">
+        <div class="card-title">🔍 Full Audit Trail &amp; Void Protection</div>
+        <div class="card-body">
+          Every void request, item edit, bill generation, and payment settlement is logged with timestamp and staff name. Bar owners can review the <strong>Audit</strong> tab anytime to ensure 100% accountability and zero leakage.
+        </div>
+      </div>
+
+      <div class="hero-box" style="margin-bottom: 0; text-align: center;">
+        <div class="brand-sub" style="margin-bottom: 4px;">DEVELOPED &amp; SUPPORTED BY</div>
+        <h2 style="font-size: 20px; margin-bottom: 4px;">O Clock Software Private Limited</h2>
+        <p class="lead" style="font-size: 11.5px;">
+          Custom Bar, Restaurant &amp; Hospitality Software Solutions<br />
+          <strong>Bar Easy</strong> — Transparent Ordering · Faster Tables · Zero Disputes
+        </p>
+      </div>
+    </div>
+
+    <footer class="page-footer">
+      <span>O Clock Software Private Limited · Bar Easy</span>
+      <span>A4 Laminated Presentation · Page 4</span>
+    </footer>
+  </section>
+
+</body>
+</html>

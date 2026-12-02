@@ -121,7 +121,7 @@ export default function AddItems() {
   const [escaping, setEscaping] = useState(false);
   const [escReason, setEscReason] = useState('');
   // Verify = the customer's own code, scanned (camera) or typed. Bound to this batch: another batch's code is refused.
-  const verifyWithCode = (code) => { if (!busy) run(async () => { await staffApi.post('/staff/rounds/ack', { code, roundId: verifying.id }); setVerifying(null); setFlash('✓ Batch verified'); setTimeout(() => setFlash(''), 1800); await load(); }); };
+  const verifyWithCode = (code) => { if (!busy) run(async () => { await staffApi.post('/staff/rounds/ack', { code, roundId: verifying.id }); setVerifying(null); setFlash('✓ Round verified'); setTimeout(() => setFlash(''), 1800); await load(); }); };
   const markEscaped = () => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/escaped`, { reason: escReason.trim() }); nav('/staff'); });
   const closeTab = (method) => run(async () => {
     const id = tab.session.id;
@@ -135,7 +135,7 @@ export default function AddItems() {
   const selectPanel = (next) => {
     setView(next);
     if (next !== 'order') {
-      const type = next === 'food' ? 'FOOD' : 'BAR';
+      const type = next === 'food' ? 'FOOD' : next === 'beverages' ? 'BEVERAGES' : 'BAR';
       if (menuType !== type) { setMenuType(type); setOrigin(''); setCat(null); setQ(''); }
     }
   };
@@ -150,7 +150,21 @@ export default function AddItems() {
         ))}
       </div>
       {menuType === 'BAR' && <div className="mb-3 flex flex-wrap gap-2">{[['', 'All'], ['LOCAL', 'Local'], ['IMPORTED', 'Imported']].map(([value, label]) => <button key={value} className={`chip min-h-[44px] px-4 ${origin === value ? 'border-accent bg-accent/10' : 'border-line/15'}`} aria-pressed={origin === value} onClick={() => { setOrigin(value); setCat(null); }}>{label}</button>)}</div>}
-      <input className="input mb-3 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mb-3 flex items-center gap-2.5">
+        <input className="input min-w-0 flex-1 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button
+          type="button"
+          onClick={() => selectPanel('order')}
+          className={`flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold transition-all duration-200 active:scale-95 ${
+            draft?.items?.length > 0
+              ? 'bg-[linear-gradient(135deg,#10b981_0%,#0d9488_100%)] text-white shadow-md shadow-emerald-500/25 hover:brightness-110'
+              : 'border border-line/15 bg-tint/10 text-content hover:bg-tint/15'
+          }`}
+        >
+          <span aria-hidden="true">🧾</span>
+          <span>{draft?.items?.length > 0 ? `Order (${draft.items.length}) · ${rupees(draftTotal)}` : 'Order'}</span>
+        </button>
+      </div>
       <p className="mb-3 text-xs text-content/65">+ / − updates your unsent order. Tap Confirm with Customer in the Order tab.</p>
       <div ref={menuMotion} className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => {
@@ -256,6 +270,7 @@ export default function AddItems() {
 
   const OrderPane = (
     <div className="space-y-5">
+      <button type="button" onClick={() => selectPanel('bar')} className="btn-ghost !w-auto !min-h-[40px] !px-3.5 !text-sm">← Back to Menu</button>
       <section>
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/70">New order (not sent)</h2>
         {!draft && <div className="glass rounded-3xl p-6 text-center text-content/75">Pick items from the menu</div>}
@@ -273,7 +288,7 @@ export default function AddItems() {
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-line/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
-            <button className="btn-primary" disabled={busy || !online} onClick={send}>📲 Confirm with Customer</button>
+            <button className="btn-primary" disabled={busy || !online} onClick={send}><span className="inline-block animate-send-pulse" aria-hidden="true">📲</span> Confirm with Customer</button>
           </div>
         )}
       </section>
@@ -300,7 +315,7 @@ export default function AddItems() {
           return (
             <div key={r.id} className="mb-5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-                <div className="text-sm font-semibold uppercase tracking-widest text-content/75">Batch {r.n} · {timeOf(r.claimedAt)}</div>
+                <div className="text-sm font-extrabold uppercase tracking-wider text-content">Round {r.n} · <span className="font-semibold text-content/70">{timeOf(r.claimedAt)}</span></div>
                 {r.ackedAt ? <span className="chip border-mint/40 bg-mint/10 text-mint">✓ Verified</span>
                   : pendingN > 0 ? <span className="chip border-amber-glow/50 bg-amber-glow/10 text-amber-glow">{pendingN} not confirmed yet</span>
                   : <span className="chip border-mint/40 bg-mint/10 text-mint">Ready to verify</span>}
@@ -346,47 +361,12 @@ export default function AddItems() {
           </div>
           {data?.booking.status === 'ACTIVE' && <div className="mt-2"><BookingTimer startedAt={data.booking.createdAt} /></div>}
         </div>
-        {tab && tab.session.status !== 'CLOSED' && <button type="button" onClick={() => setActionsOpen(true)} aria-label="More booking actions" aria-haspopup="dialog" aria-expanded={actionsOpen} className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border border-line/15 bg-tint/10 text-content"><span className="text-2xl leading-5" aria-hidden="true">⋯</span><span className="text-[10px] font-semibold">More</span></button>}
+        {tab && tab.session.status !== 'CLOSED' && <button type="button" onClick={() => setActionsOpen(true)} aria-label="More booking actions" aria-haspopup="dialog" aria-expanded={actionsOpen} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-line/15 bg-tint/10 text-content"><span className="text-2xl leading-none" aria-hidden="true">⋯</span></button>}
       {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
       </div>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
-      {readyToVerify.length > 0 && <section className="mb-4 rounded-3xl border border-[#C7D2FE] bg-[#F5F3FF] p-4 shadow-sm [[data-theme='dark']_&]:border-emerald-400/35 [[data-theme='dark']_&]:bg-[#0b0d1f]/70 [[data-theme='dark']_&]:backdrop-blur-2xl" aria-label="Customer orders ready to verify">
-        <div className="flex flex-wrap items-center justify-between gap-2" role="status">
-          <p className="flex items-center gap-2 font-bold text-content">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#4F46E5] [[data-theme='dark']_&]:bg-emerald-400 [[data-theme='dark']_&]:shadow-[0_0_8px_rgba(52,211,153,0.8)]" aria-hidden="true" />
-            <span>Customer review complete</span>
-          </p>
-          <span className="rounded-full border border-[#A5B4FC] bg-[#E0E7FF] px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#3730A3] [[data-theme='dark']_&]:border-emerald-400/35 [[data-theme='dark']_&]:bg-emerald-500/15 [[data-theme='dark']_&]:text-emerald-300">
-            Verification needed
-          </span>
-        </div>
-        <p className="mb-3.5 mt-1.5 text-sm text-content/75">Tap below, then scan the QR code on the customer’s phone.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {readyToVerify.map((round) => (
-            <button
-              key={round.id}
-              className={`flex min-h-[64px] items-center justify-center gap-3.5 rounded-2xl bg-[linear-gradient(135deg,#4F46E5_0%,#7C3AED_100%)] px-5 py-3 text-left text-white shadow-[0_10px_20px_-5px_rgba(79,70,229,0.35)] transition-all duration-200 hover:brightness-110 active:scale-[0.98] disabled:opacity-50 [[data-theme='dark']_&]:bg-[linear-gradient(135deg,#10b981_0%,#14b8a6_100%)] [[data-theme='dark']_&]:shadow-emerald-500/25 ${readyToVerify.length === 1 ? 'sm:col-span-2' : ''}`}
-              disabled={busy || !online}
-              onClick={() => setVerifying(round)}
-            >
-              <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20">
-                <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 8V6a2 2 0 0 1 2-2h2" />
-                  <path d="M16 4h2a2 2 0 0 1 2 2v2" />
-                  <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
-                  <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
-                  <path d="M7 12h10" className="animate-scan-sweep" />
-                </svg>
-              </span>
-              <span>
-                <span className="block text-base font-bold leading-tight text-white">Verify Customer</span>
-                <span className="block text-xs font-medium text-[#E0E7FF] [[data-theme='dark']_&]:text-white/85">Round {round.n} · Scan customer QR</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>}
+
       {tab && tab.session.status === 'OPEN' && (
         <button className="btn-primary mb-3 !min-h-[52px] disabled:border disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:bg-none disabled:text-[#94A3B8] disabled:opacity-100 disabled:shadow-none [[data-theme='dark']_&]:disabled:border-transparent [[data-theme='dark']_&]:disabled:bg-tint/10 [[data-theme='dark']_&]:disabled:text-content/40" disabled={busy || !online || needsVerification} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
       )}
@@ -403,20 +383,51 @@ export default function AddItems() {
         <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={cancelBooking}>Cancel booking</button>
       )}
 
-      <div className="mb-4 grid grid-cols-3 gap-2 rounded-2xl bg-tint/5 p-1" role="tablist" aria-label="Waiter menu and order">
-        {[['bar', '🍸 Bar'], ['food', '🍲 Food'], ['order', `🧾 Order${draft ? ` (${draft.items.length})` : ''}`]].map(([v, label]) => (
+      <div className="relative mb-4 grid grid-cols-3 rounded-2xl bg-tint/5 p-1" role="tablist" aria-label="Waiter menu types">
+        {view !== 'order' && (
+          <span
+            aria-hidden="true"
+            className="theme-selected pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-xl transition-transform duration-300 ease-out"
+            style={{ transform: `translateX(${Math.max(0, ['bar', 'beverages', 'food'].indexOf(view)) * 100}%)` }}
+          />
+        )}
+        {[['bar', '🍸 Bar'], ['beverages', '🥤 Drinks'], ['food', '🍲 Food']].map(([v, label]) => (
           <button key={v} id={`waiter-tab-${v}`} role="tab" aria-selected={view === v} aria-controls={`waiter-panel-${v}`} tabIndex={view === v ? 0 : -1}
             onClick={() => selectPanel(v)} onKeyDown={(e) => {
-              const keys = ['bar', 'food', 'order'];
-              const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % 3] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + 2) % 3] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'order' : null;
+              const keys = ['bar', 'beverages', 'food'];
+              const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % 3] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + 2) % 3] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'food' : null;
               if (next) { e.preventDefault(); selectPanel(next); document.getElementById(`waiter-tab-${next}`)?.focus(); }
-            }} className={`min-h-[48px] min-w-0 rounded-xl px-1 text-sm font-bold sm:text-base ${view === v ? 'theme-selected' : 'text-content/75'}`}>{label}</button>
+            }}
+            className={`relative z-10 min-h-[48px] min-w-0 rounded-xl px-2 text-sm font-bold transition-colors duration-200 active:scale-95 sm:text-base ${view === v ? 'text-white' : 'text-content/75 hover:text-content'}`}
+          >
+            {label}
+          </button>
         ))}
       </div>
 
       <div ref={viewMotion} id={`waiter-panel-${view}`} role="tabpanel" aria-labelledby={`waiter-tab-${view}`} className="min-w-0">
         {view === 'order' ? OrderPane : MenuPane}
       </div>
+
+      {readyToVerify.length > 0 && (
+        <button
+          type="button"
+          disabled={busy || !online}
+          onClick={() => setVerifying(readyToVerify[0])}
+          className="fixed bottom-[calc(var(--safe-b)+5.75rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-[linear-gradient(135deg,#f59e0b_0%,#ea580c_100%)] px-5 py-3.5 text-white ring-1 ring-white/25 shadow-[0_12px_28px_-6px_rgba(234,88,12,0.45)] transition-all duration-200 hover:brightness-110 active:scale-95 disabled:opacity-50 lg:bottom-8 lg:left-[calc(50%+125px)]"
+          aria-label={`Verify Customer Round ${readyToVerify[0].n}`}
+        >
+          <svg className="h-5 w-5 shrink-0 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+            <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
+            <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
+            <path d="M7 12h10" className="animate-scan-sweep" />
+          </svg>
+          <span className="whitespace-nowrap text-sm font-extrabold tracking-tight">Verify Customer</span>
+          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">R{readyToVerify[0].n}</span>
+        </button>
+      )}
 
       <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="More booking actions">
         <div className="space-y-2">

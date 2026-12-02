@@ -1998,7 +1998,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2008,7 +2008,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2018,7 +2018,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2028,7 +2028,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2038,7 +2038,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2048,7 +2048,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2058,7 +2058,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2068,7 +2068,7 @@ const DRINKS_MENU = [
     "category": "Mocktails",
     "size": "Glass",
     "price": 49900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2078,7 +2078,7 @@ const DRINKS_MENU = [
     "category": "Water",
     "size": "Bottle",
     "price": 6000,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2088,7 +2088,7 @@ const DRINKS_MENU = [
     "category": "Water",
     "size": "Bottle",
     "price": 17500,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2098,7 +2098,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2108,7 +2108,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2118,7 +2118,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2128,7 +2128,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2138,7 +2138,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2148,7 +2148,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2158,7 +2158,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2168,7 +2168,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2178,7 +2178,7 @@ const DRINKS_MENU = [
     "category": "Soft Drinks",
     "size": "Serving",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2188,7 +2188,7 @@ const DRINKS_MENU = [
     "category": "Fresh Juices",
     "size": "Glass",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2198,7 +2198,7 @@ const DRINKS_MENU = [
     "category": "Fresh Juices",
     "size": "Glass",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2208,7 +2208,7 @@ const DRINKS_MENU = [
     "category": "Fresh Juices",
     "size": "Glass",
     "price": 12900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2218,7 +2218,7 @@ const DRINKS_MENU = [
     "category": "Fresh Juices",
     "size": "Glass",
     "price": 17900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2228,7 +2228,7 @@ const DRINKS_MENU = [
     "category": "Fresh Juices",
     "size": "Glass",
     "price": 17900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2238,7 +2238,7 @@ const DRINKS_MENU = [
     "category": "Fresh Juices",
     "size": "Glass",
     "price": 17900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2248,7 +2248,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2258,7 +2258,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2268,7 +2268,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2278,7 +2278,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2288,7 +2288,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2298,7 +2298,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2308,7 +2308,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2318,7 +2318,7 @@ const DRINKS_MENU = [
     "category": "Canned Juices",
     "size": "Can",
     "price": 14900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""
@@ -2328,7 +2328,7 @@ const DRINKS_MENU = [
     "category": "Energy Drinks",
     "size": "250 ml can",
     "price": 27900,
-    "type": "BAR",
+    "type": "BEVERAGES",
     "origin": "NOT_APPLICABLE",
     "active": true,
     "priceNote": ""

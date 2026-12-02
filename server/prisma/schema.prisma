@@ -45,6 +45,7 @@ enum BookingStatus {
 enum MenuType {
   BAR
   FOOD
+  BEVERAGES
 }
 
 enum MenuOrigin {

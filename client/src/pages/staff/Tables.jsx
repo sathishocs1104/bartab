@@ -17,7 +17,7 @@ export default function Tables() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const normalizedPhone = phone.trim().replace(/[\s-]/g, '');
-  const validPhone = /^\+?\d{7,15}$/.test(normalizedPhone);
+  const validPhone = /^\d{10}$/.test(phone);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useLive('tables:update', () => staffApi.get('/staff/tables').then((r) => setTables(r.tables)).catch(() => {}));
@@ -74,10 +74,24 @@ export default function Tables() {
                 <div className="text-4xl font-black">{t.name}</div>
                 <span className={`chip ${free ? 'border-mint/40 bg-mint/10 text-mint' : 'border-amber-glow/50 bg-amber-glow/10 text-amber-glow'}`}>{free ? `${free} free` : 'Full'}</span>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => (
-                  <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${taken.includes(n) ? 'bg-violet-500/30 text-accent ring-1 ring-violet-400/60' : 'bg-tint/[0.07] text-content/75'}`}>{n}</span>
-                ))}
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-content/60">
+                <span className="mr-1 font-semibold uppercase tracking-wider text-[10px]">Seats</span>
+                {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
+                  const isTaken = taken.includes(n);
+                  return (
+                    <span
+                      key={n}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        isTaken
+                          ? 'bg-accent/15 text-accent'
+                          : 'bg-tint/[0.06] text-content/65'
+                      }`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${isTaken ? 'bg-accent' : 'bg-mint'}`} aria-hidden="true" />
+                      {n}
+                    </span>
+                  );
+                })}
               </div>
 
               <div className="mt-4 space-y-2">
@@ -152,9 +166,9 @@ export default function Tables() {
               </div>
               <div className="relative">
                 <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-accent" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10 5h4M11 18h2" /></svg></span>
-                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Mobile number (required)" placeholder="Mobile number (required)" type="tel" inputMode="tel" autoComplete="tel" required aria-describedby="booking-phone-help" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Mobile number (required)" placeholder="10-digit mobile number" type="tel" inputMode="numeric" maxLength={10} pattern="\d{10}" autoComplete="tel" required aria-describedby="booking-phone-help" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} />
               </div>
-              <p id="booking-phone-help" className="px-1 text-xs text-content/70">Mobile number is required. Include country code for international numbers.</p>
+              <p id="booking-phone-help" className="px-1 text-xs text-content/70">Enter a 10-digit mobile number ({phone.length}/10).</p>
             </div>
           </div>
         )}
