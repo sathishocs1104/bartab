@@ -5,4 +5,4 @@ import { config } from './config.js';
 
 const server = http.createServer(createApp());
 initSocket(server);
-server.listen(config.port, '0.0.0.0', () => console.log(`Easy Bar API + sockets on :${config.port}`));
+server.listen(config.port, '0.0.0.0', () => console.log(`Bar Easy API + sockets on :${config.port}`));

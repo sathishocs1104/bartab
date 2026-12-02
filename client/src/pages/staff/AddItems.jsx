@@ -164,8 +164,22 @@ export default function AddItems() {
             >
               <div className="mb-3 flex items-start justify-between gap-2.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500/20 to-cyan-400/20 text-2xl shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
-                    {iconFor(m.name, m.category)}
+                  <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500/20 to-cyan-400/20 text-2xl shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
+                    <span className={itemTotalQty > 0 && menuType === 'BAR' ? 'inline-block animate-beer-fizz' : 'inline-block'}>
+                      {iconFor(m.name, m.category)}
+                    </span>
+                    {itemTotalQty > 0 && menuType === 'BAR' && (
+                      <>
+                        <span className="animate-bubble-1 pointer-events-none absolute -top-0.5 left-2.5 h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_4px_rgba(252,211,77,0.9)]" />
+                        <span className="animate-bubble-2 pointer-events-none absolute top-0 right-2.5 h-1 w-1 rounded-full bg-white/90" />
+                      </>
+                    )}
+                    {itemTotalQty > 0 && menuType === 'FOOD' && (
+                      <>
+                        <span className="animate-steam-1 pointer-events-none absolute -top-0.5 left-3 h-2.5 w-1 rounded-full bg-white/75 blur-[1px]" />
+                        <span className="animate-steam-2 pointer-events-none absolute -top-0.5 right-3 h-2.5 w-1 rounded-full bg-white/75 blur-[1px]" />
+                      </>
+                    )}
                   </span>
                   <div className="min-w-0">
                     <h3 className="break-words text-base font-extrabold tracking-tight text-content leading-snug">{m.name}</h3>
@@ -337,17 +351,44 @@ export default function AddItems() {
       </div>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
-      {readyToVerify.length > 0 && <section className="mb-4 rounded-3xl border-2 border-mint/50 bg-mint/10 p-4" aria-label="Customer orders ready to verify">
-        <p className="font-bold text-mint" role="status">Customer review complete · Verification needed</p>
-        <p className="mb-3 mt-1 text-sm text-content/85">Tap below, then scan the QR code on the customer’s phone.</p>
+      {readyToVerify.length > 0 && <section className="mb-4 rounded-3xl border border-[#C7D2FE] bg-[#F5F3FF] p-4 shadow-sm [[data-theme='dark']_&]:border-emerald-400/35 [[data-theme='dark']_&]:bg-[#0b0d1f]/70 [[data-theme='dark']_&]:backdrop-blur-2xl" aria-label="Customer orders ready to verify">
+        <div className="flex flex-wrap items-center justify-between gap-2" role="status">
+          <p className="flex items-center gap-2 font-bold text-content">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#4F46E5] [[data-theme='dark']_&]:bg-emerald-400 [[data-theme='dark']_&]:shadow-[0_0_8px_rgba(52,211,153,0.8)]" aria-hidden="true" />
+            <span>Customer review complete</span>
+          </p>
+          <span className="rounded-full border border-[#A5B4FC] bg-[#E0E7FF] px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#3730A3] [[data-theme='dark']_&]:border-emerald-400/35 [[data-theme='dark']_&]:bg-emerald-500/15 [[data-theme='dark']_&]:text-emerald-300">
+            Verification needed
+          </span>
+        </div>
+        <p className="mb-3.5 mt-1.5 text-sm text-content/75">Tap below, then scan the QR code on the customer’s phone.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {readyToVerify.map((round) => <button key={round.id} className={`btn-green !min-h-[60px] !text-lg ${readyToVerify.length === 1 ? 'sm:col-span-2' : ''}`} disabled={busy || !online} onClick={() => setVerifying(round)}>
-            <span aria-hidden="true" className="text-2xl">📷</span><span>Verify Customer<span className="block text-xs font-semibold">Round {round.n} · Scan customer QR</span></span>
-          </button>)}
+          {readyToVerify.map((round) => (
+            <button
+              key={round.id}
+              className={`flex min-h-[64px] items-center justify-center gap-3.5 rounded-2xl bg-[linear-gradient(135deg,#4F46E5_0%,#7C3AED_100%)] px-5 py-3 text-left text-white shadow-[0_10px_20px_-5px_rgba(79,70,229,0.35)] transition-all duration-200 hover:brightness-110 active:scale-[0.98] disabled:opacity-50 [[data-theme='dark']_&]:bg-[linear-gradient(135deg,#10b981_0%,#14b8a6_100%)] [[data-theme='dark']_&]:shadow-emerald-500/25 ${readyToVerify.length === 1 ? 'sm:col-span-2' : ''}`}
+              disabled={busy || !online}
+              onClick={() => setVerifying(round)}
+            >
+              <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20">
+                <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+                  <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+                  <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
+                  <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
+                  <path d="M7 12h10" className="animate-scan-sweep" />
+                </svg>
+              </span>
+              <span>
+                <span className="block text-base font-bold leading-tight text-white">Verify Customer</span>
+                <span className="block text-xs font-medium text-[#E0E7FF] [[data-theme='dark']_&]:text-white/85">Round {round.n} · Scan customer QR</span>
+              </span>
+            </button>
+          ))}
         </div>
       </section>}
       {tab && tab.session.status === 'OPEN' && (
-        <button className="btn-primary mb-3 !min-h-[52px]" disabled={busy || !online || needsVerification} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
+        <button className="btn-primary mb-3 !min-h-[52px] disabled:border disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:bg-none disabled:text-[#94A3B8] disabled:opacity-100 disabled:shadow-none [[data-theme='dark']_&]:disabled:border-transparent [[data-theme='dark']_&]:disabled:bg-tint/10 [[data-theme='dark']_&]:disabled:text-content/40" disabled={busy || !online || needsVerification} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
       )}
       {tab && tab.session.status !== 'CLOSED' && (
         <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}>🖨 Print bill</button>
@@ -404,7 +445,11 @@ export default function AddItems() {
       </Sheet>
       <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : 'Customer scans this'}>
         <div className="text-center">
-          <div className="qr-frame"><QRCodeSVG value={qrUrl} size={240} /></div>
+          <div className="mx-auto inline-block rounded-3xl bg-gradient-to-br from-indigo-500/25 via-purple-500/20 to-cyan-400/25 p-1.5 shadow-lg shadow-indigo-500/10">
+            <div className="qr-frame !m-0 !rounded-[20px] !bg-white !p-3">
+              <QRCodeSVG value={qrUrl} size={240} fgColor="#312E81" bgColor="#FFFFFF" level="M" marginSize={2} />
+            </div>
+          </div>
           {qrJoin
             ? <p className="mt-4 rounded-xl bg-tint/[0.06] p-3 text-sm text-content/85">Scanning on a new phone sends a join request. The <b>tab owner</b> must approve it. If the owner lost access, close this and use Restore customer access.</p>
             : <div className="mt-4 flex items-center justify-center gap-2 font-semibold text-accent"><span className="h-2.5 w-2.5 animate-ping rounded-full bg-violet-300" /> Waiting for scan…</div>}

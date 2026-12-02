@@ -88,7 +88,34 @@ h1 { font-weight: 700; }
   .customer-header { position: relative; }
 }
 
-/* Portal palettes: all translucent surfaces and text use semantic RGB tokens. */
+@keyframes scan-sweep {
+  0%, 100% { transform: translateY(-4px); opacity: 0.65; }
+  50% { transform: translateY(4px); opacity: 1; }
+}
+.animate-scan-sweep {
+  animation: scan-sweep 1.6s ease-in-out infinite;
+}
+@keyframes beer-fizz {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  25% { transform: translateY(-2px) rotate(-3deg) scale(1.06); }
+  50% { transform: translateY(0) rotate(2deg) scale(1.03); }
+  75% { transform: translateY(-1.5px) rotate(-2deg) scale(1.05); }
+}
+@keyframes bubble-rise {
+  0% { transform: translateY(4px) scale(0.6); opacity: 0; }
+  40% { opacity: 0.95; }
+  100% { transform: translateY(-10px) scale(1.1); opacity: 0; }
+}
+@keyframes steam-rise {
+  0% { transform: translateY(4px) scaleX(0.9); opacity: 0; }
+  45% { opacity: 0.85; }
+  100% { transform: translateY(-10px) scaleX(1.15); opacity: 0; }
+}
+.animate-beer-fizz { animation: beer-fizz 1.5s ease-in-out infinite; }
+.animate-bubble-1 { animation: bubble-rise 1.4s ease-out infinite; }
+.animate-bubble-2 { animation: bubble-rise 1.4s ease-out 0.55s infinite; }
+.animate-steam-1 { animation: steam-rise 1.8s ease-out infinite; }
+.animate-steam-2 { animation: steam-rise 1.8s ease-out 0.65s infinite; }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --ink-rgb: 6 7 15;

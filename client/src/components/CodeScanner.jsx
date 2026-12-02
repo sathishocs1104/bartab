@@ -41,10 +41,47 @@ export default function CodeScanner({ onCode, busy }) {
 
   return (
     <div className="space-y-4">
-      {camOk !== false && <video ref={video} playsInline muted className="max-h-[35dvh] aspect-square w-full rounded-3xl bg-black/50 object-cover" />}
-      {camOk === false && <p className="rounded-2xl bg-tint/5 p-3 text-sm text-content/80">Camera scan is not available here (needs https or a supported browser). Type the 6-digit code shown on the customer's phone.</p>}
-      <input className="input text-center text-3xl tracking-[.4em]" inputMode="numeric" maxLength={6} placeholder="000000" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} />
-      <button className="btn-primary" disabled={busy || manual.length !== 6} onClick={() => onCode(manual)}>Verify Customer</button>
+      {camOk !== false && (
+        <div className="relative overflow-hidden rounded-3xl border border-indigo-400/30 bg-black/80 shadow-lg dark:border-emerald-400/35">
+          <video ref={video} playsInline muted className="max-h-[35dvh] aspect-square w-full object-cover" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
+            <div className="relative h-44 w-44">
+              <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-xl border-l-4 border-t-4 border-indigo-400 dark:border-emerald-400" />
+              <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-xl border-r-4 border-t-4 border-indigo-400 dark:border-emerald-400" />
+              <span className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-xl border-b-4 border-l-4 border-indigo-400 dark:border-emerald-400" />
+              <span className="absolute bottom-0 right-0 h-6 w-6 rounded-br-xl border-b-4 border-r-4 border-indigo-400 dark:border-emerald-400" />
+              <span className="animate-scan-sweep absolute inset-x-2 top-1/2 h-0.5 rounded-full bg-indigo-400 shadow-[0_0_10px_rgba(129,140,248,0.9)] dark:bg-emerald-400 dark:shadow-[0_0_10px_rgba(52,211,153,0.9)]" />
+            </div>
+          </div>
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur-md">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            Live QR Scan
+          </span>
+        </div>
+      )}
+      {camOk === false && (
+        <div className="flex items-start gap-3 rounded-2xl border border-indigo-400/25 bg-[#F5F3FF] p-3.5 text-sm text-content/85 dark:border-emerald-400/25 dark:bg-emerald-500/10">
+          <span className="text-xl" aria-hidden="true">🍸</span>
+          <p className="leading-snug">Camera scan is unavailable here. Ask the customer for their 6-digit confirmation code and enter it below.</p>
+        </div>
+      )}
+      <label className="block space-y-1.5">
+        <span className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-content/75">
+          <span>Customer 6-digit code</span>
+          <span className="tabular-nums text-[11px] text-content/50">{manual.length}/6</span>
+        </span>
+        <input
+          className="input !min-h-[54px] text-center text-2xl font-extrabold tracking-[0.45em] placeholder:tracking-[0.35em] placeholder:text-content/30 focus:ring-2 focus:ring-accent/40"
+          inputMode="numeric"
+          maxLength={6}
+          placeholder="000000"
+          value={manual}
+          onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))}
+        />
+      </label>
+      <button className="btn-primary !min-h-[50px] font-bold" disabled={busy || manual.length !== 6} onClick={() => onCode(manual)}>
+        {busy ? 'Verifying…' : 'Verify Customer'}
+      </button>
     </div>
   );
 }

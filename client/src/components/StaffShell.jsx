@@ -104,7 +104,7 @@ export default function StaffShell() {
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
             <div className="flex items-center gap-2.5">
               <Brand small />
-              <span className="font-display text-lg font-bold tracking-tight">Easy Bar</span>
+              <span className="font-display text-lg font-bold tracking-tight">Bar Easy</span>
             </div>
             <div className="flex items-center gap-2"><ThemeIconToggle /><button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex items-center gap-2.5 rounded-full py-1 pl-2 active:scale-95">
               <div className="text-right leading-tight">

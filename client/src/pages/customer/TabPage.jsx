@@ -237,17 +237,23 @@ export default function TabPage() {
             const labelImage = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="88" height="36"><rect width="88" height="36" fill="white"/></svg>');
             return <div key={r.id} className="rounded-2xl bg-tint/5 p-3 text-center">
               <div className="mb-4 font-display text-xl font-extrabold text-accent">{label}</div>
-              <div className="qr-frame">
-                <div className="relative">
-                  <QRCodeSVG value={r.ackCode} size={256} level="H" minVersion={4} marginSize={4} title={label} imageSettings={{ src: labelImage, width: 88, height: 36, excavate: true }} />
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
-                    <div className="flex items-center justify-center bg-white p-[2px]" style={{ width: '34.375%', height: '14.0625%' }}>
-                      <span className={`flex h-full w-full items-center justify-center whitespace-nowrap rounded-md border border-violet-200 bg-violet-50 font-display font-extrabold leading-none text-violet-800 ${r.n > 99 ? 'text-xs' : 'text-sm'}`}>{label}</span>
+              <div className="mx-auto inline-block rounded-3xl bg-gradient-to-br from-indigo-500/25 via-purple-500/20 to-cyan-400/25 p-1.5 shadow-lg shadow-indigo-500/10">
+                <div className="qr-frame !m-0 !rounded-[20px] !bg-white !p-3">
+                  <div className="relative">
+                    <QRCodeSVG value={r.ackCode} size={256} fgColor="#312E81" bgColor="#FFFFFF" level="H" minVersion={4} marginSize={2} title={label} imageSettings={{ src: labelImage, width: 88, height: 36, excavate: true }} />
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                      <div className="flex items-center justify-center bg-white p-[2px]" style={{ width: '34.375%', height: '14.0625%' }}>
+                        <span className={`flex h-full w-full items-center justify-center whitespace-nowrap rounded-md border border-indigo-200 bg-indigo-50 font-display font-extrabold leading-none text-indigo-800 ${r.n > 99 ? 'text-xs' : 'text-sm'}`}>{label}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-              <div className="mt-3 text-4xl font-black tracking-[.15em]">{r.ackCode}</div>
+              <div className="mt-4">
+                <span className="inline-block rounded-2xl border border-indigo-400/25 bg-indigo-500/10 px-5 py-2 text-3xl font-black tracking-[.22em] text-indigo-700 [[data-theme='dark']_&]:border-emerald-400/30 [[data-theme='dark']_&]:bg-emerald-500/15 [[data-theme='dark']_&]:text-emerald-300">
+                  {r.ackCode}
+                </span>
+              </div>
               <p className="mt-3 text-sm text-content/80">{t('showWaiterBody')}</p>
             </div>;
           })}

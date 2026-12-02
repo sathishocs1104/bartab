@@ -24,13 +24,42 @@ export default function ChangePin({ open, onClose }) {
 
   return (
     <Sheet open={open} onClose={onClose} title="Change PIN">
-      <div className="space-y-3">
-        {[['Current PIN', cur, setCur], ['New PIN (4 digits)', next, setNext], ['Repeat new PIN', again, setAgain]].map(([ph, v, set]) => (
-          <input key={ph} className="input text-center text-2xl tracking-[.4em]" type="password" inputMode="numeric" maxLength={4} placeholder={ph} value={v} onChange={digits(set)} />
+      <div className="space-y-4">
+        <p className="text-xs text-content/70">Enter your current 4-digit PIN and choose a new one.</p>
+        {[
+          ['Current PIN', cur, setCur],
+          ['New PIN (4 digits)', next, setNext],
+          ['Confirm new PIN', again, setAgain],
+        ].map(([label, v, set]) => (
+          <label key={label} className="block space-y-1.5">
+            <span className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-content/75">
+              <span>{label}</span>
+              <span className="tabular-nums text-[11px] text-content/50">{v.length}/4</span>
+            </span>
+            <input
+              className="input !min-h-[48px] text-center text-xl font-bold tracking-[0.5em] placeholder:tracking-[0.35em] placeholder:text-content/30 focus:ring-2 focus:ring-accent/40"
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="••••"
+              value={v}
+              onChange={digits(set)}
+            />
+          </label>
         ))}
-        {next && again && next !== again && <p className="text-sm font-semibold text-rose-glow">PINs do not match</p>}
-        {msg.text && <p className={`rounded-xl px-3 py-2 text-sm font-semibold ${msg.ok ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>{msg.text}</p>}
-        <button className="btn-primary" disabled={busy || !valid} onClick={submit}>Save new PIN</button>
+        {next && again && next !== again && (
+          <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300">
+            New PINs do not match
+          </p>
+        )}
+        {msg.text && (
+          <p className={`rounded-xl px-3 py-2.5 text-sm font-semibold ${msg.ok ? 'bg-mint/15 text-mint' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'}`}>
+            {msg.text}
+          </p>
+        )}
+        <button className="btn-primary !mt-2 !min-h-[48px] font-bold" disabled={busy || !valid} onClick={submit}>
+          {busy ? 'Saving…' : 'Save new PIN'}
+        </button>
       </div>
     </Sheet>
   );
