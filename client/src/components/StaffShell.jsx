@@ -45,7 +45,7 @@ export default function StaffShell() {
   const link = ({ isActive }) =>
     `flex min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3 rounded-2xl px-2 py-2 lg:px-4 lg:py-3 text-xs lg:text-base font-bold transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
       isActive
-        ? 'bg-gradient-to-br from-violet-500/20 to-cyan-400/20 text-content border border-violet-400/40 shadow-sm'
+        ? 'bg-accent/10 text-accent border border-accent/35 shadow-sm'
         : 'text-content/80 hover:bg-tint/10 hover:text-content border border-transparent'
     }`;
 
