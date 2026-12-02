@@ -1423,3 +1423,48 @@ describe('food menu import and optional descriptions', () => {
     expect((await prisma.menuItem.findUnique({ where: { id: item.id } })).description).toBe('');
   });
 });
+
+
+describe('direct draft quantity controls', () => {
+  const adjust = (delta, draftRoundId = null) => post(waiterToken, `/api/staff/bookings/${booking}/draft-quantity`, { menuItemId: menu.id, delta, draftRoundId });
+  const overview = async () => (await request(app).get(`/api/staff/bookings/${booking}`).set(auth(waiterToken))).body;
+  it('persists plus/minus, hides zero quantities and never sends removed draft items', async () => {
+    await adjust(1).expect(200); await adjust(1).expect(200);
+    let data = await overview();
+    expect(data.draft.items[0]).toMatchObject({ menuItemId: menu.id, qty: 2 });
+    await adjust(-1, data.draft.id).expect(200);
+    expect((await overview()).draft.items[0].qty).toBe(1);
+    await adjust(-1, data.draft.id).expect(200);
+    expect((await overview()).draft).toBeNull();
+    expect(await prisma.orderItem.count()).toBe(1);
+    expect((await prisma.orderItem.findFirst()).status).toBe('VOIDED');
+    await sendRound().expect(409);
+    await adjust(-1).expect(409);
+    await adjust(1).expect(200);
+    const sent = (await sendRound().expect(200)).body;
+    const customer = device();
+    await customer.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
+    expect((await customer.get('/api/session/current')).body.tab.items).toHaveLength(1);
+  });
+  it('blocks stale draft edits after send and stock-off increments; permits draft removal', async () => {
+    await adjust(1).expect(200);
+    const data = await overview();
+    await prisma.menuItem.update({ where: { id: menu.id }, data: { active: false } });
+    await adjust(1, data.draft.id).expect(409);
+    await adjust(-1, data.draft.id).expect(200);
+    await prisma.menuItem.update({ where: { id: menu.id }, data: { active: true } });
+    await adjust(1).expect(200);
+    await sendRound().expect(200);
+    await adjust(-1, data.draft.id).expect(409);
+    expect((await prisma.orderItem.findFirst({ where: { status: 'PENDING' } })).qty).toBe(1);
+  });
+  it('serializes concurrent taps and bounds quantities', async () => {
+    const replies = await Promise.all([adjust(1), adjust(1), adjust(1)]);
+    expect(replies.every((reply) => reply.status === 200)).toBe(true);
+    const data = await overview(); expect(data.draft.items[0].qty).toBe(3);
+    await prisma.orderItem.update({ where: { id: data.draft.items[0].id }, data: { qty: 50 } });
+    await adjust(1).expect(400);
+    await adjust(-1).expect(200);
+    expect((await overview()).draft.items[0].qty).toBe(49);
+  });
+});

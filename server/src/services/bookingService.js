@@ -118,13 +118,13 @@ export async function bookingOverview(bookingId) {
     id: r.id,
     status: r.status,
     token: r.status === 'SENT' ? r.token : undefined,
-    items: r.items.map((i) => ({ id: i.id, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, waiterNote: i.waiterNote })),
+    items: r.items.filter((i) => i.status === 'PENDING' || (r.status !== 'DRAFT' && i.sessionId)).map((i) => ({ id: i.id, menuItemId: i.menuItemId, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, waiterNote: i.waiterNote })),
   });
   return {
     booking: { id: b.id, createdAt: b.createdAt, status: b.status, seats: b.seats, layout: layoutOf(b, names), partySize: b.partySize, sponsorPays: b.sponsorPays, customerName: b.customerName, customerPhone: b.customerPhone, table: b.table },
     sessionId: active ? b.session.id : null,
     joinToken: joinRound?.token ?? null,
-    draft: b.rounds.filter((r) => r.status === 'DRAFT').map(shape)[0] ?? null,
+    draft: b.rounds.filter((r) => r.status === 'DRAFT').map(shape).find((r) => r.items.length) ?? null,
     sent: b.rounds.filter((r) => r.status === 'SENT').map(shape),
   };
 }

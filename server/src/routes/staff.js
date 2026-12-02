@@ -109,6 +109,13 @@ router.post('/staff/bookings/:id/items', ...requireWaiter, asyncHandler(async (r
   res.status(201).json({ id: item.id });
 }));
 
+router.post('/staff/bookings/:id/draft-quantity', ...requireWaiter, asyncHandler(async (req, res) => {
+  const body = z.object({ menuItemId: z.string().min(1), delta: z.union([z.literal(1), z.literal(-1)]), draftRoundId: z.string().min(1).nullable() }).strict().parse(req.body);
+  const result = await rounds.adjustDraft(req.staff, req.params.id, body);
+  publishStaff();
+  res.json(result);
+}));
+
 router.post('/staff/bookings/:id/items/batch', ...requireWaiter, asyncHandler(async (req, res) => {
   const { items: entries } = z.object({ items: z.array(addSchema.strict()).min(1).max(30) }).strict().parse(req.body);
   const added = await rounds.addItemsToRound(req.staff, req.params.id, entries);

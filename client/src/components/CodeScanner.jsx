@@ -44,7 +44,7 @@ export default function CodeScanner({ onCode, busy }) {
       {camOk !== false && <video ref={video} playsInline muted className="max-h-[35dvh] aspect-square w-full rounded-3xl bg-black/50 object-cover" />}
       {camOk === false && <p className="rounded-2xl bg-tint/5 p-3 text-sm text-content/80">Camera scan is not available here (needs https or a supported browser). Type the 6-digit code shown on the customer's phone.</p>}
       <input className="input text-center text-3xl tracking-[.4em]" inputMode="numeric" maxLength={6} placeholder="000000" value={manual} onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))} />
-      <button className="btn-primary" disabled={busy || manual.length !== 6} onClick={() => onCode(manual)}>Verify code</button>
+      <button className="btn-primary" disabled={busy || manual.length !== 6} onClick={() => onCode(manual)}>Verify Customer</button>
     </div>
   );
 }

@@ -2,12 +2,10 @@ import { ThemeIconToggle } from './ThemeContext.jsx';
 import { useT } from '../lib/i18n.jsx';
 import { layoutLabel, rupees } from '../lib/format.js';
 import { LangToggle, useCountUp } from './ui.jsx';
-import { useTab } from './CustomerContext.jsx';
 
 // Pinned at the top of every customer screen: "₹2,340 · 7 items".
 export default function TotalHeader({ tab, onInvite }) {
   const { t } = useT();
-  const { voiceOn, toggleVoice } = useTab();
   const { confirmedTotal, confirmedCount, pendingTotal, pendingCount } = tab.totals;
   const shown = useCountUp(confirmedTotal);
   return (
@@ -16,7 +14,6 @@ export default function TotalHeader({ tab, onInvite }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="chip min-w-0 max-w-full break-words border-violet-400/40 bg-violet-400/10 text-accent">🪑 {t('table')} {layoutLabel(tab.session.layout, t('seat'))}</span>
           <div className="flex items-center gap-2">
-            <button onClick={toggleVoice} aria-label={voiceOn ? t('voiceOn') : t('voiceOff')} aria-pressed={voiceOn} className="grid h-11 w-11 place-items-center rounded-full border border-line/20 bg-tint/10 text-lg">{voiceOn ? '🔊' : '🔇'}</button>
             <ThemeIconToggle /><LangToggle />
           </div>
         </div>

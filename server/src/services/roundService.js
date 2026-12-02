@@ -50,6 +50,39 @@ export function addItemsToRound(staff, bookingId, entries) {
   });
 }
 
+// Direct +/- edits apply only to unsent draft items, serialized with sending.
+export function adjustDraft(staff, bookingId, { menuItemId, delta, draftRoundId }) {
+  return prisma.$transaction(async (tx) => {
+    await lockKey(tx, bookingId);
+    const booking = await loadBooking(tx, bookingId);
+    const session = await bookingSession(tx, bookingId);
+    if (session && session.status !== 'OPEN') throw new HttpError(409, 'Cannot change this order');
+    let round = await tx.round.findFirst({ where: { bookingId, status: 'DRAFT' } });
+    if (draftRoundId && round?.id !== draftRoundId) throw new HttpError(409, 'Order was sent or changed. Refresh and try again.');
+    const existing = round ? await tx.orderItem.findMany({ where: { roundId: round.id, menuItemId, status: 'PENDING' }, orderBy: { createdAt: 'desc' } }) : [];
+    const quantity = existing.reduce((n, item) => n + item.qty, 0);
+    if (delta < 0 && !quantity) throw new HttpError(409, 'No unsent quantity to remove');
+    if (delta > 0 && quantity >= 50) throw new HttpError(400, 'Maximum 50 servings per draft');
+    let changed;
+    if (delta > 0) {
+      await lockMenu(tx);
+      const menu = await tx.menuItem.findUnique({ where: { id: menuItemId } });
+      if (!menu?.active) throw new HttpError(409, 'This serving is out of stock');
+      const category = await tx.menuCategory.findUnique({ where: { name: menu.category } });
+      if (category && !category.active) throw new HttpError(409, 'This category is unavailable');
+      if (!round) round = await tx.round.create({ data: { tableId: booking.tableId, bookingId, createdByStaffId: staff.id } });
+      const same = existing.find((item) => item.priceSnapshot === menu.price && item.nameSnapshot === menuLabel(menu) && item.addedByStaffId === staff.id);
+      changed = same ? await tx.orderItem.update({ where: { id: same.id }, data: { qty: same.qty + 1 } })
+        : await tx.orderItem.create({ data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, qty: 1, addedByStaffId: staff.id } });
+    } else {
+      const item = existing[0];
+      changed = await tx.orderItem.update({ where: { id: item.id }, data: item.qty === 1 ? { status: 'VOIDED' } : { qty: item.qty - 1 } });
+    }
+    await audit(tx, { sessionId: session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'DRAFT_QUANTITY_CHANGED', data: { itemId: changed.id, roundId: round.id, menuItemId, delta, before: quantity, after: quantity + delta } });
+    return { quantity: quantity + delta };
+  });
+}
+
 async function newAckCode(tx) {
   // 6 digits; unique among unacknowledged rounds so the waiter's scan is unambiguous.
   for (let i = 0; i < 20; i++) {
@@ -69,7 +102,7 @@ export function sendRound(staff, bookingId) {
     await lockKey(tx, bookingId);
     await loadBooking(tx, bookingId);
     const round = await tx.round.findFirst({ where: { bookingId, status: 'DRAFT' }, include: { items: true } });
-    if (!round || round.items.length === 0) throw new HttpError(409, 'Nothing to send');
+    if (!round || !round.items.some((item) => item.status === 'PENDING')) throw new HttpError(409, 'Nothing to send');
     const session = await bookingSession(tx, bookingId);
     if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session');
 
@@ -82,7 +115,8 @@ export function sendRound(staff, bookingId) {
       orderBy: { createdAt: 'desc' },
     });
     if (pending) {
-      await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { roundId: pending.id, sessionId: pending.sessionId } });
+      await tx.orderItem.updateMany({ where: { roundId: round.id, status: 'PENDING' }, data: { sessionId: pending.sessionId } });
+      await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { roundId: pending.id } });
       // Only the now-empty staging container is removed; every order item is preserved.
       await tx.round.delete({ where: { id: round.id } });
       const merged = await tx.round.update({ where: { id: pending.id }, data: { sentAt: new Date() } });
@@ -91,7 +125,7 @@ export function sendRound(staff, bookingId) {
     }
 
     if (session?.status === 'OPEN') {
-      await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { sessionId: session.id } });
+      await tx.orderItem.updateMany({ where: { roundId: round.id, status: 'PENDING' }, data: { sessionId: session.id } });
       const released = await tx.round.update({ where: { id: round.id }, data: {
         status: 'CLAIMED', sessionId: session.id, sentAt: new Date(), claimedAt: new Date(), ackCode: await newAckCode(tx),
       } });
@@ -149,7 +183,7 @@ export function verifyRoundByManager(manager, roundId, reason) {
 async function release(tx, round, session, member) {
   if (session.status !== 'OPEN') throw new HttpError(409, `Cannot add items to a ${session.status} session`);
   const ackCode = await newAckCode(tx);
-  await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { sessionId: session.id } });
+  await tx.orderItem.updateMany({ where: { roundId: round.id, status: 'PENDING' }, data: { sessionId: session.id } });
   await tx.round.update({ where: { id: round.id }, data: { status: 'CLAIMED', sessionId: session.id, claimedAt: new Date(), ackCode } });
   await audit(tx, { sessionId: session.id, actorType: 'CUSTOMER', actorId: member.id, action: 'ROUND_CLAIMED', data: { roundId: round.id } });
 }

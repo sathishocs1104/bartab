@@ -4,7 +4,6 @@ import { staffApi } from '../../lib/api.js';
 import { useLive } from '../../components/StaffContext.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 import BookingTimer from '../../components/BookingTimer.jsx';
-import CodeScanner from '../../components/CodeScanner.jsx';
 import Select from '../../components/Select.jsx';
 
 const Count = ({ n, label, cls }) => n > 0 && <span className={`chip ${cls}`}>{n} {label}</span>;
@@ -12,7 +11,6 @@ const Count = ({ n, label, cls }) => n > 0 && <span className={`chip ${cls}`}>{n
 export default function Tables() {
   const nav = useNavigate();
   const [tables, setTables] = useState(null);
-  const [scan, setScan] = useState(false);
   const [seating, setSeating] = useState(null); // first table of the party
   const [groups, setGroups] = useState([]); // [{ tableId, seats }]: the party may sit on several tables
   const [partySize, setPartySize] = useState('');
@@ -21,19 +19,8 @@ export default function Tables() {
   const normalizedPhone = phone.trim().replace(/[\s-]/g, '');
   const validPhone = /^\+?\d{7,15}$/.test(normalizedPhone);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   useLive('tables:update', () => staffApi.get('/staff/tables').then((r) => setTables(r.tables)).catch(() => {}));
-
-  const verify = async (code) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const r = await staffApi.post('/staff/rounds/ack', { code });
-      setScan(false); setMsg(`✓ Verified — Table ${r.table}`); setTimeout(() => setMsg(''), 2500);
-    } catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
 
   const openSeating = (t) => { setSeating(t); setGroups([{ tableId: t.id, seats: [] }]); setPartySize(''); setName(''); setPhone(''); };
   const tableOf = (id) => tables.find((x) => x.id === id);
@@ -73,9 +60,7 @@ export default function Tables() {
 
   return (
     <div>
-      <PageHeader title="Tables" subtitle="Seat guests, take the order, show the QR.">
-        <button className="btn-ghost !w-auto !min-h-[48px] !px-4 !text-base" onClick={() => setScan(true)}>📷 Verify</button>
-      </PageHeader>
+      <PageHeader title="Tables" subtitle="Seat guests and take their order." />
 
       {tables?.length === 0 && <div className="glass rounded-4xl p-10 text-center text-content/80">No tables yet. Ask the manager to add tables.</div>}
 
@@ -175,10 +160,6 @@ export default function Tables() {
         )}
       </Sheet>
 
-      <Sheet open={scan} onClose={() => setScan(false)} title="Verify customer's confirmed order">
-        <CodeScanner busy={busy} onCode={verify} />
-      </Sheet>
-      {msg && <div className="fixed inset-x-0 top-6 z-[80] mx-auto w-fit max-w-[92vw] rounded-full bg-mint px-5 py-3 font-bold text-[#04140d] shadow-xl animate-rise">{msg}</div>}
       <ErrorToast message={err} onDone={() => setErr('')} />
     </div>
   );

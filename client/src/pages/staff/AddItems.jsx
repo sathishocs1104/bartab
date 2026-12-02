@@ -1,5 +1,5 @@
 import { usePanelMotion, revealCategory } from '../../lib/motion.js';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../../lib/api.js';
@@ -21,9 +21,10 @@ export default function AddItems() {
   const [view, setView] = useState('bar'); // Bar | Food | Order on every screen size
   const [menuType, setMenuType] = useState('BAR');
   const [origin, setOrigin] = useState('');
-  const [quantities, setQuantities] = useState({});
+  const quantityInFlight = useRef(false);
   const [qrToken, setQrToken] = useState(null);
   const [verifying, setVerifying] = useState(null); // the batch whose customer code is being scanned
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryPhone, setRecoveryPhone] = useState('');
   const [recovery, setRecovery] = useState(null);
@@ -67,24 +68,29 @@ export default function AddItems() {
 
   const tab = data?.tab;
   const billing = tab?.session.status === 'BILLING';
+  const readyToVerify = (tab?.rounds || []).filter((round) => {
+    const items = tab.items.filter((item) => item.roundId === round.id);
+    return tab.session.status !== 'CLOSED' && !round.ackedAt && items.length > 0 && !items.some((item) => item.status === 'PENDING');
+  });
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
   const canAdd = online && !billing;
   const draft = data?.draft;
+  const quantities = (draft?.items || []).reduce((counts, item) => ({ ...counts, [item.menuItemId]: (counts[item.menuItemId] || 0) + item.qty }), {});
   const draftTotal = draft ? draft.items.reduce((n, i) => n + i.price * i.qty, 0) : 0;
 
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (e) { setErr(e.message); } setBusy(false); };
 
-  const addProduct = (product) => run(async () => {
-    const entries = product.variants.filter((v) => quantities[v.id] > 0).map((v) => ({ menuItemId: v.id, qty: quantities[v.id] }));
-    if (!entries.length) return;
-    const count = entries.reduce((total, entry) => total + entry.qty, 0);
-    if (count >= 10 && !window.confirm(`Add ${count} servings of ${product.name}?`)) return;
-    await staffApi.post(`/staff/bookings/${bookingId}/items/batch`, { items: entries });
-    setQuantities((current) => { const next = { ...current }; entries.forEach((e) => delete next[e.menuItemId]); return next; });
-    navigator.vibrate?.(40);
-    setFlash(`Added ${count} × ${product.name}`); setTimeout(() => setFlash(''), 1500);
-    await load();
-  });
+  const changeQuantity = async (serving, delta) => {
+    if (quantityInFlight.current || busy || !canAdd) return;
+    quantityInFlight.current = true;
+    setBusy(true);
+    try {
+      await staffApi.post(`/staff/bookings/${bookingId}/draft-quantity`, { menuItemId: serving.id, delta, draftRoundId: draft?.id || null });
+      await load();
+      navigator.vibrate?.(20);
+    } catch (e) { setErr(e.message); await load(); }
+    finally { quantityInFlight.current = false; setBusy(false); }
+  };
   const send = () => run(async () => {
     const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
     await load();
@@ -135,6 +141,7 @@ export default function AddItems() {
       </div>
       {menuType === 'BAR' && <div className="mb-3 flex flex-wrap gap-2">{[['', 'All'], ['LOCAL', 'Local'], ['IMPORTED', 'Imported']].map(([value, label]) => <button key={value} className={`chip min-h-[44px] px-4 ${origin === value ? 'border-accent bg-accent/10' : 'border-line/15'}`} aria-pressed={origin === value} onClick={() => { setOrigin(value); setCat(null); }}>{label}</button>)}</div>}
       <input className="input mb-3 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <p className="mb-3 text-xs text-content/65">+ / − updates your unsent order. Tap Confirm with Customer in the Order tab.</p>
       <div ref={menuMotion} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => (
           <section key={m.id} className="glass min-w-0 rounded-3xl p-3 sm:p-4">
@@ -144,13 +151,13 @@ export default function AddItems() {
               {m.variants.map((v) => <div key={v.id} className="min-w-0 rounded-2xl border border-line/15 bg-tint/5 p-2.5">
                 <p className="break-words text-sm font-bold">{v.size || 'Standard serving'}</p><p className="mb-2 text-sm font-semibold text-sky-glow">{rupees(v.price)}</p>
                 <div className="flex items-center justify-between gap-1">
-                  <button aria-label={`Decrease ${m.name} ${v.size}`} disabled={busy || !canAdd || !quantities[v.id]} className="h-11 w-11 shrink-0 rounded-xl bg-accent/10 text-2xl disabled:opacity-30" onClick={() => setQuantities((current) => ({ ...current, [v.id]: Math.max(0, (current[v.id] || 0) - 1) }))}>−</button>
+                  <button aria-label={`Decrease ${m.name} ${v.size}`} disabled={busy || !canAdd || !quantities[v.id]} className="h-11 w-11 shrink-0 rounded-xl bg-accent/10 text-2xl disabled:opacity-30" onClick={() => changeQuantity(v, -1)}>−</button>
                   <output className="min-w-[1.5rem] text-center text-xl font-bold" aria-label={`${m.name} ${v.size} quantity`}>{quantities[v.id] || 0}</output>
-                  <button aria-label={`Increase ${m.name} ${v.size}`} disabled={busy || !canAdd || quantities[v.id] >= 50} className="h-11 w-11 shrink-0 rounded-xl bg-accent/10 text-2xl disabled:opacity-30" onClick={() => setQuantities((current) => ({ ...current, [v.id]: Math.min(50, (current[v.id] || 0) + 1) }))}>+</button>
+                  <button aria-label={`Increase ${m.name} ${v.size}`} disabled={busy || !canAdd || quantities[v.id] >= 50} className="h-11 w-11 shrink-0 rounded-xl bg-accent/10 text-2xl disabled:opacity-30" onClick={() => changeQuantity(v, 1)}>+</button>
                 </div>
               </div>)}
             </div>
-            <button className="btn-primary mt-3 !min-h-[44px] !py-2 !text-sm" disabled={busy || !canAdd || !m.variants.some((v) => quantities[v.id] > 0)} onClick={() => addProduct(m)}>Add to order{m.variants.some((v) => quantities[v.id] > 0) ? ` · ${rupees(m.variants.reduce((total, v) => total + v.price * (quantities[v.id] || 0), 0))}` : ''}</button>
+
           </section>
         ))}
         {filteredMenu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">No available items in this selection. Ask the manager to add items or update stock.</div>}
@@ -177,7 +184,7 @@ export default function AddItems() {
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-line/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
-            <button className="btn-primary" disabled={busy || !online} onClick={send}>{tab ? '📲 Send for confirmation' : '📲 Confirm with customer'}</button>
+            <button className="btn-primary" disabled={busy || !online} onClick={send}>📲 Confirm with Customer</button>
           </div>
         )}
       </section>
@@ -207,7 +214,7 @@ export default function AddItems() {
                 <div className="text-sm font-semibold uppercase tracking-widest text-content/75">Batch {r.n} · {timeOf(r.claimedAt)}</div>
                 {r.ackedAt ? <span className="chip border-mint/40 bg-mint/10 text-mint">✓ Verified</span>
                   : pendingN > 0 ? <span className="chip border-amber-glow/50 bg-amber-glow/10 text-amber-glow">{pendingN} not confirmed yet</span>
-                  : <button className="btn-green !w-auto !min-h-[44px] !px-4 !text-base" disabled={busy} onClick={() => setVerifying(r)}>📷 Verify</button>}
+                  : <span className="chip border-mint/40 bg-mint/10 text-mint">Ready to verify</span>}
               </div>
               {list.map((i) => (
                 <div key={i.id} className="glass mb-3 rounded-3xl p-4 animate-rise">
@@ -250,17 +257,20 @@ export default function AddItems() {
           </div>
           {data?.booking.status === 'ACTIVE' && <div className="mt-2"><BookingTimer startedAt={data.booking.createdAt} /></div>}
         </div>
+        {tab && tab.session.status !== 'CLOSED' && <button type="button" onClick={() => setActionsOpen(true)} aria-label="More booking actions" aria-haspopup="dialog" aria-expanded={actionsOpen} className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border border-line/15 bg-tint/10 text-content"><span className="text-2xl leading-5" aria-hidden="true">⋯</span><span className="text-[10px] font-semibold">More</span></button>}
       {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
       </div>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
-      {tab && tab.session.status !== 'CLOSED' && (
-        <button className="btn-danger mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setEscReason(''); setEscaping(true); }}>🚪 Customer left without paying</button>
-      )}
-      {tab && tab.session.status !== 'CLOSED' && <button className="btn-ghost mb-3" disabled={!online} onClick={() => { setRecoveryOpen(true); setRecovery(null); setRecoveryPhone(''); }}>Restore customer access</button>}
-      {data?.joinToken && !billing && (
-        <button className="btn-ghost mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setQrJoin(true); setQrToken(data.joinToken); }}>📲 Show QR again (customer lost it)</button>
-      )}
+      {readyToVerify.length > 0 && <section className="mb-4 rounded-3xl border-2 border-mint/50 bg-mint/10 p-4" aria-label="Customer orders ready to verify">
+        <p className="font-bold text-mint" role="status">Customer review complete · Verification needed</p>
+        <p className="mb-3 mt-1 text-sm text-content/85">Tap below, then scan the QR code on the customer’s phone.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {readyToVerify.map((round) => <button key={round.id} className={`btn-green !min-h-[60px] !text-lg ${readyToVerify.length === 1 ? 'sm:col-span-2' : ''}`} disabled={busy || !online} onClick={() => setVerifying(round)}>
+            <span aria-hidden="true" className="text-2xl">📷</span><span>Verify Customer<span className="block text-xs font-semibold">Round {round.n} · Scan customer QR</span></span>
+          </button>)}
+        </div>
+      </section>}
       {tab && tab.session.status === 'OPEN' && (
         <button className="btn-primary mb-3 !min-h-[52px]" disabled={busy || !online || needsVerification} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
       )}
@@ -292,6 +302,18 @@ export default function AddItems() {
         {view === 'order' ? OrderPane : MenuPane}
       </div>
 
+      <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="More booking actions">
+        <div className="space-y-2">
+      {tab && tab.session.status !== 'CLOSED' && (
+        <button className="btn-danger mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setActionsOpen(false); setEscReason(''); setEscaping(true); }}>🚪 Customer left without paying</button>
+      )}
+      {tab && tab.session.status !== 'CLOSED' && <button className="btn-ghost mb-3" disabled={!online} onClick={() => { setActionsOpen(false); setRecoveryOpen(true); setRecovery(null); setRecoveryPhone(''); }}>Restore customer access</button>}
+      {data?.joinToken && !billing && (
+        <button className="btn-ghost mb-4 !min-h-[48px] !whitespace-normal !text-base !leading-tight" onClick={() => { setActionsOpen(false); setQrJoin(true); setQrToken(data.joinToken); }}>📲 Show QR again (customer lost it)</button>
+      )}
+        </div>
+      </Sheet>
+
       <Sheet open={recoveryOpen} onClose={() => setRecoveryOpen(false)} title="Restore customer access">
         <div className="space-y-4">
           <p className="text-sm text-content/80">Verify the customer at this table and enter their booking mobile number. Their existing orders and bill will continue.</p>
@@ -316,8 +338,8 @@ export default function AddItems() {
         </div>
       </Sheet>
 
-      <Sheet open={!!verifying} onClose={() => setVerifying(null)} title={verifying ? `Verify · Batch ${verifying.n}` : ''}>
-        <p className="mb-3 text-sm text-content/85">Scan the QR on the customer's phone, or type the 6-digit code shown there. The customer's page shows it once every item is confirmed.</p>
+      <Sheet open={!!verifying} onClose={() => setVerifying(null)} title={verifying ? `Verify Customer · Round ${verifying.n}` : ''}>
+        <p className="mb-3 text-sm text-content/85">Scan the QR on the customer's phone, or type the 6-digit code shown there. The customer’s page shows it once every item is confirmed or rejected.</p>
         {verifying && <CodeScanner busy={busy} onCode={verifyWithCode} />}
       </Sheet>
 
