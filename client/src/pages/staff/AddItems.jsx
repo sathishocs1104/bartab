@@ -8,6 +8,7 @@ import { useLive, useStaff } from '../../components/StaffContext.jsx';
 import { ErrorToast, Sheet, StatusBadge } from '../../components/ui.jsx';
 import BookingTimer from '../../components/BookingTimer.jsx';
 import CodeScanner from '../../components/CodeScanner.jsx';
+import BillCharges from '../../components/BillCharges.jsx';
 import PrintBill, { UpiQr } from '../../components/PrintBill.jsx';
 
 export default function AddItems() {
@@ -64,7 +65,7 @@ export default function AddItems() {
       if (!groups.has(key)) groups.set(key, { ...m, variants: [] });
       groups.get(key).variants.push(m);
     }
-    return [...groups.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => a.price - b.price || a.size.localeCompare(b.size)) }));
+    return [...groups.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || a.size.localeCompare(b.size)) }));
   }, [filteredMenu]);
 
   const tab = data?.tab;
@@ -113,11 +114,12 @@ export default function AddItems() {
 
   });
   const [paying, setPaying] = useState(false);
+  const [discount, setDiscount] = useState('');
   const [payBill, setPayBill] = useState(null); // printable bill, loaded when the payment sheet opens (amount + UPI QR)
   const [showQr, setShowQr] = useState(false);
   const [printId, setPrintId] = useState(null); // session whose bill is being printed
   const [paidNote, setPaidNote] = useState(false); // true right after payment was recorded -> offer the receipt
-  useEffect(() => { if (paying && tab) { setShowQr(false); staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(setPayBill).catch(() => {}); } }, [paying]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (paying && tab) { setPayBill(null); setDiscount(''); setShowQr(false); staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(setPayBill).catch(e => setErr(e.message)); } }, [paying]); // eslint-disable-line react-hooks/exhaustive-deps
   const [escaping, setEscaping] = useState(false);
   const [escReason, setEscReason] = useState('');
   // Verify = the customer's own code, scanned (camera) or typed. Bound to this batch: another batch's code is refused.
@@ -125,7 +127,7 @@ export default function AddItems() {
   const markEscaped = () => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/escaped`, { reason: escReason.trim() }); nav('/staff'); });
   const closeTab = (method) => run(async () => {
     const id = tab.session.id;
-    await staffApi.post(`/staff/sessions/${id}/close`, { method });
+    await staffApi.post(`/staff/sessions/${id}/close`, { method, expectedTotal: payBill.total });
     setPaying(false); setPaidNote(true); setPrintId(id); // offer the receipt before leaving the screen
   });
   const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
@@ -144,22 +146,18 @@ export default function AddItems() {
     <div>
       <div className="category-rail -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {cats.map((c) => (
-          <button key={c} aria-pressed={c === activeCat} onClick={(e) => { setCat(c); revealCategory(e.currentTarget); }} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'border-transparent bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'border-line/10 bg-tint/5 text-content/90'}`}>
+          <button key={c} aria-pressed={c === activeCat} onClick={(e) => { setCat(c); revealCategory(e.currentTarget); }} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'menu-category-active' : 'border-line/10 bg-tint/5 text-content/90'}`}>
             {categoryIcon(c)} {c}
           </button>
         ))}
       </div>
       {menuType === 'BAR' && <div className="mb-3 flex flex-wrap gap-2">{[['', 'All'], ['LOCAL', 'Local'], ['IMPORTED', 'Imported']].map(([value, label]) => <button key={value} className={`chip min-h-[44px] px-4 ${origin === value ? 'border-accent bg-accent/10' : 'border-line/15'}`} aria-pressed={origin === value} onClick={() => { setOrigin(value); setCat(null); }}>{label}</button>)}</div>}
-      <div className="mb-3 flex flex-wrap items-center gap-2.5">
-        <input className="input min-w-0 flex-1 basis-36 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mb-3 flex flex-col items-center gap-2.5">
+        <input className="input min-w-0 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button
           type="button"
           onClick={() => selectPanel('order')}
-          className={`flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold transition-all duration-200 active:scale-95 ${
-            draft?.items?.length > 0
-              ? 'bg-[linear-gradient(135deg,#10b981_0%,#0d9488_100%)] text-white shadow-md shadow-emerald-500/25 hover:brightness-110'
-              : 'border border-line/15 bg-tint/10 text-content hover:bg-tint/15'
-          }`}
+          className="order-action-gradient flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-2xl px-6 py-2 text-sm font-extrabold transition-all duration-200 hover:brightness-110 active:scale-95"
         >
           <span aria-hidden="true">🧾</span>
           <span>{draft?.items?.length > 0 ? `Order (${draft.items.length}) · ${rupees(draftTotal)}` : 'Order'}</span>
@@ -182,7 +180,7 @@ export default function AddItems() {
             >
               <div className="mb-3 flex items-start justify-between gap-2.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-500/20 to-cyan-400/20 text-2xl shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
+                  <span className="menu-product-icon relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-2xl shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
                     <span className={itemTotalQty > 0 && menuType === 'BAR' ? 'inline-block animate-beer-fizz' : 'inline-block'}>
                       {iconFor(m.name, m.category)}
                     </span>
@@ -254,7 +252,7 @@ export default function AddItems() {
                           type="button"
                           aria-label={`Increase ${m.name} ${v.size}`}
                           disabled={busy || isPending || !canAdd || qty >= 50}
-                          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-500/40 bg-gradient-to-br from-violet-500 to-indigo-500 text-xl font-bold text-white shadow-sm shadow-violet-500/25 transition-all duration-150 hover:brightness-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-blue-800 bg-blue-800 text-xl font-bold text-white shadow-sm shadow-blue-800/25 transition-all duration-150 hover:brightness-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                           onClick={() => changeQuantity(v, 1)}
                         >
                           +
@@ -292,7 +290,7 @@ export default function AddItems() {
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-line/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
-            <button className="btn-primary" disabled={busy || !online} onClick={send}><span className="inline-block animate-send-pulse" aria-hidden="true">📲</span> Confirm with Customer</button>
+            <button className="btn-green confirm-customer-button order-action-gradient mx-auto sm:!w-auto sm:!px-8" disabled={busy || !online} onClick={send}><span className="inline-block animate-send-pulse" aria-hidden="true">📲</span> Confirm with Customer</button>
           </div>
         )}
       </section>
@@ -420,7 +418,7 @@ export default function AddItems() {
             style={{ transform: `translateX(${Math.max(0, ['bar', 'beverages', 'food'].indexOf(view)) * 100}%)` }}
           />
         )}
-        {[['bar', '🍸 Bar'], ['beverages', '🥤 Drinks'], ['food', '🍲 Food']].map(([v, label]) => (
+        {[['bar', '🍸 Bar'], ['beverages', '🥤 Soft Drinks'], ['food', '🍲 Food']].map(([v, label]) => (
           <button key={v} id={`waiter-tab-${v}`} role="tab" aria-selected={view === v} aria-controls={`waiter-panel-${v}`} tabIndex={view === v ? 0 : -1}
             onClick={() => selectPanel(v)} onKeyDown={(e) => {
               const keys = ['bar', 'beverages', 'food'];
@@ -446,7 +444,7 @@ export default function AddItems() {
           type="button"
           disabled={busy || !online}
           onClick={() => setVerifying(readyToVerify[0])}
-          className="fixed bottom-[calc(var(--safe-b)+5.75rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-[linear-gradient(135deg,#f59e0b_0%,#ea580c_100%)] px-5 py-3.5 text-white ring-1 ring-white/25 shadow-[0_12px_28px_-6px_rgba(234,88,12,0.45)] transition-all duration-200 hover:brightness-110 active:scale-95 disabled:opacity-50 lg:bottom-8 lg:left-[calc(50%+125px)]"
+          className="verify-customer-button fixed bottom-[calc(var(--safe-b)+6.25rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-[linear-gradient(135deg,#f59e0b_0%,#ea580c_100%)] px-8 py-4 text-white ring-1 ring-white/25 shadow-[0_12px_28px_-6px_rgba(234,88,12,0.45)] transition-all duration-200 hover:brightness-110 active:scale-95 disabled:opacity-50 lg:bottom-10 lg:left-[calc(50%+125px)]"
           aria-label={`Verify Customer Round ${readyToVerify[0].n}`}
         >
           <svg className="h-5 w-5 shrink-0 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -456,7 +454,7 @@ export default function AddItems() {
             <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
             <path d="M7 12h10" className="animate-scan-sweep" />
           </svg>
-          <span className="whitespace-nowrap text-sm font-extrabold tracking-tight">Verify Customer</span>
+          <span className="whitespace-nowrap text-lg font-extrabold tracking-tight">Verify Customer</span>
           <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">R{readyToVerify[0].n}</span>
         </button>
       )}
@@ -486,11 +484,15 @@ export default function AddItems() {
           </>}
         </div>
       </Sheet>
-      <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : 'Customer scans this'}>
+      <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : 'Welcome! Scan to view your order'}>
         <div className="text-center">
           <div className="mx-auto inline-block rounded-3xl bg-gradient-to-br from-indigo-500/25 via-purple-500/20 to-cyan-400/25 p-1.5 shadow-lg shadow-indigo-500/10">
             <div className="qr-frame !m-0 !rounded-[20px] !bg-white !p-3">
-              <QRCodeSVG value={qrUrl} size={240} fgColor="#312E81" bgColor="#FFFFFF" level="M" marginSize={2} />
+              <div className="relative">
+                <QRCodeSVG value={qrUrl} size={280} fgColor="#312E81" bgColor="#FFFFFF" level="H" minVersion={6} marginSize={4}
+                  imageSettings={{ src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="104" height="32"><rect width="104" height="32" fill="white"/></svg>'), width: 104, height: 32, excavate: true }} />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="max-w-[37%] truncate rounded border border-indigo-200 bg-white px-1 py-1 text-xs font-extrabold text-indigo-900" title={data?.booking?.customerName || 'Welcome'}>{data?.booking?.customerName || 'Welcome'}</span></div>
+              </div>
             </div>
           </div>
           {qrJoin
@@ -518,6 +520,12 @@ export default function AddItems() {
       </Sheet>
 
       <Sheet open={paying} onClose={() => setPaying(false)} title="Collect payment">
+        <BillCharges bill={payBill} />
+        <div className="mb-4 rounded-2xl border border-line/20 p-3">
+          <label>Discount for this bill (%)<input className="input mt-2" type="number" min="0" max="100" step="0.01" placeholder={String(payBill?.discountPercent || 0)} value={discount} onChange={e => setDiscount(e.target.value)} /></label>
+          <button className="btn-green confirm-customer-button mt-2" disabled={busy || !payBill || discount === '' || !Number.isFinite(Number(discount)) || Number(discount) < 0 || Number(discount) > 100} onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: Number(discount) }); setPayBill(bill); setDiscount(''); setShowQr(false); })}>Apply discount</button>
+          <p className="mt-2 text-xs text-content/70">Applies to this whole bill before tax. Enter 0 to remove it.</p>
+        </div>
         <p className="mb-3 text-content/80">Amount due <b className="text-xl text-content">{payBill ? rupees(payBill.total) : tab && rupees(tab.totals.confirmedTotal)}</b> <span className="text-sm">(confirmed items only)</span></p>
         {payBill?.upiUri && (
           <div className="mb-3">
@@ -528,7 +536,7 @@ export default function AddItems() {
         <p className="mb-2 text-sm font-semibold text-content/80">How did the customer pay?</p>
         <div className="grid gap-3">
           {[['CASH', '💵 Cash'], ['UPI', '📱 UPI'], ['CARD', '💳 Card']].map(([m, label]) => (
-            <button key={m} className="btn-ghost" disabled={busy} onClick={() => closeTab(m)}>{label}</button>
+            <button key={m} className="btn-ghost" disabled={busy || !payBill || discount !== ''} onClick={() => closeTab(m)}>{label}</button>
           ))}
         </div>
       </Sheet>

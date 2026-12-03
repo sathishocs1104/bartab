@@ -51,7 +51,7 @@ export default function TabPage() {
   const { tab, online } = useTab();
   const [err, setErr] = useState('');
   const [orderTab, setOrderTab] = useState('current');
-  const orderMotion = usePanelMotion(orderTab);
+  const orderMotion = usePanelMotion(orderTab, ['current', 'past']);
   const [review, setReview] = useState(false);
   const [invite, setInvite] = useState(null);
   const [dismissed, setDismissed] = useState(() => new Set());
@@ -120,7 +120,7 @@ export default function TabPage() {
     if (billing) return <Link to="/bill" className="btn-primary">🧾 {t('viewBill')}</Link>;
     if (pending.length > 0) return (
       <div className="space-y-2">
-        <button className="btn-green" disabled={Object.keys(queued).length > 0 || Object.keys(confirming).length > 0} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
+        <button className="btn-green confirm-customer-button" disabled={Object.keys(queued).length > 0 || Object.keys(confirming).length > 0} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
         <p className="px-2 text-center text-xs text-content/80">{t('confirmAllHint')}</p>
       </div>
     );
@@ -155,9 +155,10 @@ export default function TabPage() {
             </div>
           ))}
 
-          <div className="glass grid grid-cols-2 gap-2 rounded-2xl p-2" role="tablist" aria-label={t('orders')}>
+          <div className="glass customer-order-tabs relative grid grid-cols-2 gap-2 rounded-2xl p-2" role="tablist" aria-label={t('orders')}>
+            <span aria-hidden="true" className="customer-order-indicator" style={{ transform: orderTab === 'past' ? 'translateX(calc(100% + 8px))' : 'translateX(0)' }} />
             {['current', 'past'].map((key) => (
-              <button key={key} id={`tab-${key}`} role="tab" aria-selected={orderTab === key} aria-controls="order-panel" onClick={() => setOrderTab(key)} className={`min-h-[48px] min-w-0 break-words rounded-xl px-2 py-2 text-sm font-bold sm:text-base ${orderTab === key ? 'bg-tint/15 text-content' : 'text-content/65'}`}>
+              <button key={key} id={`tab-${key}`} role="tab" aria-selected={orderTab === key} aria-controls="order-panel" onClick={() => setOrderTab(key)} className={`relative z-10 min-h-[48px] min-w-0 break-words rounded-xl px-2 py-2 text-sm font-bold sm:text-base ${orderTab === key ? 'text-white' : 'text-content/75'}`}>
                 {t(key)} ({tab.rounds.filter((r) => key === 'past' ? !!r.ackedAt : !r.ackedAt).length})
               </button>
             ))}
@@ -273,7 +274,7 @@ export default function TabPage() {
         </ul>
         <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
         <p className="mb-3 rounded-2xl bg-tint/[0.07] px-3 py-2 text-center text-sm text-content/90">🔒 {t('trustLine')}</p>
-        <button className="btn-green" disabled={Object.keys(confirming).length > 0 || Object.keys(queued).length > 0} onClick={() => { setReview(false); confirmAll(); }}>✓ {pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</button>
+        <button className="btn-green confirm-customer-button" disabled={Object.keys(confirming).length > 0 || Object.keys(queued).length > 0} onClick={() => { setReview(false); confirmAll(); }}>✓ {pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</button>
       </Sheet>
 
       <Sheet open={!!invite} onClose={() => setInvite(null)} title={`👥 ${t('invite')}`}>

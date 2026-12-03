@@ -3,6 +3,7 @@ import { createContext, useContext, useState, useCallback } from 'react';
 // All UI strings live here (English / Tamil).
 export const STRINGS = {
   en: {
+    rejectTitle: 'Reject this item?', rejectWarning: 'Reject only if this item or quantity is wrong. It will be flagged for manager review, not simply removed from the bill.', rejectConfirm: 'Yes, reject item',
     items: 'items', item: 'item', awaiting: 'awaiting you', table: 'Table',
     confirm: 'Confirm', dispute: 'Reject', confirmAll: 'Confirm all', requestBill: 'Request bill', viewBill: 'View bill',
     undo: 'Undo', confirming: 'Confirming…', disputing: 'Marking wrong…',
@@ -22,10 +23,11 @@ export const STRINGS = {
     seat: 'Seat', closeTab: "I've paid — close tab", closeAsk: 'Close this tab? Seats become free for the next guests.', billWaiter: 'Your waiter has been notified', billWaiterBody: 'Please wait. The waiter will come to collect the payment and close your tab.',
     codeBtn: 'Show QR', codeReady: 'Review complete. Show the round code to your waiter.', close: 'Close', sponsorPays: 'One person pays the whole bill', joinTitle: 'Someone wants to join your tab', allow: 'Allow', deny: 'Deny', joinEnded: 'Join request closed', joinEndedBody: 'Your request was denied or is no longer active. Ask the owner before scanning again.', notNow: 'Not now', joinWarn: 'Allow only if you know this person. They can confirm or reject items, but cannot request the bill.',
     activity: 'Activity on your tab', report: 'Report a problem', reportAsk: 'Tell the manager what is wrong (optional)', reportSend: 'Send to manager', reportDone: 'The manager has been notified.', dismiss: 'Dismiss',
-    a_JOIN_REQ: '{by} asked to join', a_JOINED: '{by} joined the tab', a_CONFIRMED: '{by} confirmed {n} item(s)', a_REJECTED: '{by} rejected {name}', a_VOID_ASK: 'Waiter {by} asks to cancel {name}', a_VERIFIED: 'Waiter {by} verified a batch', a_BILL: '{by} requested the bill', a_BATCH: 'Waiter {by} sent {n} item(s)',
+    a_JOIN_REQ: '{by} asked to join', a_JOINED: '{by} joined the tab', a_CONFIRMED: '{by} confirmed {n} item(s)', a_REJECTED: '{by} rejected {name}', a_VOID_ASK: 'Waiter {by} asks to cancel {name}', a_VERIFIED: 'Waiter {by} verified a round', a_BILL: '{by} requested the bill', a_BATCH: 'Waiter {by} sent {n} item(s)',
     trustLine: 'Nothing is billed until YOU confirm. The waiter cannot change items after you confirm.', checkQty: 'Check quantity', yesChecked: 'Yes, I checked — confirm all', invite: 'Invite friends', inviteBody: 'Friends at your table scan this to request access. Allow them on your screen. Valid for 10 minutes.', reviewTitle: 'Confirm these items?', reviewNew: 'NEW', yesConfirm: 'Yes, confirm all', waitingFor: 'Waiting for', toApprove: 'to let you in', bookedFor: 'Booked for', receipt: 'Receipt', subtotal: 'Total', confirmAllHint: 'Check every item, reject any that is wrong, then confirm.', round: 'Round', roundTotal: 'Round total', verifyBeforeBill: 'Show each round’s code to your waiter for verification before requesting the bill.', confirmedTime: 'Confirmed at', otherItems: 'Other items', showWaiter: 'Show this to your waiter', reviewBeforeScan: 'Confirm or reject the items below before your waiter scans this round.', showWaiterBody: 'Review complete. Your waiter can scan this round now.', verified: 'Waiter verified', reasonNote: 'Reason', paid: 'Confirmed total', staffLogin: 'Staff login', error: 'Something went wrong',
   },
   ta: {
+    rejectTitle: 'இந்த பொருளை நிராகரிக்கவா?', rejectWarning: 'பொருள் அல்லது எண்ணிக்கை தவறாக இருந்தால் மட்டும் நிராகரிக்கவும். மேலாளர் பரிசீலனைக்கு அனுப்பப்படும்; பில்லிலிருந்து உடனே நீக்கப்படாது.', rejectConfirm: 'ஆம், நிராகரி',
     items: 'பொருட்கள்', item: 'பொருள்', awaiting: 'உங்கள் உறுதிக்காக', table: 'மேசை',
     confirm: 'உறுதி', dispute: 'நிராகரி', confirmAll: 'அனைத்தையும் உறுதிசெய்', requestBill: 'பில் கேள்', viewBill: 'பில் பார்',
     undo: 'மீளமை', confirming: 'உறுதிசெய்கிறது…', disputing: 'தவறு என குறிக்கிறது…',

@@ -1,3 +1,4 @@
+import BillCharges from '../../components/BillCharges.jsx';
 import RoundBill from '../../components/RoundBill.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,7 +18,7 @@ const today = () => {
 
 const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-line/10 text-content/70' };
 
-const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Batch confirmed within seconds' };
+const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Round confirmed within seconds' };
 
 export default function Sessions() {
   const [initial] = useState(() => new URLSearchParams(window.location.search));
@@ -134,6 +135,7 @@ export default function Sessions() {
             <div className="rounded-2xl bg-tint/[0.06] p-3">
               {detail.bill.lines.length === 0 && <div className="py-2 text-content/75">No confirmed items.</div>}
               <RoundBill rounds={detail.bill.rounds} />
+              <BillCharges bill={detail.bill} />
               <div className="mt-2 flex justify-between border-t border-line/20 pt-2 text-lg font-extrabold"><span>{detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (escaped)' : 'Bill total'}</span><span className={detail.session.paymentMethod === 'ESCAPED' ? 'text-rose-glow' : ''}>{rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : (detail.session.paidTotal ?? detail.bill.total))}</span></div>
             </div>
             {detail.notBilled.length > 0 && (
@@ -143,10 +145,10 @@ export default function Sessions() {
               </div>
             )}
             <div>
-              <div className="mb-1 text-sm font-semibold uppercase tracking-widest text-content/75">Batches</div>
+              <div className="mb-1 text-sm font-semibold uppercase tracking-widest text-content/75">Rounds</div>
               {detail.batches.map((b) => (
                 <div key={b.n} className="mb-2 rounded-2xl bg-tint/[0.05] p-3 text-sm">
-                  <div className="mb-1 flex items-center justify-between gap-2 font-semibold"><span>Batch {b.n} · {timeOf(b.claimedAt)}{b.verifiedAt ? ' · ✓ verified' : ''}</span>{!b.verifiedAt && ['OPEN', 'BILLING'].includes(detail.session.status) && <button className="chip min-h-[36px] border-line/25 bg-tint/10 px-3 text-xs text-content" onClick={() => overrideVerify(b)}>Override verify</button>}</div>
+                  <div className="mb-1 flex items-center justify-between gap-2 font-semibold"><span>Round {b.n} · {timeOf(b.claimedAt)}{b.verifiedAt ? ' · ✓ verified' : ''}</span>{!b.verifiedAt && ['OPEN', 'BILLING'].includes(detail.session.status) && <button className="chip min-h-[36px] border-line/25 bg-tint/10 px-3 text-xs text-content" onClick={() => overrideVerify(b)}>Override verify</button>}</div>
                   {b.items.map((i, k) => <div key={k} className="flex justify-between text-content/85"><span>{i.qty} × {i.name}{i.note ? ` (${i.note})` : ''} <span className="text-content/60">· {i.by}</span></span><span>{i.status.replace('_', ' ').toLowerCase()}</span></div>)}
                 </div>
               ))}

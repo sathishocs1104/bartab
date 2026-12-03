@@ -13,6 +13,7 @@ const NAV = {
     { to: '/admin/tables', icon: '🪑', label: 'Tables' },
     { to: '/admin/menu', icon: '🥘', label: 'Menu' },
     { to: '/admin/sessions', icon: '🧾', label: 'Sessions' },
+    { to: '/admin/billing', icon: '⚙️', label: 'Billing settings' },
     { to: '/admin/audit', icon: '🔍', label: 'Audit' },
   ],
 };

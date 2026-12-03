@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { computeBill, buildPrintableBill } from './billService.js';
+import { getBillingSettings } from './billingSettings.js';
 import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
 import { audit } from './audit.js';
@@ -60,6 +62,7 @@ export async function denyMember(owner, memberId) {
 
 // The same booking lock as send/claim prevents a new round racing bill generation.
 async function requireVerifiedRounds(tx, sessionId) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${sessionId}))`;
   const session = await tx.session.findUnique({ where: { id: sessionId } });
   if (!session) throw new HttpError(409, 'No active session');
   if (session.bookingId) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.bookingId}))`;
@@ -74,7 +77,14 @@ async function requireVerifiedRounds(tx, sessionId) {
 export async function requestBill(actor) {
   return prisma.$transaction(async (tx) => {
     await requireVerifiedRounds(tx, actor.sessionId);
-    const res = await tx.session.updateMany({ where: { id: actor.sessionId, status: 'OPEN' }, data: { status: 'BILLING' } });
+    const legacy = await tx.orderItem.findMany({ where: { sessionId: actor.sessionId, typeSnapshot: null } });
+    for (const item of legacy) {
+      const menu = await tx.menuItem.findUnique({ where: { id: item.menuItemId } });
+      if (menu) await tx.orderItem.update({ where: { id: item.id }, data: { typeSnapshot: menu.type } });
+    }
+    const settings = await getBillingSettings(tx);
+    if ((settings.gstEnabled || settings.vatEnabled) && await tx.orderItem.count({ where: { sessionId: actor.sessionId, typeSnapshot: null, status: { not: 'VOIDED' } } })) throw new HttpError(409, 'An older order has no tax category. Ask the manager to disable taxes before generating this legacy bill.');
+    const res = await tx.session.updateMany({ where: { id: actor.sessionId, status: 'OPEN' }, data: { status: 'BILLING', billingSettings: settings, billingGeneratedAt: new Date() } });
     if (res.count === 0) throw new HttpError(409, 'Bill already requested');
     await audit(tx, { sessionId: actor.sessionId, actorType: actor.type, actorId: actor.id, action: 'BILL_REQUESTED', data: {} });
   });
@@ -83,7 +93,7 @@ export async function requestBill(actor) {
 // Close = free the seats after payment. Allowed for the tab owner, the waiter or the manager (all audited),
 // but never while anything is DISPUTED / VOID_REQUESTED, and only once the bill was requested.
 // actor = { type: 'CUSTOMER'|'STAFF'|'MANAGER', id, label }; method = CASH | UPI | CARD (staff) | CUSTOMER_REPORTED
-export async function closeSession(actor, sessionId, method) {
+export async function closeSession(actor, sessionId, method, expectedTotal) {
   return prisma.$transaction(async (tx) => {
     await requireVerifiedRounds(tx, sessionId);
     const s = await tx.session.findUnique({ where: { id: sessionId } });
@@ -93,8 +103,12 @@ export async function closeSession(actor, sessionId, method) {
     if (blockers > 0) throw new HttpError(409, `${blockers} disputed or void-pending item(s) must be resolved first`);
     // Record the payment: amount is recomputed on the server from CONFIRMED items only (rule 10).
     const confirmed = await tx.orderItem.findMany({ where: { sessionId, status: 'CONFIRMED' } });
-    const paidTotal = confirmed.reduce((n, i) => n + i.priceSnapshot * i.qty, 0);
+    const paidTotal = computeBill(confirmed, 1, s).total;
+    if (expectedTotal !== undefined && expectedTotal !== paidTotal) throw new HttpError(409, 'Bill amount changed. Reopen payment and check the updated total.');
     await tx.session.update({ where: { id: sessionId }, data: { status: 'CLOSED', closedAt: new Date(), paymentMethod: method, paidTotal } });
+    const receipt = await buildPrintableBill(sessionId, tx);
+    receipt.cashier = actor.label;
+    await tx.session.update({ where: { id: sessionId }, data: { receiptSnapshot: JSON.parse(JSON.stringify(receipt)) } });
     if (s.bookingId) await tx.booking.update({ where: { id: s.bookingId }, data: { status: 'CLOSED' } });
     await audit(tx, { sessionId, actorType: actor.type, actorId: actor.id, action: 'SESSION_CLOSED', data: { by: actor.label, method, paidTotal } });
   });
@@ -116,11 +130,12 @@ export async function resetSession(manager, sessionId, reason) {
 // actor = { type: 'STAFF'|'MANAGER', id, label }
 export async function closeAsEscaped(actor, sessionId, reason) {
   return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${sessionId}))`;
     const s = await tx.session.findUnique({ where: { id: sessionId } });
     if (!s) throw new HttpError(404, 'Session not found');
     if (!ACTIVE.includes(s.status)) throw new HttpError(409, 'Session is already closed');
     const items = await tx.orderItem.findMany({ where: { sessionId } });
-    const unpaidTotal = items.filter((i) => i.status === 'CONFIRMED').reduce((n, i) => n + i.priceSnapshot * i.qty, 0);
+    const unpaidTotal = computeBill(items, 1, s).total;
     await tx.session.update({ where: { id: sessionId }, data: { status: 'CLOSED', closedAt: new Date(), paymentMethod: 'ESCAPED', paidTotal: 0, unpaidTotal } });
     if (s.bookingId) await tx.booking.update({ where: { id: s.bookingId }, data: { status: 'CLOSED' } });
     await audit(tx, {

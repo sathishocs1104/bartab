@@ -42,7 +42,7 @@ export function addItemsToRound(staff, bookingId, entries) {
       if (!menu || !menu.active) throw new HttpError(404, 'Menu item not available');
       const category = await tx.menuCategory.findUnique({ where: { name: menu.category } });
       if (category && !category.active) throw new HttpError(409, 'This category is unavailable');
-      const item = await tx.orderItem.create({ data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, qty, addedByStaffId: staff.id } });
+      const item = await tx.orderItem.create({ data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, typeSnapshot: menu.type, qty, addedByStaffId: staff.id } });
       await audit(tx, { sessionId: session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'ITEM_ADDED', data: { itemId: item.id, roundId: round.id, table: booking.table.name, seats: booking.seats, name: menuLabel(menu), price: menu.price, qty } });
       added.push(item);
     }
@@ -71,9 +71,9 @@ export function adjustDraft(staff, bookingId, { menuItemId, delta, draftRoundId 
       const category = await tx.menuCategory.findUnique({ where: { name: menu.category } });
       if (category && !category.active) throw new HttpError(409, 'This category is unavailable');
       if (!round) round = await tx.round.create({ data: { tableId: booking.tableId, bookingId, createdByStaffId: staff.id } });
-      const same = existing.find((item) => item.priceSnapshot === menu.price && item.nameSnapshot === menuLabel(menu) && item.addedByStaffId === staff.id);
+      const same = existing.find((item) => item.priceSnapshot === menu.price && item.typeSnapshot === menu.type && item.nameSnapshot === menuLabel(menu) && item.addedByStaffId === staff.id);
       changed = same ? await tx.orderItem.update({ where: { id: same.id }, data: { qty: same.qty + 1 } })
-        : await tx.orderItem.create({ data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, qty: 1, addedByStaffId: staff.id } });
+        : await tx.orderItem.create({ data: { roundId: round.id, menuItemId, nameSnapshot: menuLabel(menu), priceSnapshot: menu.price, typeSnapshot: menu.type, qty: 1, addedByStaffId: staff.id } });
     } else {
       const item = existing[0];
       changed = await tx.orderItem.update({ where: { id: item.id }, data: item.qty === 1 ? { status: 'VOIDED' } : { qty: item.qty - 1 } });
@@ -141,10 +141,10 @@ export function sendRound(staff, bookingId) {
 }
 
 async function verify(tx, round, staff, manual, reason) {
-  if (round.status !== 'CLAIMED' || round.ackedAt) throw new HttpError(409, 'This batch is already verified or not with the customer yet');
+  if (round.status !== 'CLAIMED' || round.ackedAt) throw new HttpError(409, 'This round is already verified or not with the customer yet');
   if (round.items.some((i) => i.status === 'PENDING')) throw new HttpError(409, 'Customer has not confirmed every item yet');
   const updated = await tx.round.updateMany({ where: { id: round.id, status: 'CLAIMED', ackedAt: null }, data: { ackedAt: new Date(), ackedByStaffId: staff.id } });
-  if (!updated.count) throw new HttpError(409, 'This batch is already verified');
+  if (!updated.count) throw new HttpError(409, 'This round is already verified');
   await audit(tx, { sessionId: round.sessionId, actorType: 'STAFF', actorId: staff.id, action: 'ROUND_ACKNOWLEDGED', data: { roundId: round.id, table: round.table.name, ...(manual && { manual: true, reason }) } });
 }
 
@@ -157,7 +157,7 @@ export function acknowledgeRound(staff, code, roundId) {
     });
     if (!round) throw new HttpError(404, 'Code not found or already used');
     // Started from a batch's own Verify button: the scanned code must belong to THAT batch.
-    if (roundId && round.id !== roundId) throw new HttpError(409, 'This code belongs to a different batch');
+    if (roundId && round.id !== roundId) throw new HttpError(409, 'This code belongs to a different round');
     await lockKey(tx, round.bookingId);
     const current = await tx.round.findUnique({ where: { id: round.id }, include: { items: true, table: true } });
     await verify(tx, current, staff, false);
@@ -170,7 +170,7 @@ export function acknowledgeRound(staff, code, roundId) {
 export function verifyRoundByManager(manager, roundId, reason) {
   return prisma.$transaction(async (tx) => {
     const round = await tx.round.findUnique({ where: { id: roundId }, include: { items: true, table: true, session: true } });
-    if (!round || !round.session || !ACTIVE.includes(round.session.status)) throw new HttpError(404, 'Batch not found');
+    if (!round || !round.session || !ACTIVE.includes(round.session.status)) throw new HttpError(404, 'Round not found');
     await lockKey(tx, round.bookingId);
     const current = await tx.round.findUnique({ where: { id: round.id }, include: { items: true, table: true } });
     await verify(tx, current, manager, true, reason);

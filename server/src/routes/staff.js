@@ -15,6 +15,8 @@ import * as sessions from '../services/sessionService.js';
 import { buildTab } from '../services/tabService.js';
 import { publishSession, publishStaff } from '../socket/index.js';
 
+import { sortMenu } from '../services/menuService.js';
+
 const router = Router();
 
 // Tiny in-memory brute-force guard for PIN login (4-digit PINs are guessable).
@@ -54,9 +56,10 @@ router.post('/staff/change-pin', requireStaff, asyncHandler(async (req, res) => 
 }));
 
 router.get('/menu', requireStaff, asyncHandler(async (_req, res) => {
-  const disabled = await prisma.menuCategory.findMany({ where: { active: false }, select: { name: true } });
+  const categories = await prisma.menuCategory.findMany();
+  const disabled = categories.filter((c) => !c.active);
   const menu = await prisma.menuItem.findMany({ where: { active: true, category: { notIn: disabled.map((c) => c.name) } }, orderBy: [{ category: 'asc' }, { name: 'asc' }] });
-  res.json({ menu });
+  res.json({ menu: sortMenu(menu, categories) });
 }));
 
 router.get('/staff/tables', requireStaff, asyncHandler(async (_req, res) => {
@@ -141,13 +144,25 @@ router.post('/staff/sessions/:id/request-bill', requireStaff, asyncHandler(async
 
 // Waiter closes the tab after payment (bill must be requested, nothing disputed).
 // Receipt data for printing (waiter and manager).
+router.patch('/staff/sessions/:id/discount', ...requireWaiter, asyncHandler(async (req,res) => {
+  const { percent } = z.object({ percent: z.number().min(0).max(100).multipleOf(0.01) }).strict().parse(req.body);
+  await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${req.params.id}))`;
+    const s = await tx.session.findUnique({ where: { id: req.params.id } });
+    if (!s || s.status !== 'BILLING') throw new HttpError(409, 'Generate the bill first. Closed bills cannot be changed.');
+    await tx.session.update({ where: { id: s.id }, data: { discountPercent: percent } });
+    await audit(tx, { sessionId: s.id, actorType: 'STAFF', actorId: req.staff.id, action: 'BILL_DISCOUNT_CHANGED', data: { from: s.discountPercent, to: percent } });
+  });
+  await publishSession(req.params.id);
+  res.json(await buildPrintableBill(req.params.id));
+}));
 router.get('/staff/sessions/:id/bill', requireStaff, asyncHandler(async (req, res) => {
   res.json(await buildPrintableBill(req.params.id));
 }));
 
 router.post('/staff/sessions/:id/close', ...requireWaiter, asyncHandler(async (req, res) => {
-  const { method } = z.object({ method: z.enum(['CASH', 'UPI', 'CARD']) }).strict().parse(req.body ?? {});
-  await sessions.closeSession({ type: 'STAFF', id: req.staff.id, label: req.staff.name }, req.params.id, method);
+  const { method, expectedTotal } = z.object({ method: z.enum(['CASH', 'UPI', 'CARD']), expectedTotal: z.number().int().min(0).optional() }).strict().parse(req.body ?? {});
+  await sessions.closeSession({ type: 'STAFF', id: req.staff.id, label: req.staff.name }, req.params.id, method, expectedTotal);
   await publishSession(req.params.id);
   res.json({ ok: true });
 }));

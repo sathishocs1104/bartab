@@ -127,7 +127,7 @@ router.get('/session/bill', requireCustomer, asyncHandler(async (req, res) => {
     prisma.orderItem.findMany({ where: { sessionId: m.sessionId } }),
     prisma.member.count({ where: { sessionId: m.sessionId, approved: true } }),
   ]);
-  const { upiUri, ...bill } = computeBill(orderItems, memberCount, { partySize: booking?.partySize, sponsorPays: booking?.sponsorPays }); // customers never get a UPI link: the waiter takes payment
+  const { upiUri, ...bill } = computeBill(orderItems, memberCount, { partySize: booking?.partySize, sponsorPays: booking?.sponsorPays, discountPercent: m.session.discountPercent, billingSettings: m.session.billingSettings }); // customers never get a UPI link: the waiter takes payment
   res.json({ status: m.session.status, ...bill, rounds: await buildBillRounds(m.sessionId, orderItems) });
 }));
 

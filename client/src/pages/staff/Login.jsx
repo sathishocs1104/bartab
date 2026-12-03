@@ -1,3 +1,4 @@
+import InstallApp from '../../components/InstallApp.jsx';
 import { ThemeIconToggle } from '../../components/ThemeContext.jsx';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -39,6 +40,7 @@ export default function Login() {
         <input className="input text-center text-3xl tracking-[.6em]" placeholder="••••" type="password" inputMode="numeric" pattern="\d*" maxLength={4} autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} />
         {err && <div className="rounded-xl bg-rose-glow/15 px-3 py-2 text-center text-sm font-semibold text-rose-glow">{err}</div>}
         <button className="btn-primary" disabled={busy || !name.trim() || pin.length !== 4}>{busy ? '…' : 'Sign in'}</button>
+        <InstallApp />
       </form>
     </div>
   );

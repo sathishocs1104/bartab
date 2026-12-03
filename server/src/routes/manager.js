@@ -1,3 +1,4 @@
+import { getBillingSettings } from '../services/billingSettings.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -14,11 +15,21 @@ import { layoutOf, tableNames } from '../services/layout.js';
 import * as tableService from '../services/tableService.js';
 import { publishSession, publishStaff, publishMenu, publishWaiters } from '../socket/index.js';
 
-import { lockMenu, listCategories, requireCategory, checkDuplicate } from '../services/menuService.js';
+import { lockMenu, listCategories, requireCategory, checkDuplicate, sortMenu } from '../services/menuService.js';
 
 import { buildDashboard } from '../services/dashboardService.js';
 
 const router = Router();
+const taxSettingsBody = z.object({ gstEnabled: z.boolean(), gstRate: z.number().min(0).max(100), vatEnabled: z.boolean(), vatRate: z.number().min(0).max(100) }).strict();
+router.get('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => res.json(await getBillingSettings())));
+router.patch('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => {
+  const data = taxSettingsBody.parse(req.body);
+  await prisma.$transaction(async tx => {
+    await tx.billingSettings.upsert({ where: { id: 'default' }, create: { id: 'default', ...data }, update: data });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'BILLING_SETTINGS_CHANGED', data });
+  });
+  res.json(data);
+}));
 const reason = z.string().trim().min(1).max(300);
 
 router.get('/admin/dashboard', ...requireManager, asyncHandler(async (req, res) => {
@@ -169,7 +180,7 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
   if (!s) throw new HttpError(404, 'Session not found');
   const staff = await prisma.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { id: true, name: true } });
   const who = Object.fromEntries(staff.map((x) => [x.id, x.name]));
-  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays });
+  const bill = s.receiptSnapshot || computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays, discountPercent: s.discountPercent, billingSettings: s.billingSettings });
   const [fast, repeat, reports, names] = await Promise.all([fastConfirmCounts([s.id]), repeatOwnerCounts(14), reportCounts([s.id]), tableNames()]);
   res.json({
     flags: flagsFor(s, { fast, repeat }), reports: reports[s.id] || 0,
@@ -178,7 +189,7 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
       status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal, unpaidTotal: s.unpaidTotal,
       members: s.members.filter((m) => m.approved).map((m) => m.name),
     },
-    bill: { rounds: await buildBillRounds(s.id, s.items), lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember },
+    bill: { ...bill, upiUri: undefined, rounds: bill.rounds || await buildBillRounds(s.id, s.items) },
     notBilled: s.items.filter((i) => i.status !== 'CONFIRMED').map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status })),
     batches: s.rounds.map((r, n) => ({ id: r.id, n: n + 1, claimedAt: r.claimedAt, verifiedAt: r.ackedAt, items: s.items.filter((i) => i.roundId === r.id).map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status, by: who[i.addedByStaffId] || '—', note: i.waiterNote })) })),
   });
@@ -220,6 +231,7 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
 
 // ---- Menu management (manager only). Items are never deleted, only disabled; old orders keep their price snapshot. ----
 const menuBody = {
+  sortOrder: z.number().int().min(0).max(100000).default(0),
   description: z.string().trim().max(1000).default(''),
   type: z.enum(['BAR', 'FOOD', 'BEVERAGES']).optional(),
   origin: z.enum(['LOCAL', 'IMPORTED', 'NOT_APPLICABLE']).default('NOT_APPLICABLE'),
@@ -230,7 +242,8 @@ const menuBody = {
 };
 
 router.get('/admin/menu', ...requireManager, asyncHandler(async (_req, res) => {
-  res.json({ categories: await listCategories(), menu: await prisma.menuItem.findMany({ orderBy: [{ category: 'asc' }, { name: 'asc' }, { size: 'asc' }] }) });
+  const categories = await listCategories();
+  res.json({ categories, menu: sortMenu(await prisma.menuItem.findMany(), categories) });
 }));
 
 router.post('/admin/menu', ...requireManager, asyncHandler(async (req, res) => {
@@ -286,7 +299,7 @@ router.patch('/admin/menu/:id', ...requireManager, asyncHandler(async (req, res)
 router.get('/admin/categories', ...requireManager, asyncHandler(async (_req, res) => {
   res.json({ categories: await listCategories() });
 }));
-const categoryBody = z.object({ type: z.enum(['BAR', 'FOOD', 'BEVERAGES']).default('BAR'), name: z.string().trim().min(1).max(30), active: z.boolean().optional() }).strict();
+const categoryBody = z.object({ sortOrder: z.number().int().min(0).max(100000).default(0), type: z.enum(['BAR', 'FOOD', 'BEVERAGES']).default('BAR'), name: z.string().trim().min(1).max(30), active: z.boolean().optional() }).strict();
 router.post('/admin/categories', ...requireManager, asyncHandler(async (req, res) => {
   const body = categoryBody.parse(req.body);
   const row = await prisma.$transaction(async (tx) => {

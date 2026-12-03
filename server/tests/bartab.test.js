@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import { execFileSync } from 'node:child_process';
 import { buildDashboard, dashboardRange } from '../src/services/dashboardService.js';
+import { FOOD_MENU, FOOD_CATEGORIES } from '../prisma/foodData.js';
 import { MENU, CATEGORIES } from '../prisma/menuData.js';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
@@ -13,6 +14,7 @@ const app = createApp();
 let table, booking, menu, waiterToken, managerToken;
 
 async function reset() {
+  await prisma.billingSettings.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.orderItem.deleteMany();
   await prisma.round.deleteMany();
@@ -1001,6 +1003,38 @@ describe('waiter can generate the bill too', () => {
 describe('menu categories, serving sizes and stock', () => {
   const patch = (url, body) => request(app).patch(url).set(auth(managerToken)).send(body);
 
+  it('keeps November closed bills and waiter sales unchanged after menu price changes, renames and deletion', async () => {
+    await post(managerToken, '/api/admin/categories', { name: 'Beer' }).expect(201);
+    await prisma.menuItem.update({ where: { id: menu.id }, data: { name: 'EGO CLASH', size: '30 ml', price: 49900 } });
+    const { owner, session } = await openTab();
+    await verifyAll(owner);
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    await post(waiterToken, `/api/staff/sessions/${session.id}/close`, { method: 'CASH' }).expect(200);
+    await prisma.session.update({ where: { id: session.id }, data: { createdAt: new Date('2026-11-15T12:00:00+05:30'), closedAt: new Date('2026-11-15T13:00:00+05:30') } });
+    const waiter = await prisma.staff.findUnique({ where: { name: 'Ravi' } });
+    const checkHistory = async () => {
+      const detail = (await request(app).get(`/api/admin/sessions/${session.id}/bill`).set(auth(managerToken)).expect(200)).body;
+      expect(detail.bill).toMatchObject({ total: 49900, lines: [{ name: 'EGO CLASH · 30 ml', price: 49900, qty: 1, amount: 49900 }] });
+      expect(detail.session.paidTotal).toBe(49900);
+      const printed = (await request(app).get(`/api/staff/sessions/${session.id}/bill`).set(auth(waiterToken)).expect(200)).body;
+      expect(printed.lines).toEqual(detail.bill.lines);
+      expect(printed.total).toBe(49900);
+      const history = (await request(app).get('/api/admin/sessions').query({ waiterId: waiter.id, from: '2026-11-01', to: '2026-11-30', status: 'CLOSED' }).set(auth(managerToken)).expect(200)).body;
+      expect(history.sessions).toHaveLength(1);
+      expect(history.sessions[0].totals.confirmedTotal).toBe(49900);
+    };
+    await patch(`/api/admin/menu/${menu.id}`, { price: 54900 }).expect(200);
+    const nextBooking = (await seat(table.id, [1, 2]).expect(201)).body.id;
+    const next = (await addDraft({ menuItemId: menu.id, qty: 1 }, waiterToken, nextBooking).expect(201)).body;
+    expect(await prisma.orderItem.findUnique({ where: { id: next.id } })).toMatchObject({ nameSnapshot: 'EGO CLASH · 30 ml', priceSnapshot: 54900 });
+    await checkHistory();
+    await patch(`/api/admin/menu/${menu.id}`, { name: 'Renamed drink', size: '60 ml', active: false }).expect(200);
+    await checkHistory();
+    // Catalogue replacement can physically delete menu rows; orders have independent snapshots.
+    await prisma.menuItem.delete({ where: { id: menu.id } });
+    await checkHistory();
+  });
+
   it('disabling stock blocks new orders but preserves existing sized orders and their bill', async () => {
     await post(managerToken, '/api/admin/categories', { name: 'Whiskey' }).expect(201);
     const created = await post(managerToken, '/api/admin/menu', { name: 'House Whiskey', category: 'Whiskey', size: '60 ml', price: 18000 }).expect(201);
@@ -1106,7 +1140,7 @@ describe('manager waiter management', () => {
   });
 });
 
-describe('fresh-install demo menu', () => {
+describe('fresh-install supplied menu', () => {
   it('seeds clear serving sizes and only a manager; repeated seed preserves edits and PINs', async () => {
     await prisma.menuItem.deleteMany();
     await prisma.menuCategory.deleteMany();
@@ -1120,7 +1154,7 @@ describe('fresh-install demo menu', () => {
     expect(await prisma.menuCategory.count()).toBe(CATEGORIES.length);
     expect(await prisma.staff.count({ where: { role: 'WAITER' } })).toBe(0);
     expect(await prisma.staff.count({ where: { role: 'MANAGER' } })).toBe(1);
-    expect(MENU.every((m) => m.size && Number.isInteger(m.price) && m.price > 0)).toBe(true);
+    expect(MENU.every((m) => m.size && Number.isInteger(m.price) && (m.price > 0 || (!m.active && m.priceNote)))).toBe(true);
     expect(new Set(MENU.map((m) => `${m.category}|${m.name}|${m.size}`)).size).toBe(MENU.length);
     const first = await prisma.menuItem.findFirst();
     await prisma.menuItem.update({ where: { id: first.id }, data: { price: 12345, active: false } });
@@ -1394,11 +1428,14 @@ describe('typed menu and serving tiles', () => {
     expect(await prisma.orderItem.findMany()).toEqual(before.items);
     expect(await prisma.staff.findMany()).toEqual(before.staff);
     expect(await prisma.menuItem.count()).toBe(MENU.length);
-    const bottles = await prisma.menuItem.findMany({ where: { size: { startsWith: 'Full bottle' } } });
+    const bottles = await prisma.menuItem.findMany({ where: { size: '750 ml' } });
     expect(bottles.length).toBeGreaterThan(50);
-    expect(bottles.every((m) => !m.active && m.priceNote.includes('Sample bottle price'))).toBe(true);
+    expect(bottles.find(m => m.name === 'Antiquity')).toMatchObject({ price: 498000, active: true });
+    expect(bottles.find(m => m.name === 'Jimbeam Black')).toMatchObject({ price: 1185400, active: true });
+    expect(await prisma.menuItem.findFirst({ where: { name: 'Jimbeam Black', size: '30 ml' } })).toMatchObject({ price: 44900, active: true });
+    expect(await prisma.menuItem.count({ where: { name: 'EGO CLASH' } })).toBe(0);
     expect(await prisma.menuItem.count({ where: { category: 'Beer', size: '30 ml' } })).toBe(0);
-    expect(await prisma.menuCategory.count({ where: { type: 'FOOD' } })).toBe(8);
+    expect(await prisma.menuCategory.count({ where: { type: 'FOOD' } })).toBe(FOOD_CATEGORIES.length);
   });
 });
 
@@ -1408,14 +1445,14 @@ describe('food menu import and optional descriptions', () => {
     const before = await prisma.menuItem.findUnique({ where: { id: menu.id } });
     const seedFood = () => execFileSync(process.execPath, ['prisma/seed-food.js'], { env: process.env, stdio: 'pipe' });
     seedFood();
-    expect(await prisma.menuItem.count({ where: { type: 'FOOD' } })).toBe(55);
+    expect(await prisma.menuItem.count({ where: { type: 'FOOD' } })).toBe(FOOD_MENU.length);
     expect(await prisma.menuItem.findUnique({ where: { id: menu.id } })).toEqual(before);
-    const curry = await prisma.menuItem.findMany({ where: { name: 'Sorak Curry' }, orderBy: { price: 'asc' } });
-    expect(curry.map((item) => [item.size, item.price])).toEqual([['Vegetables', 42900], ['Chicken', 47900], ['Prawns', 54900]]);
-    expect(curry.every((item) => item.description.includes('coconut curry'))).toBe(true);
+    const curry = await prisma.menuItem.findMany({ where: { name: 'Wok Tossed Black Pepper' }, orderBy: { price: 'asc' } });
+    expect(curry.map((item) => [item.size, item.price])).toEqual([['Paneer', 46900], ['Chicken', 48900], ['Fish', 51900], ['Shrimp', 54900]]);
+    expect(curry.every((item) => item.description.includes('jasmine rice'))).toBe(true);
     await prisma.menuItem.update({ where: { id: curry[0].id }, data: { price: 45000, description: 'Manager edited description', active: false } });
     seedFood();
-    expect(await prisma.menuItem.count({ where: { type: 'FOOD' } })).toBe(55);
+    expect(await prisma.menuItem.count({ where: { type: 'FOOD' } })).toBe(FOOD_MENU.length);
     expect(await prisma.menuItem.findUnique({ where: { id: curry[0].id } })).toMatchObject({ price: 45000, description: 'Manager edited description', active: false });
   });
   it('requires name and price while allowing an omitted or cleared description', async () => {
@@ -1474,5 +1511,89 @@ describe('direct draft quantity controls', () => {
     await adjust(1).expect(400);
     await adjust(-1).expect(200);
     expect((await overview()).draft.items[0].qty).toBe(49);
+  });
+});
+
+describe('manager-controlled menu display order', () => {
+  it('orders categories and grouped products consistently for manager and waiter without changing saved orders', async () => {
+    const { item } = await openTab();
+    const snapshot = await prisma.orderItem.findUnique({ where: { id: item.id } });
+    // Listing imports legacy categories before they are edited.
+    const categories = (await request(app).get('/api/admin/categories').set(auth(managerToken)).expect(200)).body.categories;
+    const beer = categories.find((c) => c.name === 'Beer');
+    await request(app).patch(`/api/admin/categories/${beer.id}`).set(auth(managerToken)).send({ sortOrder: 20 }).expect(200);
+    await post(managerToken, '/api/admin/categories', { name: 'Whisky', sortOrder: 10 }).expect(201);
+    const create = async (name, size, sortOrder, price) => (await post(managerToken, '/api/admin/menu', { name, size, sortOrder, price, category: 'Whisky' }).expect(201)).body.id;
+    const z60 = await create('Z Reserve', '60 ml', 2, 80000);
+    const z30 = await create('Z Reserve', '30 ml', 1, 40000);
+    const a30 = await create('A Reserve', '30 ml', 3, 30000);
+    const waiterMenu = (await request(app).get('/api/menu').set(auth(waiterToken)).expect(200)).body.menu;
+    expect(waiterMenu.map((m) => m.id)).toEqual([z30, z60, a30, menu.id]);
+    const adminMenu = (await request(app).get('/api/admin/menu').set(auth(managerToken)).expect(200)).body;
+    expect(adminMenu.menu.map((m) => m.id)).toEqual(waiterMenu.map((m) => m.id));
+    expect(adminMenu.categories.map((c) => c.name)).toEqual(['Whisky', 'Beer']);
+    await request(app).patch(`/api/admin/menu/${menu.id}`).set(auth(managerToken)).send({ sortOrder: 4 }).expect(200);
+    // Unrelated edits must not reset the chosen position.
+    await request(app).patch(`/api/admin/menu/${menu.id}`).set(auth(managerToken)).send({ active: false }).expect(200);
+    expect((await prisma.menuItem.findUnique({ where: { id: menu.id } })).sortOrder).toBe(4);
+    expect(await prisma.orderItem.findUnique({ where: { id: item.id } })).toEqual(snapshot);
+  });
+
+  it('rejects invalid sort positions and waiter edits', async () => {
+    const category = await prisma.menuCategory.create({ data: { name: 'Beer' } });
+    for (const sortOrder of [-1, 1.5, 100001, '2']) {
+      await request(app).patch(`/api/admin/categories/${category.id}`).set(auth(managerToken)).send({ sortOrder }).expect(400);
+      await request(app).patch(`/api/admin/menu/${menu.id}`).set(auth(managerToken)).send({ sortOrder }).expect(400);
+    }
+    await request(app).patch(`/api/admin/menu/${menu.id}`).set(auth(waiterToken)).send({ sortOrder: 2 }).expect(403);
+  });
+});
+
+
+describe('bill discount and tax snapshots', () => {
+  it('matches the reference receipt and freezes settings and the paid receipt', async () => {
+    const settings = { gstEnabled: true, gstRate: 18, vatEnabled: true, vatRate: 14.5 };
+    await request(app).patch('/api/admin/billing-settings').set(auth(managerToken)).send(settings).expect(200);
+    await prisma.menuItem.update({ where: { id: menu.id }, data: { price: 21900, type: 'BAR' } });
+    const { owner, session } = await openTab();
+    const staff = await prisma.staff.findFirst({ where: { role: 'WAITER' } });
+    await prisma.orderItem.updateMany({ where: { sessionId: session.id }, data: { qty: 4 } });
+    await prisma.orderItem.createMany({ data: [
+      { nameSnapshot: 'Fresh Juice', priceSnapshot: 24900, qty: 1, typeSnapshot: 'BEVERAGES' },
+      { nameSnapshot: 'Can Juice', priceSnapshot: 16000, qty: 1, typeSnapshot: 'BEVERAGES' },
+      { nameSnapshot: 'Egg Burji', priceSnapshot: 36900, qty: 1, typeSnapshot: 'FOOD' },
+    ].map(i => ({ ...i, sessionId: session.id, menuItemId: 'fixture', addedByStaffId: staff.id, status: 'CONFIRMED' })) });
+    await verifyAll(owner);
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    const url = `/api/staff/sessions/${session.id}`;
+    const bill = (await request(app).patch(url+'/discount').set(auth(waiterToken)).send({ percent: 20 }).expect(200)).body;
+    expect(bill).toMatchObject({ subtotal: 165400, discountAmount: 33080, cgst: 5602, sgst: 5602, vat: 10162, roundOff: 14, total: 153700, itemCount: 7 });
+    const customer = (await owner.get('/api/session/bill').expect(200)).body;
+    expect(customer.total).toBe(bill.total);
+    expect(customer.upiUri).toBeUndefined();
+    expect(bill.upiUri).toContain('am=1537.00');
+    await request(app).patch('/api/admin/billing-settings').set(auth(managerToken)).send({ ...settings, gstRate: 5, vatEnabled: false }).expect(200);
+    expect((await request(app).get(url+'/bill').set(auth(waiterToken))).body.total).toBe(153700);
+    await post(waiterToken,url+'/close',{ method: 'CARD', expectedTotal: 165400 }).expect(409);
+    await post(waiterToken,url+'/close',{ method: 'CARD', expectedTotal: 153700 }).expect(200);
+    expect((await prisma.session.findUnique({ where: { id: session.id } })).paidTotal).toBe(153700);
+    const printed = (await request(app).get(url+'/bill').set(auth(waiterToken))).body;
+    await prisma.menuItem.delete({ where: { id: menu.id } });
+    await prisma.table.update({ where: { id: table.id }, data: { name: 'RENAMED' } });
+    expect((await request(app).get(url+'/bill').set(auth(waiterToken))).body).toEqual(printed);
+    await request(app).patch(url+'/discount').set(auth(waiterToken)).send({ percent: 10 }).expect(409);
+  });
+  it('restricts settings to managers, validates percentages and requires a generated bill', async () => {
+    const settings = { gstEnabled: false, gstRate: 0, vatEnabled: false, vatRate: 0 };
+    await request(app).patch('/api/admin/billing-settings').set(auth(waiterToken)).send(settings).expect(403);
+    await request(app).patch('/api/admin/billing-settings').set(auth(managerToken)).send({ ...settings, vatRate: -1 }).expect(400);
+    const { owner, session } = await openTab();
+    const url = `/api/staff/sessions/${session.id}/discount`;
+    await request(app).patch(url).set(auth(waiterToken)).send({ percent: 20 }).expect(409);
+    await verifyAll(owner);
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    for (const percent of [-1, 101, '20', 0.001]) await request(app).patch(url).set(auth(waiterToken)).send({ percent }).expect(400);
+    await request(app).patch(url).set(auth(waiterToken)).send({ percent: 100 }).expect(200).then(r => expect(r.body.total).toBe(0));
+    await request(app).patch(url).set(auth(waiterToken)).send({ percent: 0 }).expect(200).then(r => expect(r.body.total).toBe(25000));
   });
 });

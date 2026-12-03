@@ -17,6 +17,7 @@ import ManageWaiters from './pages/admin/ManageWaiters.jsx';
 import ManageMenu from './pages/admin/ManageMenu.jsx';
 import Dashboard from './pages/admin/Dashboard.jsx';
 import Sessions from './pages/admin/Sessions.jsx';
+import BillingSettings from './pages/admin/BillingSettings.jsx';
 import AuditLog from './pages/admin/AuditLog.jsx';
 
 // Customer and staff trees are separate providers: a customer page never touches a staff token.
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/admin/menu" element={<RequireStaff role="MANAGER"><ManageMenu /></RequireStaff>} />
           <Route path="/admin/dashboard" element={<RequireStaff role="MANAGER"><Dashboard /></RequireStaff>} />
           <Route path="/admin/sessions" element={<RequireStaff role="MANAGER"><Sessions /></RequireStaff>} />
+          <Route path="/admin/billing" element={<RequireStaff role="MANAGER"><BillingSettings /></RequireStaff>} />
           <Route path="/admin/audit" element={<RequireStaff role="MANAGER"><AuditLog /></RequireStaff>} />
         </Route>
       </Route>

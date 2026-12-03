@@ -5,6 +5,7 @@ import { useT } from '../../lib/i18n.jsx';
 import { rupees } from '../../lib/format.js';
 import { useTab } from '../../components/CustomerContext.jsx';
 import TotalHeader from '../../components/TotalHeader.jsx';
+import BillCharges from '../../components/BillCharges.jsx';
 import RoundBill from '../../components/RoundBill.jsx';
 import ItemCard from '../../components/ItemCard.jsx';
 import { Aurora, ErrorToast, OfflineBanner, Spinner, MobileActions } from '../../components/ui.jsx';
@@ -68,7 +69,7 @@ export default function BillPage() {
             <div className="glass rounded-4xl p-5 animate-rise">
               <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-content/75">{t('receipt')}</div>
               <RoundBill rounds={bill.rounds} />
-              <div className="mt-2 flex items-center justify-between border-t border-line/20 pt-3 text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(bill.total)}</span></div>
+              <BillCharges bill={bill} />
             </div>
           )}
         </section>

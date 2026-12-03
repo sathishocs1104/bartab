@@ -21,16 +21,28 @@ export function totals(items) {
   return { confirmedTotal, confirmedCount, pendingTotal, pendingCount };
 }
 
-export function computeBill(items, approvedMemberCount, { partySize = null, sponsorPays = false } = {}) {
+export function computeBill(items, approvedMemberCount, { partySize = null, sponsorPays = false, discountPercent = 0, billingSettings = null } = {}) {
   const t = totals(items);
+  const settings = billingSettings || {};
+  const subtotal = t.confirmedTotal;
+  const discountAmount = Math.round(subtotal * discountPercent / 100);
+  const bar = items.filter(i => i.status === 'CONFIRMED' && i.typeSnapshot === 'BAR').reduce((n,i) => n + i.priceSnapshot*i.qty, 0);
+  const gstBase = items.filter(i => i.status === 'CONFIRMED' && ['FOOD','BEVERAGES'].includes(i.typeSnapshot)).reduce((n,i) => n + i.priceSnapshot*i.qty, 0);
+  const discounted = base => base - Math.round(base * discountPercent / 100);
+  const cgst = settings.gstEnabled ? Math.round(discounted(gstBase) * settings.gstRate / 200) : 0;
+  const sgst = cgst;
+  const vat = settings.vatEnabled ? Math.round(discounted(bar) * settings.vatRate / 100) : 0;
+  const beforeRounding = subtotal - discountAmount + cgst + sgst + vat;
+  const total = billingSettings ? Math.round(beforeRounding / 100) * 100 : beforeRounding;
+  const charges = { subtotal, discountPercent, discountAmount, cgst, sgst, vat, gstRate: settings.gstEnabled ? settings.gstRate : 0, vatRate: settings.vatEnabled ? settings.vatRate : 0, roundOff: total - beforeRounding };
   const n = Math.max(1, partySize || approvedMemberCount); // real head count when the waiter entered it
-  const perMember = sponsorPays ? null : Math.ceil(t.confirmedTotal / n); // a sponsor pays everything: no split
+  const perMember = sponsorPays ? null : Math.ceil(total / n); // a sponsor pays everything: no split
   const blockers = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED').length;
-  const rupees = (t.confirmedTotal / 100).toFixed(2);
+  const rupees = (total / 100).toFixed(2);
   const upiUri =
     `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}` +
     `&am=${rupees}&cu=INR`;
-  return { lines: consolidate(items), total: t.confirmedTotal, itemCount: t.confirmedCount, memberCount: n, perMember, sponsorPays, partySize, blockers, upiUri, ...t };
+  return { lines: consolidate(items), total, ...charges, itemCount: t.confirmedCount, memberCount: n, perMember, sponsorPays, partySize, blockers, upiUri, ...t };
 }
 
 // Receipt lines: the same item at the same price is merged across batches ("Beer x4").
@@ -49,10 +61,10 @@ export function consolidate(items) {
 
 // Use audit timestamps, never order-entry or waiter-verification times.
 // For individually confirmed items, the round time is its latest confirmation.
-export async function buildBillRounds(sessionId, items) {
+export async function buildBillRounds(sessionId, items, db = prisma) {
   const [rounds, logs] = await Promise.all([
-    prisma.round.findMany({ where: { sessionId, status: 'CLAIMED' }, orderBy: [{ claimedAt: 'asc' }, { id: 'asc' }] }),
-    prisma.auditLog.findMany({ where: { sessionId, action: { in: ['ITEM_CONFIRMED', 'ITEM_RESOLVED', 'ITEM_VOID_REJECTED'] } }, orderBy: { createdAt: 'asc' } }),
+    db.round.findMany({ where: { sessionId, status: 'CLAIMED' }, orderBy: [{ claimedAt: 'asc' }, { id: 'asc' }] }),
+    db.auditLog.findMany({ where: { sessionId, action: { in: ['ITEM_CONFIRMED', 'ITEM_RESOLVED', 'ITEM_VOID_REJECTED'] } }, orderBy: { createdAt: 'asc' } }),
   ]);
   const confirmedAt = new Map();
   for (const log of logs) {
@@ -74,21 +86,24 @@ const pad = (n) => String(n).padStart(2, '0');
 export const billNumber = (s) => `EB-${String(s.createdAt.getFullYear()).slice(2)}${pad(s.createdAt.getMonth() + 1)}${pad(s.createdAt.getDate())}-${s.id.slice(-6).toUpperCase()}`;
 
 // Everything a printed bill / waiter payment screen needs. CONFIRMED items only (rule 10); amounts are server-side.
-export async function buildPrintableBill(sessionId) {
-  const s = await prisma.session.findUnique({ where: { id: sessionId }, include: { table: true, booking: true, items: { orderBy: { createdAt: 'asc' } }, members: true } });
+export async function buildPrintableBill(sessionId, db = prisma) {
+  const s = await db.session.findUnique({ where: { id: sessionId }, include: { table: true, booking: true, items: { orderBy: { createdAt: 'asc' } }, members: true } });
   if (!s) throw new HttpError(404, 'Session not found');
-  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays });
-  const names = await tableNames();
-  const waiters = await prisma.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { name: true } });
+  if (s.receiptSnapshot) return s.receiptSnapshot;
+  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays, discountPercent: s.discountPercent, billingSettings: s.billingSettings });
+  const names = await tableNames(db);
+  const waiters = await db.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { name: true } });
   return {
     business: config.business,
     billNo: billNumber(s),
     session: {
       id: s.id, table: s.table.name, seats: s.booking?.seats ?? [], layout: s.booking ? layoutOf(s.booking, names) : [], customerName: s.booking?.customerName ?? null,
-      status: s.status, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal,
+      status: s.status, billingGeneratedAt: s.billingGeneratedAt, createdAt: s.createdAt, closedAt: s.closedAt, paymentMethod: s.paymentMethod, paidTotal: s.paidTotal,
     },
     waiters: waiters.map((w) => w.name),
-    rounds: await buildBillRounds(sessionId, s.items),
+    rounds: await buildBillRounds(sessionId, s.items, db),
+    ...bill,
+    receiptLines: s.items.filter(i => i.status === 'CONFIRMED').map(i => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, amount: i.qty * i.priceSnapshot })),
     lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember, sponsorPays: bill.sponsorPays, partySize: bill.partySize,
     pendingCount: bill.pendingCount, blockers: bill.blockers,
     upiUri: bill.upiUri, // for the WAITER's payment screen only; never sent to customers

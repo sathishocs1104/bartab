@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../lib/api.js';
-import { layoutLabel, rupees } from '../lib/format.js';
 import { Sheet } from './ui.jsx';
 import Select from './Select.jsx';
 
@@ -11,11 +10,13 @@ const FORMATS = {
   '58': { label: '58 mm thermal receipt', page: '58mm auto', margin: '2mm', cls: 'receipt-58' },
   a4: { label: 'A4 paper', page: 'A4', margin: '15mm', cls: 'receipt-a4' },
 };
-const fmtDate = (d) => new Date(d).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: '2-digit' });
+const fmtTime = (d) => new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 
 // The bill itself. Same markup on screen (preview) and on paper.
 export function Receipt({ bill, format }) {
   const s = bill.session;
+  const date = s.billingGeneratedAt || s.closedAt || s.createdAt;
   const paid = s.paymentMethod && s.paymentMethod !== 'ESCAPED';
   return (
     <div className={`receipt ${FORMATS[format].cls}`}>
@@ -26,37 +27,26 @@ export function Receipt({ bill, format }) {
         {bill.business.gstin && <div>GSTIN: {bill.business.gstin}</div>}
       </div>
       <div className="rule" />
-      <div className="row"><span>Bill No</span><b>{bill.billNo}</b></div>
-      <div className="row"><span>Date</span><span>{fmtDate(s.closedAt || new Date())}</span></div>
-      <div className="row"><span>Table</span><span style={{ textAlign: 'right' }}>{s.layout?.length ? layoutLabel(s.layout) : s.table}</span></div>
-      {bill.partySize && <div className="row"><span>Party</span><span>{bill.partySize} guests{bill.sponsorPays ? ' · sponsor pays' : ''}</span></div>}
-      {s.customerName && <div className="row"><span>Customer</span><span>{s.customerName}</span></div>}
-      {bill.waiters.length > 0 && <div className="row"><span>Served by</span><span>{bill.waiters.join(', ')}</span></div>}
+      <div>Name: {s.customerName || ''}</div>
       <div className="rule" />
-      <div className="row" style={{ fontWeight: 700 }}><span>Item</span><span>Amount</span></div>
+      <div className="row"><span>Date: {fmtDate(date)}</span><b>Dine In: {s.layout?.map(t => t.name || t.table).join(', ') || s.table}</b></div>
+      <div>{fmtTime(date)}</div>
+      <div>Cashier: {bill.cashier || bill.waiters.join(', ') || '—'}</div>
+      <div>Bill No.: <b>{bill.billNo}</b></div>
+      <div><b>Round No.: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</b></div>
       <div className="rule" />
-      {bill.lines.length === 0 && <div style={{ textAlign: 'center' }}>No confirmed items</div>}
-      {(bill.rounds || []).map((round) => (
-        <section key={round.id || 'other'} style={{ marginTop: 10 }}>
-          <b>{round.name}</b>
-          <div style={{ fontSize: '0.9em' }}>Confirmed: {round.confirmedAt ? fmtDate(round.confirmedAt) : '—'}</div>
-          <div className="rule" />
-          {round.lines.map((line) => <div key={`${line.name}-${line.price}`} style={{ marginBottom: 6, breakInside: 'avoid' }}>
-            <div>{line.name}</div>
-            <div>{line.qty} × {rupees(line.price)} = {rupees(line.amount)}</div>
-          </div>)}
-          <div className="row" style={{ fontWeight: 700 }}><span>Round total</span><span>{rupees(round.total)}</span></div>
-          <div className="rule" />
-        </section>
-      ))}
+      <table className="receipt-items"><thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>
+        <tbody>{(bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap(r => r.lines) : bill.lines)).map((line,i) => <tr key={i}><td>{line.name}</td><td>{line.qty}</td><td>{(line.price/100).toFixed(2)}</td><td>{(line.amount/100).toFixed(2)}</td></tr>)}</tbody>
+      </table>
       <div className="rule" />
-      <div className="row" style={{ fontSize: '1.3em', fontWeight: 700 }}><span>TOTAL</span><span>{rupees(bill.total)}</span></div>
-      <div style={{ fontSize: '0.9em' }}>{bill.itemCount} item(s)</div>
-      {!bill.sponsorPays && bill.memberCount > 1 && bill.perMember != null && <div className="row" style={{ fontSize: '0.9em' }}><span>Split between {bill.memberCount}</span><span>{rupees(bill.perMember)} each</span></div>}
+      <div className="row"><span>Total Qty: {bill.itemCount}</span><span>Sub Total <b>{((bill.subtotal ?? bill.total)/100).toFixed(2)}</b></span></div>
+      {bill.discountPercent > 0 && <div className="row"><span>Discount</span><span>{bill.discountPercent}% ({(bill.discountAmount/100).toFixed(2)})</span></div>}
+      {bill.gstRate > 0 && <><div className="row"><span>CGST {bill.gstRate/2}%</span><span>{(bill.cgst/100).toFixed(2)}</span></div><div className="row"><span>SGST {bill.gstRate/2}%</span><span>{(bill.sgst/100).toFixed(2)}</span></div></>}
+      {bill.vatRate > 0 && <div className="row"><span>VAT {bill.vatRate}%</span><span>{(bill.vat/100).toFixed(2)}</span></div>}
       <div className="rule" />
-      <div style={{ textAlign: 'center', fontWeight: 700 }}>
-        {paid ? `PAID · ${s.paymentMethod.replace('_', ' ')} · ${rupees(s.paidTotal ?? bill.total)}` : s.paymentMethod === 'ESCAPED' ? 'UNPAID' : s.status === 'OPEN' ? 'PROVISIONAL (confirmed items so far)' : 'TO PAY'}
-      </div>
+      <div className="row"><span>Round off</span><span>{bill.roundOff >= 0 ? '+' : ''}{((bill.roundOff || 0)/100).toFixed(2)}</span></div>
+      <div className="row" style={{fontSize:'1.25em',fontWeight:800}}><span>Grand Total</span><span>₹ {(bill.total/100).toFixed(2)}</span></div>
+      <div>{paid ? `Paid via ${s.paymentMethod.replaceAll('_', ' ')}` : s.paymentMethod === 'ESCAPED' ? 'UNPAID' : s.status === 'OPEN' ? 'PROVISIONAL' : 'TO PAY'}</div>
       <div className="rule" />
       <div style={{ textAlign: 'center' }}>Thank you! Visit again.</div>
     </div>
@@ -67,7 +57,7 @@ export function Receipt({ bill, format }) {
 export default function PrintBill({ sessionId, open, onClose, title = 'Print bill', note }) {
   const [bill, setBill] = useState(null);
   const [err, setErr] = useState('');
-  const [format, setFormat] = useState(() => localStorage.getItem('bt_print_fmt') || '80');
+  const [format, setFormat] = useState(() => FORMATS[localStorage.getItem('bt_print_fmt')] ? localStorage.getItem('bt_print_fmt') : '80');
 
   useEffect(() => {
     if (!open || !sessionId) return;
@@ -80,7 +70,9 @@ export default function PrintBill({ sessionId, open, onClose, title = 'Print bil
     const f = FORMATS[format];
     let tag = document.getElementById('print-page-style');
     if (!tag) { tag = document.createElement('style'); tag.id = 'print-page-style'; document.head.appendChild(tag); }
-    tag.textContent = `@page { size: ${f.page}; margin: ${f.margin}; }`;
+    const height = document.querySelector('.sheet-content .receipt')?.getBoundingClientRect().height || 800;
+    const page = format === 'a4' ? 'A4' : `${format}mm ${Math.ceil(height * 25.4 / 96 + parseFloat(f.margin) * 2 + 4)}mm`;
+    tag.textContent = `@page { size: ${page}; margin: ${f.margin}; }`;
     setTimeout(() => window.print(), 50);
   };
 

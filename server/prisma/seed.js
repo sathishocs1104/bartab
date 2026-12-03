@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { MENU, CATEGORIES, CATEGORY_TYPES } from './menuData.js';
+import { MENU, CATEGORIES, CATEGORY_TYPES, CATEGORY_ORDER } from './menuData.js';
 
 const prisma = new PrismaClient();
 const prod = process.env.NODE_ENV === 'production';
@@ -23,13 +23,13 @@ async function seed() {
       const previousItems = await tx.menuItem.count();
       await tx.menuItem.deleteMany();
       await tx.menuCategory.deleteMany();
-      await tx.auditLog.create({ data: { actorType: 'SYSTEM', actorId: 'menu-seeder', action: 'MENU_CATALOG_REPLACED', data: { previousItems, newItems: MENU.length } } });
+      await tx.auditLog.create({ data: { actorType: 'SYSTEM', actorId: 'menu-seeder', action: 'MENU_CATALOG_REPLACED', data: { previousItems, newItems: MENU.length, source: 'brochures/menus/' } } });
     } else if (await tx.menuItem.count()) return false;
-    await tx.menuCategory.createMany({ data: CATEGORIES.map((name) => ({ name, type: CATEGORY_TYPES[name] })), skipDuplicates: true });
+    await tx.menuCategory.createMany({ data: CATEGORIES.map((name) => ({ name, type: CATEGORY_TYPES[name], sortOrder: CATEGORY_ORDER[name] })), skipDuplicates: true });
     await tx.menuItem.createMany({ data: MENU });
     return true;
   });
-  console.log(created ? `Seeded ${MENU.length} demo servings across ${CATEGORIES.length} categories. Review demo prices before use.` : 'Menu already exists; kept manager prices and availability.');
+  console.log(created ? `Seeded ${MENU.length} menu servings across ${CATEGORIES.length} categories from brochures/menus/. Unconfirmed prices remain stock OFF.` : 'Menu already exists; kept manager prices and availability.');
   console.log('Manager account ready. Add waiters under Admin → Waiters and tables under Admin → Tables.');
 }
 seed().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => prisma.$disconnect());

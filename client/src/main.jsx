@@ -1,3 +1,4 @@
+import './lib/pwa.js';
 import ViewportLayout from './components/ViewportLayout.jsx';
 import React from 'react';
 import { createRoot } from 'react-dom/client';

@@ -55,6 +55,7 @@ enum MenuOrigin {
 }
 
 model MenuCategory {
+  sortOrder Int @default(0)
   type MenuType @default(BAR)
   id String @id @default(cuid())
   name String @unique
@@ -62,6 +63,7 @@ model MenuCategory {
 }
 
 model MenuItem {
+  sortOrder Int @default(0)
   description String @default("")
   type MenuType @default(BAR)
   origin MenuOrigin @default(NOT_APPLICABLE)
@@ -88,7 +90,19 @@ enum Role {
   MANAGER
 }
 
+model BillingSettings {
+  id String @id @default("default")
+  gstEnabled Boolean @default(false)
+  gstRate Float @default(0)
+  vatEnabled Boolean @default(false)
+  vatRate Float @default(0)
+}
+
 model Session {
+  billingGeneratedAt DateTime?
+  discountPercent Float @default(0)
+  billingSettings Json?
+  receiptSnapshot Json?
   id            String        @id @default(cuid())
   tableId       String
   table         Table         @relation(fields: [tableId], references: [id])
@@ -131,6 +145,7 @@ model Member {
 }
 
 model OrderItem {
+  typeSnapshot MenuType?
   id             String     @id @default(cuid())
   sessionId      String? // null until the customer claims the round
   session        Session?   @relation(fields: [sessionId], references: [id])

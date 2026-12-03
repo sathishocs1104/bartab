@@ -29,14 +29,14 @@ export default function ManageMenu() {
       if (!found.has(key)) found.set(key, { name: m.name, category: m.category, type: m.type, origin: m.origin, variants: [] });
       found.get(key).variants.push(m);
     }
-    return [...found.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => a.price - b.price || a.size.localeCompare(b.size)) })).filter((g) => (!filter || g.category === filter) && (!typeFilter || g.type === typeFilter) && (!originFilter || g.origin === originFilter)
+    return [...found.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || a.size.localeCompare(b.size)) })).filter((g) => (!filter || g.category === filter) && (!typeFilter || g.type === typeFilter) && (!originFilter || g.origin === originFilter)
       && `${g.name} ${g.category} ${g.variants.map((m) => m.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())
       && (!stock || g.variants.some((m) => String(m.active && categories.find((c) => c.name === g.category)?.active !== false) === stock)));
   }, [menu, categories, q, filter, stock, typeFilter, originFilter]);
   const open = (item, another = false) => {
     setEditing(!item || another ? 'new' : item);
     const selectedType = item?.type || categories.find((c) => c.name === filter)?.type || typeFilter || 'BAR';
-    setForm({ description: item?.description || item?.variants?.[0]?.description || '', type: selectedType, origin: item?.origin || 'NOT_APPLICABLE', name: item?.name || '', category: item?.category || filter || categories.find((c) => c.type === selectedType)?.name || '', size: another ? '' : item?.size || '', price: !item || another ? '' : String(item.price / 100) });
+    setForm({ sortOrder: String(item?.sortOrder ?? item?.variants?.[0]?.sortOrder ?? 0), description: item?.description || item?.variants?.[0]?.description || '', type: selectedType, origin: item?.origin || 'NOT_APPLICABLE', name: item?.name || '', category: item?.category || filter || categories.find((c) => c.type === selectedType)?.name || '', size: another ? '' : item?.size || '', price: !item || another ? '' : String(item.price / 100) });
   };
   const change = (key, value) => setForm((f) => ({ ...f, [key]: value }));
   const run = async (fn) => {
@@ -45,9 +45,9 @@ export default function ManageMenu() {
     finally { setBusy(false); }
   };
   const price = Math.round(Number(form.price) * 100);
-  const valid = form.name.trim() && form.category && Number.isFinite(price) && price > 0 && price <= 10000000;
+  const valid = form.sortOrder !== '' && Number.isInteger(Number(form.sortOrder)) && Number(form.sortOrder) >= 0 && Number(form.sortOrder) <= 100000 && form.name.trim() && form.category && Number.isFinite(price) && price > 0 && price <= 10000000;
   const save = () => {
-    const body = { description: (form.description || '').trim(), type: form.type, origin: form.type === 'FOOD' ? 'NOT_APPLICABLE' : form.origin, name: form.name.trim(), category: form.category, size: form.size.trim(), price };
+    const body = { sortOrder: Number(form.sortOrder), description: (form.description || '').trim(), type: form.type, origin: form.type === 'FOOD' ? 'NOT_APPLICABLE' : form.origin, name: form.name.trim(), category: form.category, size: form.size.trim(), price };
     return run(() => editing === 'new' ? staffApi.post('/admin/menu', body) : staffApi.patch(`/admin/menu/${editing.id}`, body));
   };
   return <div>
@@ -57,7 +57,7 @@ export default function ManageMenu() {
     </PageHeader>
     {!categories.length && <p className="mb-4 rounded-2xl bg-tint/10 p-4">Start by adding a <Link to="/admin/categories" className="underline">category</Link>.</p>}
     <div className="mb-3 grid grid-cols-2 gap-3">
-      <Select ariaLabel="Menu type" value={typeFilter} onChange={(v) => { setTypeFilter(v); setFilter(''); setOriginFilter(''); }} options={[{ value: '', label: 'All Types' }, { value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Beverages' }]} />
+      <Select ariaLabel="Menu type" value={typeFilter} onChange={(v) => { setTypeFilter(v); setFilter(''); setOriginFilter(''); }} options={[{ value: '', label: 'All Types' }, { value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }]} />
       <Select ariaLabel="Origin filter" value={originFilter} onChange={setOriginFilter} options={[{ value: '', label: 'All origins' }, { value: 'LOCAL', label: 'Local' }, { value: 'IMPORTED', label: 'Imported' }, { value: 'NOT_APPLICABLE', label: 'Not applicable' }]} />
     </div>
     <div className="mb-5 grid gap-3 md:grid-cols-3">
@@ -69,12 +69,12 @@ export default function ManageMenu() {
       {!groups.length && <p className="glass rounded-2xl p-6">No matching items.</p>}
       {groups.map((g) => <section key={JSON.stringify([g.category, g.name, g.origin])} className="glass rounded-3xl p-4">
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{g.name}</h2><p className="text-sm text-content/70">{g.type === 'FOOD' ? 'Food' : 'Bar'} · {g.category}{g.origin !== 'NOT_APPLICABLE' && ` · ${g.origin === 'LOCAL' ? 'Local' : 'Imported'}`}{!availableCategory(g.category) && ' · Category off'}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{g.name}</h2><p className="text-sm text-content/70">{{ BAR: 'Bar', FOOD: 'Food', BEVERAGES: 'Soft Drinks' }[g.type]} · {g.category}{g.origin !== 'NOT_APPLICABLE' && ` · ${g.origin === 'LOCAL' ? 'Local' : 'Imported'}`}{!availableCategory(g.category) && ' · Category off'}</p></div>
           <button className="btn-ghost !w-auto !text-sm" disabled={busy} onClick={() => open(g, true)}>＋ Size</button>
           {g.variants.length > 1 && <button className="btn-ghost !w-auto !text-sm" disabled={busy} onClick={() => run(() => staffApi.post('/admin/menu/availability', { ids: g.variants.map((m) => m.id), active: !g.variants.some((m) => m.active) }))}>{g.variants.some((m) => m.active) ? 'All sizes off' : 'All sizes on'}</button>}
         </div>
         <div className="space-y-2">{g.variants.map((m) => <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-tint/5 p-3">
-          <div className="min-w-0 flex-1"><div className="font-semibold">{m.size || 'Standard serving'} · {rupees(m.price)}</div>{m.priceNote && <p className="mt-1 text-xs text-amber-glow">{m.priceNote}</p>}<div className={`text-xs ${m.active && availableCategory(m.category) ? 'text-mint' : 'text-content/60'}`}>{!m.active ? 'Out of stock' : !availableCategory(m.category) ? 'Unavailable — category off' : 'In stock'}</div></div>
+          <div className="min-w-0 flex-1"><div className="font-semibold">{m.size || 'Standard serving'} · {rupees(m.price)} · Position {m.sortOrder ?? 0}</div>{m.priceNote && <p className="mt-1 text-xs text-amber-glow">{m.priceNote}</p>}<div className={`text-xs ${m.active && availableCategory(m.category) ? 'text-mint' : 'text-content/60'}`}>{!m.active ? 'Out of stock' : !availableCategory(m.category) ? 'Unavailable — category off' : 'In stock'}</div></div>
           <button className="min-h-[44px] rounded-xl bg-tint/10 px-3" disabled={busy} onClick={() => open(m)}>Edit</button>
           <button className={`min-h-[44px] rounded-xl px-3 text-sm font-bold ${m.active ? 'bg-rose-glow/15 text-rose-glow' : 'bg-mint/15 text-mint'}`} disabled={busy} onClick={() => run(() => staffApi.patch(`/admin/menu/${m.id}`, { active: !m.active }))}>{m.active ? 'Stock off' : 'Stock on'}</button>
         </div>)}</div>
@@ -82,12 +82,13 @@ export default function ManageMenu() {
     </div>
     <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add item / serving size' : 'Edit serving'}>
       <div className="space-y-4">
-        <div><span className="mb-1 block">Type</span><Select ariaLabel="Item type" value={form.type} onChange={(v) => setForm((f) => ({ ...f, type: v, category: categories.find((c) => c.type === v)?.name || '', origin: 'NOT_APPLICABLE' }))} options={[{ value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Beverages' }]} /></div>
+        <div><span className="mb-1 block">Type</span><Select ariaLabel="Item type" value={form.type} onChange={(v) => setForm((f) => ({ ...f, type: v, category: categories.find((c) => c.type === v)?.name || '', origin: 'NOT_APPLICABLE' }))} options={[{ value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }]} /></div>
         {form.type === 'BAR' && <div><span className="mb-1 block">Origin</span><Select ariaLabel="Item origin" value={form.origin} onChange={(v) => change('origin', v)} options={[{ value: 'LOCAL', label: 'Local' }, { value: 'IMPORTED', label: 'Imported' }, { value: 'NOT_APPLICABLE', label: 'Not applicable (mixed drinks / mixers)' }]} /></div>}
         <label className="block">Item / brand (required)<input className="input mt-1" placeholder="e.g. Blenders Pride" maxLength={60} value={form.name} onChange={(e) => change('name', e.target.value)} /></label>
         <div><span className="mb-1 block">Category</span><Select ariaLabel="Category" value={form.category} onChange={(v) => change('category', v)} options={categories.filter((c) => c.type === form.type).map((c) => ({ value: c.name, label: c.name + (c.active ? '' : ' (off)') }))} /></div>
         <label className="block">Description (optional)<textarea className="input mt-1 min-h-[96px] py-3" maxLength={1000} placeholder="Ingredients, flavour or serving details" value={form.description || ''} onChange={(e) => change('description', e.target.value)} /></label>
         <label className="block">Serving size<input className="input mt-1" list="serving-sizes" placeholder="e.g. 60 ml, Glass or Plate" maxLength={30} value={form.size} onChange={(e) => change('size', e.target.value)} /><datalist id="serving-sizes">{SIZES.map((s) => <option key={s} value={s} />)}</datalist><span className="text-xs text-content/65">Choose a suggestion or enter your own. Blank means standard serving.</span></label>
+        <label className="block">Display order<input className="input mt-1" type="number" min="0" max="100000" step="1" value={form.sortOrder ?? '0'} onChange={(e) => change('sortOrder', e.target.value)} /><span className="text-xs text-content/65">Smaller numbers appear first. A product uses its lowest serving position; sizes also follow this order. Set category order under Categories.</span></label>
         <label className="block">Price (₹, required)<input className="input mt-1" inputMode="decimal" placeholder="0.00" value={form.price} onChange={(e) => change('price', e.target.value)} /></label>
         <button className="btn-primary" disabled={busy || !valid} onClick={save}>{busy ? 'Saving…' : 'Save serving'}</button>
       </div>
