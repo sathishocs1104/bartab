@@ -1,4 +1,4 @@
-"""Generate the Bar Easy cocktail app mark (requires Pillow)."""
+"""Generate the Unwind cocktail app mark (requires Pillow)."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 out = Path(__file__).resolve().parents[1] / 'public' / 'icons'

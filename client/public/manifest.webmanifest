@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Bar Easy",
-  "short_name": "Bar Easy",
+  "name": "Unwind",
+  "short_name": "Unwind",
   "description": "Tables, orders, customer verification and bar management.",
   "lang": "en",
   "start_url": "/staff/login",

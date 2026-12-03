@@ -152,15 +152,27 @@ export default function AddItems() {
         ))}
       </div>
       {menuType === 'BAR' && <div className="mb-3 flex flex-wrap gap-2">{[['', 'All'], ['LOCAL', 'Local'], ['IMPORTED', 'Imported']].map(([value, label]) => <button key={value} className={`chip min-h-[44px] px-4 ${origin === value ? 'border-accent bg-accent/10' : 'border-line/15'}`} aria-pressed={origin === value} onClick={() => { setOrigin(value); setCat(null); }}>{label}</button>)}</div>}
-      <div className="mb-3 flex flex-col items-center gap-2.5">
-        <input className="input min-w-0 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mb-3 flex items-center gap-2.5">
+        <input className="input min-w-0 flex-1 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button
           type="button"
           onClick={() => selectPanel('order')}
-          className="order-action-gradient flex min-h-[48px] max-w-full items-center justify-center gap-2 rounded-2xl px-6 py-2 text-sm font-extrabold transition-all duration-200 hover:brightness-110 active:scale-95"
+          className="flex shrink-0 items-center justify-center gap-2.5 rounded-full bg-[#14532D] px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all duration-200 hover:bg-[#166534] active:scale-[0.98]"
         >
-          <span aria-hidden="true">🧾</span>
-          <span>{draft?.items?.length > 0 ? `Order (${draft.items.length}) · ${rupees(draftTotal)}` : 'Order'}</span>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.12] text-sm font-bold" aria-hidden="true">
+            🍸
+          </span>
+          <span className="whitespace-nowrap">
+            {draft?.items?.length > 0 ? `Place Order · ${rupees(draftTotal)}` : 'Place Order'}
+          </span>
+          <span className="flex items-center gap-2" aria-hidden="true">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.12] text-sm font-bold">
+              {draft?.items?.length > 0 ? draft.items.length : '🍲'}
+            </span>
+            <svg className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </span>
         </button>
       </div>
     </div>
@@ -252,7 +264,7 @@ export default function AddItems() {
                           type="button"
                           aria-label={`Increase ${m.name} ${v.size}`}
                           disabled={busy || isPending || !canAdd || qty >= 50}
-                          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-blue-800 bg-blue-800 text-xl font-bold text-white shadow-sm shadow-blue-800/25 transition-all duration-150 hover:brightness-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-black/15 bg-black/10 text-xl font-bold text-content transition-all duration-150 hover:bg-black/15 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 [[data-theme='dark']_&]:border-white/20 [[data-theme='dark']_&]:bg-white/15 [[data-theme='dark']_&]:text-white [[data-theme='dark']_&]:hover:bg-white/25"
                           onClick={() => changeQuantity(v, 1)}
                         >
                           +
@@ -290,7 +302,23 @@ export default function AddItems() {
               </div>
             ))}
             <div className="flex items-center justify-between border-t border-line/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
-            <button className="btn-green confirm-customer-button order-action-gradient mx-auto sm:!w-auto sm:!px-8" disabled={busy || !online} onClick={send}><span className="inline-block animate-send-pulse" aria-hidden="true">📲</span> Confirm with Customer</button>
+            <button
+              type="button"
+              className="mx-auto inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45 sm:w-auto sm:px-8"
+              disabled={busy || !online}
+              onClick={send}
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white" aria-hidden="true">
+                <svg className="h-4 w-4 animate-send-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 2 11 13" />
+                  <path d="m22 2-7 20-4-9-9-4Z" />
+                </svg>
+              </span>
+              <span>Confirm with Customer</span>
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
           </div>
         )}
       </section>
@@ -396,15 +424,64 @@ export default function AddItems() {
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
 
-      {tab && tab.session.status === 'OPEN' && (
-        <button className="btn-primary mb-3 !min-h-[52px] disabled:border disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:bg-none disabled:text-[#94A3B8] disabled:opacity-100 disabled:shadow-none [[data-theme='dark']_&]:disabled:border-transparent [[data-theme='dark']_&]:disabled:bg-tint/10 [[data-theme='dark']_&]:disabled:text-content/40" disabled={busy || !online || needsVerification} onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}>🧾 Generate bill</button>
-      )}
-      {tab && tab.session.status !== 'CLOSED' && (
-        <button className="btn-ghost mb-4 !min-h-[48px] !text-base" onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}>🖨 Print bill</button>
+      {tab && (tab.session.status === 'OPEN' || tab.session.status !== 'CLOSED') && (
+        <div className="mb-4 flex flex-wrap items-center justify-center gap-3">
+          {tab.session.status === 'OPEN' && (
+            <button
+              type="button"
+              disabled={busy || !online || needsVerification}
+              onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}
+              className="inline-flex items-center justify-center gap-3 rounded-full border border-emerald-200/80 bg-white/95 px-5 py-2.5 text-sm font-semibold text-[#14532D] shadow-sm transition-all hover:bg-white active:scale-[0.98] disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] disabled:shadow-none [[data-theme='dark']_&]:border-emerald-400/30 [[data-theme='dark']_&]:bg-emerald-500/15 [[data-theme='dark']_&]:text-emerald-200 [[data-theme='dark']_&]:disabled:border-transparent [[data-theme='dark']_&]:disabled:bg-tint/10 [[data-theme='dark']_&]:disabled:text-content/40"
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#14532D]/10 [[data-theme='dark']_&]:bg-emerald-400/20" aria-hidden="true">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+                  <path d="M8 7h8" />
+                  <path d="M8 11h8" />
+                  <path d="M8 15h5" />
+                </svg>
+              </span>
+              <span>Generate Bill</span>
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          )}
+          {tab.session.status !== 'CLOSED' && (
+            <button
+              type="button"
+              onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}
+              className="inline-flex items-center justify-center gap-3 rounded-full border border-slate-300/80 bg-white/75 px-5 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition-all hover:bg-white active:scale-[0.98] [[data-theme='dark']_&]:border-white/15 [[data-theme='dark']_&]:bg-tint/15 [[data-theme='dark']_&]:text-white [[data-theme='dark']_&]:hover:bg-tint/25"
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-200/70 text-slate-600 [[data-theme='dark']_&]:bg-white/15 [[data-theme='dark']_&]:text-white" aria-hidden="true">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+                  <rect x="6" y="14" width="12" height="8" rx="1" />
+                </svg>
+              </span>
+              <span>Print Bill</span>
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          )}
+        </div>
       )}
       {billing && (
         <div className="mb-4 grid gap-2">
-          <button className="btn-green !min-h-[52px]" disabled={busy || needsVerification || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')} onClick={() => setPaying(true)}>✓ Collect payment & close</button>
+          <button
+            type="button"
+            className="inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45"
+            disabled={busy || needsVerification || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')}
+            onClick={() => setPaying(true)}
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-sm font-bold" aria-hidden="true">✓</span>
+            <span>Collect payment &amp; close</span>
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
           {tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED') && <p className="text-center text-sm text-content/70">Resolve disputed / void-pending items first.</p>}
         </div>
       )}
@@ -444,18 +521,19 @@ export default function AddItems() {
           type="button"
           disabled={busy || !online}
           onClick={() => setVerifying(readyToVerify[0])}
-          className="verify-customer-button fixed bottom-[calc(var(--safe-b)+6.25rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl bg-[linear-gradient(135deg,#f59e0b_0%,#ea580c_100%)] px-8 py-4 text-white ring-1 ring-white/25 shadow-[0_12px_28px_-6px_rgba(234,88,12,0.45)] transition-all duration-200 hover:brightness-110 active:scale-95 disabled:opacity-50 lg:bottom-10 lg:left-[calc(50%+125px)]"
+          className="verify-customer-button fixed bottom-[calc(var(--safe-b)+6.25rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border-[1.5px] border-[#FB923C] bg-[linear-gradient(135deg,#FFF7ED_0%,#FFEDD5_100%)] px-7 py-3.5 text-[#7C2D12] shadow-[0_8px_20px_rgba(234,88,12,0.16)] transition-all duration-200 hover:brightness-95 active:scale-95 disabled:opacity-50 lg:bottom-10 lg:left-[calc(50%+125px)]"
           aria-label={`Verify Customer Round ${readyToVerify[0].n}`}
         >
-          <svg className="h-5 w-5 shrink-0 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg className="h-5 w-5 shrink-0 text-[#7C2D12]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 8V6a2 2 0 0 1 2-2h2" />
             <path d="M16 4h2a2 2 0 0 1 2 2v2" />
             <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
             <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
             <path d="M7 12h10" className="animate-scan-sweep" />
           </svg>
-          <span className="whitespace-nowrap text-lg font-extrabold tracking-tight">Verify Customer</span>
-          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">R{readyToVerify[0].n}</span>
+          <span className="whitespace-nowrap text-base font-extrabold tracking-tight text-[#7C2D12]">Verify Customer</span>
+          <span className="rounded-full bg-[#EA580C] px-2 py-0.5 text-[11px] font-bold text-white">R{readyToVerify[0].n}</span>
+          <span aria-hidden="true" className="text-base leading-none text-[#7C2D12]">›</span>
         </button>
       )}
 

@@ -120,12 +120,43 @@ export default function TabPage() {
     if (billing) return <Link to="/bill" className="btn-primary">🧾 {t('viewBill')}</Link>;
     if (pending.length > 0) return (
       <div className="space-y-2">
-        <button className="btn-green confirm-customer-button" disabled={Object.keys(queued).length > 0 || Object.keys(confirming).length > 0} onClick={() => setReview(true)}>✓ {t('confirmAll')} ({pending.length})</button>
+        <button
+          type="button"
+          className="inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45"
+          disabled={Object.keys(queued).length > 0 || Object.keys(confirming).length > 0}
+          onClick={() => setReview(true)}
+        >
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-sm font-bold" aria-hidden="true">✓</span>
+          <span>{t('confirmAll')} ({pending.length})</span>
+          <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
         <p className="px-2 text-center text-xs text-content/80">{t('confirmAllHint')}</p>
       </div>
     );
     if (me.isOwner && needsVerification) return <p className="px-2 text-center text-sm text-amber-glow">{t('verifyBeforeBill')}</p>;
-    if (me.isOwner) return <button className="btn-primary" disabled={!items.length} onClick={() => api.post('/session/request-bill').catch((e) => setErr(e.message))}>🧾 {t('requestBill')}</button>;
+    if (me.isOwner) return (
+      <button
+        type="button"
+        className="inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45"
+        disabled={!items.length}
+        onClick={() => api.post('/session/request-bill').catch((e) => setErr(e.message))}
+      >
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white" aria-hidden="true">
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+            <path d="M8 7h8" />
+            <path d="M8 11h8" />
+            <path d="M8 15h5" />
+          </svg>
+        </span>
+        <span>{t('requestBill')}</span>
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
+    );
     return <p className="px-2 text-center text-sm text-content/75">{t('onlyOwner')}</p>;
   };
 
@@ -230,7 +261,14 @@ export default function TabPage() {
         <Action />
       </MobileActions>
       {codeRounds.length > 0 && <button onClick={() => setShowCode(true)} className="btn-green !w-auto fixed bottom-8 right-8 z-40 hidden lg:flex">📲 {t('codeBtn')}</button>}
-      <Sheet open={showCode && codeRounds.length > 0} onClose={() => setShowCode(false)} title={t('showWaiter')}>
+      <Sheet
+        open={showCode && codeRounds.length > 0}
+        onClose={() => setShowCode(false)}
+        title={(() => {
+          const waiterName = tab?.items?.find((i) => i.roundId === codeRounds[0]?.id)?.waiter || tab?.items?.[0]?.waiter;
+          return waiterName ? `Show QR to ${waiterName} 🙋‍♂️` : 'Show QR to your waiter 🙋‍♂️';
+        })()}
+      >
         <div className="space-y-4">
           {codeRounds.map((r) => {
             const label = `${t('round')} ${r.n}`;
@@ -274,7 +312,18 @@ export default function TabPage() {
         </ul>
         <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
         <p className="mb-3 rounded-2xl bg-tint/[0.07] px-3 py-2 text-center text-sm text-content/90">🔒 {t('trustLine')}</p>
-        <button className="btn-green confirm-customer-button" disabled={Object.keys(confirming).length > 0 || Object.keys(queued).length > 0} onClick={() => { setReview(false); confirmAll(); }}>✓ {pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</button>
+        <button
+          type="button"
+          className="inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45"
+          disabled={Object.keys(confirming).length > 0 || Object.keys(queued).length > 0}
+          onClick={() => { setReview(false); confirmAll(); }}
+        >
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-sm font-bold" aria-hidden="true">✓</span>
+          <span>{pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</span>
+          <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
       </Sheet>
 
       <Sheet open={!!invite} onClose={() => setInvite(null)} title={`👥 ${t('invite')}`}>

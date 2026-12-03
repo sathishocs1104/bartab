@@ -17,8 +17,8 @@ export default function InstallApp() {
   }, []);
   if (installed) return null;
   return <div className="space-y-2 border-t border-line/15 pt-4 text-center">
-    {available ? <button type="button" className="btn-ghost !min-h-[44px] !text-sm" onClick={() => installApp().catch(() => setError('Use your browser menu to install Bar Easy.'))}>Install Bar Easy</button>
-      : <p className="text-xs leading-relaxed text-content/70">Add Bar Easy to your home screen from your browser menu. On iPhone, open in Safari and choose Share → Add to Home Screen.</p>}
+    {available ? <button type="button" className="btn-ghost !min-h-[44px] !text-sm" onClick={() => installApp().catch(() => setError('Use your browser menu to install Unwind.'))}>Install Unwind</button>
+      : <p className="text-xs leading-relaxed text-content/70">Add Unwind to your home screen from your browser menu. On iPhone, open in Safari and choose Share → Add to Home Screen.</p>}
     {error && <p role="status" className="text-xs text-content/70">{error}</p>}
   </div>;
 }

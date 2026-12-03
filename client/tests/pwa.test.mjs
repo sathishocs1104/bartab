@@ -27,7 +27,7 @@ test('offline QR navigation returns generic retry page without saving QR data', 
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const body = await response.text();
-  assert.match(body, /Connect to use Bar Easy/);
+  assert.match(body, /Connect to use Unwind/);
   assert.doesNotMatch(body, /private-token/);
 });
 test('manifest has standalone launch and real icons of declared sizes', () => {

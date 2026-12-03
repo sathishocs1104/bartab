@@ -37,19 +37,38 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
       {item.waiterNote && <div className="mt-3 rounded-xl bg-tint/[0.06] px-3 py-2 text-sm text-content/90">📝 {item.waiterNote}</div>}
 
       {item.status === 'PENDING' && !queued && (
-        <div className="mt-4 flex items-center justify-center gap-8">
-          <button type="button" className="item-confirm-icon" aria-label={`${t('confirm')} ${item.name}`} title={t('confirm')} onClick={onConfirm}><span aria-hidden="true">✓</span></button>
-          <button type="button" className="item-reject-icon" aria-label={`${t('dispute')} ${item.name}`} title={t('dispute')} onClick={() => setRejectOpen(true)}><span aria-hidden="true">✕</span></button>
+        <div className="mt-3 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            className="grid h-9 w-9 place-items-center rounded-full border border-rose-300/45 bg-rose-500/10 text-sm font-semibold text-content/65 transition-all hover:bg-rose-500/20 hover:text-rose-600 active:scale-90 [[data-theme='dark']_&]:border-rose-400/30 [[data-theme='dark']_&]:text-content/70 [[data-theme='dark']_&]:hover:text-rose-300"
+            aria-label={`${t('dispute')} ${item.name}`}
+            title={t('dispute')}
+            onClick={() => setRejectOpen(true)}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+          <button
+            type="button"
+            className="grid h-[52px] w-[52px] place-items-center rounded-full bg-[#14532D] text-xl font-bold text-white shadow-[0_6px_16px_rgba(20,83,45,0.35)] transition-all hover:bg-[#166534] active:scale-90"
+            aria-label={`${t('confirm')} ${item.name}`}
+            title={t('confirm')}
+            onClick={onConfirm}
+          >
+            <span aria-hidden="true">✓</span>
+          </button>
         </div>
       )}
 
       <Sheet open={rejectOpen && item.status === 'PENDING' && !queued} onClose={() => setRejectOpen(false)} title={t('rejectTitle')}>
         <p className="font-bold">{item.name}</p>
         <p className="item-quantity-price mt-2 text-2xl font-black">{item.qty} × {rupees(item.price)}</p>
-        <p className="mt-4 leading-relaxed text-content/85">{t('rejectWarning')}</p>
+        <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-rose-700 [[data-theme='dark']_&]:border-rose-500/40 [[data-theme='dark']_&]:bg-rose-500/15 [[data-theme='dark']_&]:text-rose-200">
+          <span aria-hidden="true" className="mt-0.5 shrink-0">⚠️</span>
+          <p>{t('rejectWarning')}</p>
+        </div>
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <button type="button" className="btn-ghost" onClick={() => setRejectOpen(false)}>{t('notNow')}</button>
-          <button type="button" className="btn-danger" onClick={() => { setRejectOpen(false); onDispute?.(); }}>{t('rejectConfirm')}</button>
+          <button type="button" className="btn-ghost !rounded-full !font-bold" onClick={() => setRejectOpen(false)}>{t('notNow')}</button>
+          <button type="button" className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#DC2626] px-4 py-2 text-sm font-bold text-white shadow-[0_4px_12px_rgba(220,38,38,0.3)] transition-all hover:bg-[#B91C1C] active:scale-[0.98]" onClick={() => { setRejectOpen(false); onDispute?.(); }}>{t('rejectConfirm')}</button>
         </div>
       </Sheet>
 

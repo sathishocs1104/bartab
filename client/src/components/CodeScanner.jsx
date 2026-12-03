@@ -79,8 +79,17 @@ export default function CodeScanner({ onCode, busy }) {
           onChange={(e) => setManual(e.target.value.replace(/\D/g, ''))}
         />
       </label>
-      <button className="btn-primary !min-h-[50px] font-bold" disabled={busy || manual.length !== 6} onClick={() => onCode(manual)}>
-        {busy ? 'Verifying…' : 'Verify Customer'}
+      <button
+        type="button"
+        className="inline-flex min-h-[50px] w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45"
+        disabled={busy || manual.length !== 6}
+        onClick={() => onCode(manual)}
+      >
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-sm font-bold" aria-hidden="true">✓</span>
+        <span>{busy ? 'Verifying…' : 'Verify Customer'}</span>
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m9 18 6-6-6-6" />
+        </svg>
       </button>
     </div>
   );
