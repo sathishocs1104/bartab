@@ -93,6 +93,7 @@ enum Role {
 
 model BillingSettings {
   id String @id @default("default")
+  upiId String @default("")
   gstEnabled Boolean @default(false)
   gstRate Float @default(0)
   vatEnabled Boolean @default(false)

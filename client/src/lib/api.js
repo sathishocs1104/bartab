@@ -25,4 +25,4 @@ async function call(method, url, body, useStaff) {
 }
 
 export const api = { get: (u) => call('GET', u), post: (u, b = {}) => call('POST', u, b) };
-export const staffApi = { get: (u) => call('GET', u, undefined, true), post: (u, b = {}) => call('POST', u, b, true), patch: (u, b = {}) => call('PATCH', u, b, true) };
+export const staffApi = { get: (u) => call('GET', u, undefined, true), post: (u, b = {}) => call('POST', u, b, true), patch: (u, b = {}) => call('PATCH', u, b, true), del: (u) => call('DELETE', u, undefined, true) };

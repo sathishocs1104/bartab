@@ -20,7 +20,13 @@ import { lockMenu, listCategories, requireCategory, checkDuplicate, sortMenu } f
 import { buildDashboard } from '../services/dashboardService.js';
 
 const router = Router();
-const taxSettingsBody = z.object({ gstEnabled: z.boolean(), gstRate: z.number().min(0).max(100), vatEnabled: z.boolean(), vatRate: z.number().min(0).max(100) }).strict();
+const taxSettingsBody = z.object({
+  gstEnabled: z.boolean(),
+  gstRate: z.number().min(0).max(100),
+  vatEnabled: z.boolean(),
+  vatRate: z.number().min(0).max(100),
+  upiId: z.string().trim().refine((v) => v === '' || (v.includes('@') && !/\s/.test(v)), 'Enter a valid UPI ID (e.g. name@bank)').optional(),
+}).strict();
 router.get('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => res.json(await getBillingSettings())));
 router.patch('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => {
   const data = taxSettingsBody.parse(req.body);
@@ -28,7 +34,7 @@ router.patch('/admin/billing-settings', ...requireManager, asyncHandler(async (r
     await tx.billingSettings.upsert({ where: { id: 'default' }, create: { id: 'default', ...data }, update: data });
     await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'BILLING_SETTINGS_CHANGED', data });
   });
-  res.json(data);
+  res.json(await getBillingSettings());
 }));
 const reason = z.string().trim().min(1).max(300);
 
@@ -128,6 +134,25 @@ router.post('/admin/sessions/:id/close', ...requireManager, asyncHandler(async (
   const { method } = z.object({ method: z.enum(['CASH', 'UPI', 'CARD']) }).strict().parse(req.body ?? {});
   await sessions.closeSession({ type: 'MANAGER', id: req.staff.id, label: req.staff.name }, req.params.id, method);
   await publishSession(req.params.id);
+  res.json({ ok: true });
+}));
+
+router.delete('/admin/sessions/:id', ...requireManager, asyncHandler(async (req, res) => {
+  const s = await prisma.session.findUnique({ where: { id: req.params.id } });
+  if (!s) throw new HttpError(404, 'Session not found');
+  await prisma.$transaction(async (tx) => {
+    const roundWhere = s.bookingId ? { OR: [{ sessionId: s.id }, { bookingId: s.bookingId }] } : { sessionId: s.id };
+    const roundIds = (await tx.round.findMany({ where: roundWhere, select: { id: true } })).map((r) => r.id);
+    await tx.orderItem.deleteMany({ where: { OR: [{ sessionId: s.id }, ...(roundIds.length ? [{ roundId: { in: roundIds } }] : [])] } });
+    await tx.member.deleteMany({ where: { sessionId: s.id } });
+    await tx.auditLog.deleteMany({ where: { sessionId: s.id } });
+    await tx.round.deleteMany({ where: roundWhere });
+    await tx.session.delete({ where: { id: s.id } });
+    if (s.bookingId) await tx.booking.delete({ where: { id: s.bookingId } });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'SESSION_DELETED', data: { sessionId: s.id, tableId: s.tableId, status: s.status, paidTotal: s.paidTotal } });
+  });
+  await publishSession(s.id);
+  publishStaff();
   res.json({ ok: true });
 }));
 

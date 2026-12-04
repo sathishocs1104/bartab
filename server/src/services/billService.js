@@ -1,5 +1,6 @@
 import { prisma } from '../db.js';
 import { config } from '../config.js';
+import { getBillingSettings } from './billingSettings.js';
 import { HttpError } from '../errors.js';
 import { layoutOf, tableNames } from './layout.js';
 
@@ -21,7 +22,7 @@ export function totals(items) {
   return { confirmedTotal, confirmedCount, pendingTotal, pendingCount };
 }
 
-export function computeBill(items, approvedMemberCount, { partySize = null, sponsorPays = false, discountPercent = 0, billingSettings = null } = {}) {
+export function computeBill(items, approvedMemberCount, { partySize = null, sponsorPays = false, discountPercent = 0, billingSettings = null, upiId = null } = {}) {
   const t = totals(items);
   const settings = billingSettings || {};
   const subtotal = t.confirmedTotal;
@@ -39,8 +40,9 @@ export function computeBill(items, approvedMemberCount, { partySize = null, spon
   const perMember = sponsorPays ? null : Math.ceil(total / n); // a sponsor pays everything: no split
   const blockers = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED').length;
   const rupees = (total / 100).toFixed(2);
+  const activeUpiId = upiId || config.upiId;
   const upiUri =
-    `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent(config.upiName)}` +
+    `upi://pay?pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent(config.upiName)}` +
     `&am=${rupees}&cu=INR`;
   return { lines: consolidate(items), total, ...charges, itemCount: t.confirmedCount, memberCount: n, perMember, sponsorPays, partySize, blockers, upiUri, ...t };
 }
@@ -90,7 +92,8 @@ export async function buildPrintableBill(sessionId, db = prisma) {
   const s = await db.session.findUnique({ where: { id: sessionId }, include: { table: true, booking: true, items: { orderBy: { createdAt: 'asc' } }, members: true } });
   if (!s) throw new HttpError(404, 'Session not found');
   if (s.receiptSnapshot) return s.receiptSnapshot;
-  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays, discountPercent: s.discountPercent, billingSettings: s.billingSettings });
+  const { upiId } = await getBillingSettings(db);
+  const bill = computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays, discountPercent: s.discountPercent, billingSettings: s.billingSettings, upiId });
   const names = await tableNames(db);
   const waiters = await db.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { name: true } });
   return {

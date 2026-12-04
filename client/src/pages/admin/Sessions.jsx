@@ -39,6 +39,7 @@ export default function Sessions() {
   const [printId, setPrintId] = useState(null);
   const [escReason, setEscReason] = useState('');
   const [reset, setReset] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,9 +87,20 @@ export default function Sessions() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {rows?.map((s) => (
             <div key={s.id} className="glass rounded-4xl p-5 animate-rise">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div className="text-3xl font-black">{s.table}</div>
-                <span className={`chip ${TONE[s.status]}`}>{s.status}</span>
+                <div className="flex items-center gap-2">
+                  <span className={`chip ${TONE[s.status]}`}>{s.status}</span>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${s.table} session`}
+                    title="Delete test session"
+                    onClick={() => setDeleting(s)}
+                    className="grid h-8 w-8 place-items-center rounded-full border border-rose-500/25 bg-rose-500/10 text-sm font-bold text-rose-600 transition hover:bg-rose-500/20 dark:border-rose-400/35 dark:text-rose-300"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
               {(s.flags?.length > 0 || s.reports > 0) && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -176,6 +188,38 @@ export default function Sessions() {
         <p className="mb-3 text-sm text-content/80">The tab closes and the table becomes free. A reason is required.</p>
         <input className="input mb-4" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
         <button className="btn-danger" disabled={busy || !reason.trim()} onClick={doReset}>Reset session</button>
+      </Sheet>
+
+      <Sheet open={!!deleting} onClose={() => setDeleting(null)} title={deleting && `Delete ${deleting.table} session?`}>
+        <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-3 text-sm font-medium leading-relaxed text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+          <span aria-hidden="true" className="mt-0.5 shrink-0">⚠️</span>
+          <p>Warning: This permanently deletes this session, its orders, and its bill record. Only use this to remove test sessions.</p>
+        </div>
+        {deleting && (
+          <div className="mb-4 rounded-2xl border border-line/15 bg-tint/[0.04] p-3 text-sm text-content/80">
+            <div className="font-bold text-content">{deleting.table} · {deleting.status}</div>
+            <div>{deleting.customerName || 'Guest'}{deleting.customerPhone ? ` · ${deleting.customerPhone}` : ''} · {rupees(deleting.paidTotal ?? deleting.totals.confirmedTotal)}</div>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className="btn-ghost !rounded-full" disabled={busy} onClick={() => setDeleting(null)}>Cancel</button>
+          <button
+            type="button"
+            disabled={busy || !deleting}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await staffApi.del(`/admin/sessions/${deleting.id}`);
+                setDeleting(null);
+                load();
+              } catch (e) { setErr(e.message); }
+              setBusy(false);
+            }}
+            className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#DC2626] px-4 py-2 text-sm font-bold text-white shadow-[0_4px_12px_rgba(220,38,38,0.3)] transition-all hover:bg-[#B91C1C] active:scale-[0.98] disabled:opacity-45"
+          >
+            {busy ? 'Deleting…' : 'Delete permanently'}
+          </button>
+        </div>
       </Sheet>
       <ErrorToast message={err} onDone={() => setErr('')} />
     </div>
