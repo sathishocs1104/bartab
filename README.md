@@ -175,6 +175,9 @@ Set `BARTAB_TEST_DATABASE_URL` to use a separate test instance; the database nam
 ---
 
 ## Deploy
+
+AWS existing installation update: [Basic deploy and menu-seed replacement commands](DEPLOY.md).
+
 One host, one https origin (cookies, sockets and the waiter's camera scan all need it). The `Dockerfile` builds the client and Express serves client + API + Socket.io.
 
 1. Push to GitHub (`server/.env` is git-ignored).

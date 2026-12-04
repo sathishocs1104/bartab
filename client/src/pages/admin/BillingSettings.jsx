@@ -10,7 +10,7 @@ export default function BillingSettings() {
     catch(e) { setMessage(e.message); } finally { setBusy(false); }
   };
   return <div><PageHeader title="Billing settings" subtitle="Set taxes for new bills. Generated and paid bills keep their original rates." />
-    {form && <div className="glass max-w-xl space-y-5 rounded-3xl p-5">{[['gst','GST','Food and Soft Drinks. Split equally into CGST and SGST.'],['vat','VAT','Bar items only.']].map(([key,label,hint]) => <div key={key}>
+    {form && <div className="glass max-w-xl space-y-5 rounded-3xl p-5">{[['gst','GST','Food, Soft Drinks and Tobacco. Split equally into CGST and SGST.'],['vat','VAT','Bar items only.']].map(([key,label,hint]) => <div key={key}>
       <label className="flex items-center gap-3 text-lg font-bold"><input type="checkbox" checked={form[key+'Enabled']} onChange={e => setForm({...form,[key+'Enabled']:e.target.checked})} />Enable {label}</label>
       <p className="my-2 text-sm text-content/75">{hint}</p>
       <label>{label} rate (%)<input className="input mt-2" type="number" min="0" max="100" step="0.01" value={form[key+'Rate']} onChange={e => setForm({...form,[key+'Rate']:e.target.value})} /></label>

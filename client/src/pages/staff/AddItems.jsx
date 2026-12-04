@@ -137,7 +137,7 @@ export default function AddItems() {
   const selectPanel = (next) => {
     setView(next);
     if (next !== 'order') {
-      const type = next === 'food' ? 'FOOD' : next === 'beverages' ? 'BEVERAGES' : 'BAR';
+      const type = next === 'food' ? 'FOOD' : next === 'beverages' ? 'BEVERAGES' : next === 'tobacco' ? 'TOBACCO' : 'BAR';
       if (menuType !== type) { setMenuType(type); setOrigin(''); setCat(null); setQ(''); }
     }
   };
@@ -520,19 +520,19 @@ export default function AddItems() {
       )}
 
       <div className="waiter-menu-controls">
-      <div className="relative mb-4 grid grid-cols-3 rounded-2xl bg-tint/5 p-1" role="tablist" aria-label="Waiter menu types">
+      <div className="relative mb-4 grid grid-cols-4 rounded-2xl bg-tint/5 p-1" role="tablist" aria-label="Waiter menu types">
         {view !== 'order' && (
           <span
             aria-hidden="true"
-            className="theme-selected pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-xl transition-transform duration-300 ease-out"
-            style={{ transform: `translateX(${Math.max(0, ['bar', 'beverages', 'food'].indexOf(view)) * 100}%)` }}
+            className="theme-selected pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-xl transition-transform duration-300 ease-out"
+            style={{ transform: `translateX(${Math.max(0, ['bar', 'beverages', 'food', 'tobacco'].indexOf(view)) * 100}%)` }}
           />
         )}
-        {[['bar', '🍸 Bar'], ['beverages', '🥤 Soft Drinks'], ['food', '🍲 Food']].map(([v, label]) => (
+        {[['bar', '🍸 Bar'], ['beverages', '🥤 Soft Drinks'], ['food', '🍲 Food'], ['tobacco', 'Tobacco']].map(([v, label]) => (
           <button key={v} id={`waiter-tab-${v}`} role="tab" aria-selected={view === v} aria-controls={`waiter-panel-${v}`} tabIndex={view === v ? 0 : -1}
             onClick={() => selectPanel(v)} onKeyDown={(e) => {
-              const keys = ['bar', 'beverages', 'food'];
-              const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % 3] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + 2) % 3] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'food' : null;
+              const keys = ['bar', 'beverages', 'food', 'tobacco'];
+              const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % keys.length] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + keys.length - 1) % keys.length] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'tobacco' : null;
               if (next) { e.preventDefault(); selectPanel(next); document.getElementById(`waiter-tab-${next}`)?.focus(); }
             }}
             className={`relative z-10 min-h-[48px] min-w-0 rounded-xl px-2 text-sm font-bold transition-colors duration-200 active:scale-95 sm:text-base ${view === v ? 'text-white' : 'text-content/75 hover:text-content'}`}

@@ -57,7 +57,7 @@ export default function ManageMenu() {
     </PageHeader>
     {!categories.length && <p className="mb-4 rounded-2xl bg-tint/10 p-4">Start by adding a <Link to="/admin/categories" className="underline">category</Link>.</p>}
     <div className="mb-3 grid grid-cols-2 gap-3">
-      <Select ariaLabel="Menu type" value={typeFilter} onChange={(v) => { setTypeFilter(v); setFilter(''); setOriginFilter(''); }} options={[{ value: '', label: 'All Types' }, { value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }]} />
+      <Select ariaLabel="Menu type" value={typeFilter} onChange={(v) => { setTypeFilter(v); setFilter(''); setOriginFilter(''); }} options={[{ value: '', label: 'All Types' }, { value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }, { value: 'TOBACCO', label: 'Tobacco' }]} />
       <Select ariaLabel="Origin filter" value={originFilter} onChange={setOriginFilter} options={[{ value: '', label: 'All origins' }, { value: 'LOCAL', label: 'Local' }, { value: 'IMPORTED', label: 'Imported' }, { value: 'NOT_APPLICABLE', label: 'Not applicable' }]} />
     </div>
     <div className="mb-5 grid gap-3 md:grid-cols-3">
@@ -69,7 +69,7 @@ export default function ManageMenu() {
       {!groups.length && <p className="glass rounded-2xl p-6">No matching items.</p>}
       {groups.map((g) => <section key={JSON.stringify([g.category, g.name, g.origin])} className="glass rounded-3xl p-4">
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{g.name}</h2><p className="text-sm text-content/70">{{ BAR: 'Bar', FOOD: 'Food', BEVERAGES: 'Soft Drinks' }[g.type]} · {g.category}{g.origin !== 'NOT_APPLICABLE' && ` · ${g.origin === 'LOCAL' ? 'Local' : 'Imported'}`}{!availableCategory(g.category) && ' · Category off'}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{g.name}</h2><p className="text-sm text-content/70">{{ BAR: 'Bar', FOOD: 'Food', BEVERAGES: 'Soft Drinks', TOBACCO: 'Tobacco' }[g.type]} · {g.category}{g.origin !== 'NOT_APPLICABLE' && ` · ${g.origin === 'LOCAL' ? 'Local' : 'Imported'}`}{!availableCategory(g.category) && ' · Category off'}</p></div>
           <button className="btn-ghost !w-auto !text-sm" disabled={busy} onClick={() => open(g, true)}>＋ Size</button>
           {g.variants.length > 1 && <button className="btn-ghost !w-auto !text-sm" disabled={busy} onClick={() => run(() => staffApi.post('/admin/menu/availability', { ids: g.variants.map((m) => m.id), active: !g.variants.some((m) => m.active) }))}>{g.variants.some((m) => m.active) ? 'All sizes off' : 'All sizes on'}</button>}
         </div>
@@ -82,7 +82,7 @@ export default function ManageMenu() {
     </div>
     <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add item / serving size' : 'Edit serving'}>
       <div className="space-y-4">
-        <div><span className="mb-1 block">Type</span><Select ariaLabel="Item type" value={form.type} onChange={(v) => setForm((f) => ({ ...f, type: v, category: categories.find((c) => c.type === v)?.name || '', origin: 'NOT_APPLICABLE' }))} options={[{ value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }]} /></div>
+        <div><span className="mb-1 block">Type</span><Select ariaLabel="Item type" value={form.type} onChange={(v) => setForm((f) => ({ ...f, type: v, category: categories.find((c) => c.type === v)?.name || '', origin: 'NOT_APPLICABLE' }))} options={[{ value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }, { value: 'TOBACCO', label: 'Tobacco' }]} /></div>
         {form.type === 'BAR' && <div><span className="mb-1 block">Origin</span><Select ariaLabel="Item origin" value={form.origin} onChange={(v) => change('origin', v)} options={[{ value: 'LOCAL', label: 'Local' }, { value: 'IMPORTED', label: 'Imported' }, { value: 'NOT_APPLICABLE', label: 'Not applicable (mixed drinks / mixers)' }]} /></div>}
         <label className="block">Item / brand (required)<input className="input mt-1" placeholder="e.g. Blenders Pride" maxLength={60} value={form.name} onChange={(e) => change('name', e.target.value)} /></label>
         <div><span className="mb-1 block">Category</span><Select ariaLabel="Category" value={form.category} onChange={(v) => change('category', v)} options={categories.filter((c) => c.type === form.type).map((c) => ({ value: c.name, label: c.name + (c.active ? '' : ' (off)') }))} /></div>

@@ -14,7 +14,8 @@
     "db:fresh": "npm -w server run db:fresh",
     "db:backup": "npm -w server run db:backup",
     "db:menu:replace": "npm -w server run db:menu:replace",
-    "db:seed:food": "npm -w server run db:seed:food"
+    "db:seed:food": "npm -w server run db:seed:food",
+    "db:menu:add": "npm -w server run db:menu:add"
   },
   "devDependencies": {
     "concurrently": "^9.0.0"

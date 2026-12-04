@@ -46,6 +46,7 @@ enum MenuType {
   BAR
   FOOD
   BEVERAGES
+  TOBACCO
 }
 
 enum MenuOrigin {

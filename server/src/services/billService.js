@@ -27,7 +27,7 @@ export function computeBill(items, approvedMemberCount, { partySize = null, spon
   const subtotal = t.confirmedTotal;
   const discountAmount = Math.round(subtotal * discountPercent / 100);
   const bar = items.filter(i => i.status === 'CONFIRMED' && i.typeSnapshot === 'BAR').reduce((n,i) => n + i.priceSnapshot*i.qty, 0);
-  const gstBase = items.filter(i => i.status === 'CONFIRMED' && ['FOOD','BEVERAGES'].includes(i.typeSnapshot)).reduce((n,i) => n + i.priceSnapshot*i.qty, 0);
+  const gstBase = items.filter(i => i.status === 'CONFIRMED' && ['FOOD','BEVERAGES','TOBACCO'].includes(i.typeSnapshot)).reduce((n,i) => n + i.priceSnapshot*i.qty, 0);
   const discounted = base => base - Math.round(base * discountPercent / 100);
   const cgst = settings.gstEnabled ? Math.round(discounted(gstBase) * settings.gstRate / 200) : 0;
   const sgst = cgst;
