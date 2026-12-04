@@ -1,0 +1,91 @@
+{
+  "lines": [
+    {
+      "name": "Jameson · 30 ml",
+      "price": 34900,
+      "qty": 1,
+      "amount": 34900
+    },
+    {
+      "name": "Peri Peri Fruits · Plate",
+      "price": 32900,
+      "qty": 1,
+      "amount": 32900
+    },
+    {
+      "name": "Green Salad · Plate",
+      "price": 28900,
+      "qty": 1,
+      "amount": 28900
+    },
+    {
+      "name": "Antiquity · 30 ml",
+      "price": 24900,
+      "qty": 1,
+      "amount": 24900
+    }
+  ],
+  "total": 134300,
+  "subtotal": 121600,
+  "discountPercent": 5,
+  "discountAmount": 6080,
+  "cgst": 5284,
+  "sgst": 5284,
+  "vat": 8237,
+  "gstRate": 18,
+  "vatRate": 14.5,
+  "roundOff": -25,
+  "itemCount": 4,
+  "memberCount": 2,
+  "perMember": 67150,
+  "sponsorPays": false,
+  "partySize": 2,
+  "blockers": 0,
+  "upiUri": "upi://pay?pa=bartab%40upi&pn=Unwind&am=1343.00&cu=INR",
+  "confirmedTotal": 121600,
+  "confirmedCount": 4,
+  "pendingTotal": 0,
+  "pendingCount": 0,
+  "rounds": [
+    {
+      "id": "r1",
+      "n": 1,
+      "confirmedAt": "2026-12-04T11:29:51.724Z",
+      "lines": [
+        {
+          "name": "Antiquity · 30 ml",
+          "price": 24900,
+          "qty": 1,
+          "amount": 24900
+        },
+        {
+          "name": "Jameson · 30 ml",
+          "price": 34900,
+          "qty": 1,
+          "amount": 34900
+        },
+        {
+          "name": "Green Salad · Plate",
+          "price": 28900,
+          "qty": 1,
+          "amount": 28900
+        },
+        {
+          "name": "Peri Peri Fruits · Plate",
+          "price": 32900,
+          "qty": 1,
+          "amount": 32900
+        }
+      ],
+      "total": 121600
+    }
+  ],
+  "business": {
+    "name": "Unwind",
+    "address": "Chennai"
+  },
+  "billNo": "UW-DEMO-001",
+  "session": {
+    "status": "BILLING"
+  }
+}

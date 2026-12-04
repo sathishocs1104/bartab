@@ -6,6 +6,8 @@ export function rupees(paise) {
 
 export const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+export const menuTypeIcon = (type) => ({ BAR: '🍸', FOOD: '🍽️', BEVERAGES: '🥤', TOBACCO: '🚬' }[type] || '🍽️');
+
 export const CATEGORY_ICON = {
   Beer: '🍺', Beers: '🍺', Whisky: '🥃', Whiskey: '🥃', Brandy: '🥃', Rum: '🥃',
   Vodka: '🍸', Gin: '🍸', Cocktails: '🍹', Mocktails: '🥤', Shots: '🥂', Wine: '🍷',

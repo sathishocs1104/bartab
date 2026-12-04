@@ -1,0 +1,141 @@
+🍸
+Ravi
+WAITER
+🪑
+Tables
+APPEARANCE
+☀
+Light
+☾
+Dark
+🔑
+Change PIN
+🚪
+Logout
+←
+T1 · Seat 1, 2
+Arun
+••••••3210
+👥 2 guests
+
+0 pending · ₹1,216 confirmed
+
+BILLING
+Bill requested — adding items is locked.
+✓
+Collect payment & close
+🍸 Bar
+🥤 Soft Drinks
+🍲 Food
+Tobacco
+🍲 Domestic Whisky
+🍲 Single Malt Whisky
+🍲 Irish Whisky
+🍲 Premium Whisky
+🍲 Bourbon Whisky
+🍲 Domestic Brandy
+🍲 Domestic Rum
+🍲 Imported Brandy
+🍲 Domestic Vodka
+🍲 Imported Vodka
+🍸 Gin
+🍲 Tequila
+🍷 Wine
+🍲 Classic Cocktail
+🍲 Signature Cocktail
+🍲 Shooters
+🍲 Pitcher - Cocktail
+All
+Local
+Imported
+🍸
+Place Order
+🍲
+🍲
+Antiquity
+Local
+
+30 ml
+
+₹249
+
+−
+0
++
+
+750 ml
+
+₹4,980
+
+−
+0
++
+🍲
+Royal Challenge
+Local
+
+30 ml
+
+₹219
+
+−
+0
++
+
+750 ml
+
+₹4,380
+
+−
+0
++
+🍲
+Signature
+Local
+
+30 ml
+
+₹219
+
+−
+0
++
+
+750 ml
+
+₹4,380
+
+−
+0
++
+Collect payment
+Close ✕
+Subtotal
+₹1,216
+Discount 5%
+₹-60.80
+CGST 9%
+₹52.84
+SGST 9%
+₹52.84
+VAT 14.5%
+₹82.37
+Round off
+₹-0.25
+Grand Total
+₹1,343
+Discount for this bill (%)
+Apply discount
+Remove discount
+
+Enter 1–100%. Applies to this whole bill before tax.
+
+Amount due ₹1,343 (confirmed items only)
+
+📱 Show UPI QR for the customer
+
+How did the customer pay?
+
+💵 Cash
+📱 UPI
+💳 Card

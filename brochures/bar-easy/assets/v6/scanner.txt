@@ -1,0 +1,124 @@
+🍸
+Ravi
+WAITER
+🪑
+Tables
+APPEARANCE
+☀
+Light
+☾
+Dark
+🔑
+Change PIN
+🚪
+Logout
+←
+T1 · Seat 1, 2
+Arun
+••••••3210
+👥 2 guests
+
+0 pending · ₹1,216 confirmed
+
+Generate Bill
+🍸 Bar
+🥤 Soft Drinks
+🍲 Food
+Tobacco
+🍲 Domestic Whisky
+🍲 Single Malt Whisky
+🍲 Irish Whisky
+🍲 Premium Whisky
+🍲 Bourbon Whisky
+🍲 Domestic Brandy
+🍲 Domestic Rum
+🍲 Imported Brandy
+🍲 Domestic Vodka
+🍲 Imported Vodka
+🍸 Gin
+🍲 Tequila
+🍷 Wine
+🍲 Classic Cocktail
+🍲 Signature Cocktail
+🍲 Shooters
+🍲 Pitcher - Cocktail
+All
+Local
+Imported
+🍸
+Place Order
+🍲
+🍲
+Antiquity
+Local
+
+30 ml
+
+₹249
+
+−
+0
++
+
+750 ml
+
+₹4,980
+
+−
+0
++
+🍲
+Royal Challenge
+Local
+
+30 ml
+
+₹219
+
+−
+0
++
+
+750 ml
+
+₹4,380
+
+−
+0
++
+🍲
+Signature
+Local
+
+30 ml
+
+₹219
+
+−
+0
++
+
+750 ml
+
+₹4,380
+
+−
+0
++
+Verify Customer
+R1
+›
+Scan customer · Round 1
+Close ✕
+
+T1 · Seat 1, 2
+
+Arun
+
+Scan the QR on the customer's phone, or type the 6-digit code shown there. The customer’s page shows it once every item is confirmed or rejected.
+
+LIVE QR SCAN
+CUSTOMER 6-DIGIT CODE
+0/6
+✓
+Verify Customer

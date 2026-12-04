@@ -1,0 +1,129 @@
+🍸
+Manager
+MANAGER
+📊
+Dashboard
+🧑‍🍳
+Waiters
+🪑
+Tables
+🥘
+Menu
+🧾
+Sessions
+⚙️
+Billing settings
+🔍
+Audit
+APPEARANCE
+☀
+Light
+☾
+Dark
+🔑
+Change PIN
+🚪
+Logout
+Bar dashboard
+
+Collections, waiter performance and live work. All dates use India time.
+
+Refresh
+Today
+Yesterday
+This week
+This month
+Date range
+Waiter
+All waiters
+▾
+
+03-12-2026 — 03-12-2026 · Collections filtered by payment collector; live work by seating/order waiter.
+
+Collected sales
+
+₹86,400
+
+Cash / UPI / Card bills closed in this period
+
+Paid bills
+
+36
+
+Excludes escaped and force-reset tabs
+
+Average bill
+
+₹2,400
+
+Collected sales ÷ paid bills
+
+Customers served
+
+112
+
+Recorded headcount on paid bills · 0 bills without headcount
+
+Unpaid / escaped
+
+₹0
+
+Confirmed amount left unpaid in this period
+
+Open tab amount · live
+
+₹12,480
+
+8 open tabs · 6 occupied tables now
+
+Collected sales trend
+
+Tap a bar for amount and bill count.
+
++20% vs previous period
+
+Previous: ₹72,000 · equal days, same elapsed time
+
+12:00
+13:00
+14:00
+15:00
+16:00
+17:00
+18:00
+19:00
+20:00
+21:00
+22:00
+23:00
+
+Amounts are based on recorded payment time.
+
+Payment split
+UPI · 20 bills
+₹48,000
+CARD · 10 bills
+₹24,000
+CASH · 6 bills
+₹14,400
+Open session history
+Unavailable menu · live
+Manage stock
+
+0 servings unavailable across the bar
+
+All menu servings are available.
+
+Needs attention · live now
+
+Includes current tabs from earlier days. Multiple actions can belong to the same table.
+
+No pending actions.
+
+Waiter performance
+
+Sessions handled started in this period and can involve multiple waiters. Collections count each paid bill once, under its collector.
+
+Waiter	Sessions handled	Bills collected	Collection	Average bill
+Ravi	20	20	₹48,000	₹2,400
+Priya	16	16	₹38,400	₹2,400

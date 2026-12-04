@@ -1,0 +1,76 @@
+🍸
+Ravi
+WAITER
+🪑
+Tables
+APPEARANCE
+☀
+Light
+☾
+Dark
+🔑
+Change PIN
+🚪
+Logout
+Tables
+
+Seat guests and take their order.
+
+T1
+2 free
+SEATS
+1
+2
+3
+4
+Seat 1, 2 · Arun
+● Open
+◷
+Live · 0h 12m
+4 confirmed
+＋ Seat guests
+T2
+2 free
+SEATS
+1
+2
+3
+4
+Seat 1, 2 · Priya
+🧾 Bill requested
+◷
+Live · 0h 12m
+4 confirmed
+＋ Seat guests
+T3
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T4
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T5
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T6
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests

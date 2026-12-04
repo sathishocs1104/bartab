@@ -20,44 +20,45 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
   const voided = shown === 'VOIDED';
 
   return (
-    <div className={`glass rounded-3xl border p-4 animate-rise ${FRAME[shown]}`}>
-      <div className="item-summary flex items-start gap-3">
-        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-tint/[0.07] text-3xl">{iconFor(item.name)}</div>
-        <div className="min-w-0 flex-1">
-          <div className={`break-words text-lg font-bold leading-snug ${voided ? 'line-through' : ''}`}>{item.name}</div>
-          <div className="item-quantity-price mt-2 text-2xl font-black leading-tight sm:text-3xl">{item.qty} × {rupees(item.price)}</div>
-          <div className="text-xs text-content/75">{timeOf(item.createdAt)} · {t('byWaiter')} {item.waiter}</div>
+    <div className={`glass rounded-3xl border p-3 animate-rise ${FRAME[shown]}`}>
+      <div className="customer-item-summary">
+        <div className="min-w-0">
+          <div className="flex items-start gap-2">
+            <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-tint/[0.07] text-3xl">{iconFor(item.name)}</span>
+            <div className={`min-w-0 break-words text-lg font-bold leading-snug ${voided ? 'line-through' : ''}`}>{item.name}</div>
+          </div>
+          <div className="item-quantity-price mt-1 text-2xl font-black leading-tight sm:text-3xl">{item.qty} × {rupees(item.price)}</div>
+          <div className="mt-1 break-words text-xs text-content/75">{timeOf(item.createdAt)} · {t('byWaiter')} {item.waiter}</div>
         </div>
-        <div className="item-amount min-w-0 text-right">
+        <div className="min-w-0 text-right">
           <div className="break-words text-xl font-extrabold">{rupees(item.price * item.qty)}</div>
-          <div className="mt-1"><StatusBadge status={shown} /></div>
+          <div className={`mt-1 ${shown === 'PENDING' ? '[&>.chip]:text-[11px] [&>.chip]:px-2 [&>.chip]:py-0.5' : ''}`}><StatusBadge status={shown} /></div>
+          {item.status === 'PENDING' && !queued && (
+            <div className="mt-2 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                className="grid h-9 w-9 place-items-center rounded-full border border-rose-300/45 bg-rose-500/10 text-sm font-semibold text-content/65 transition-all hover:bg-rose-500/20 hover:text-rose-600 active:scale-90 [[data-theme='dark']_&]:border-rose-400/30 [[data-theme='dark']_&]:text-content/70 [[data-theme='dark']_&]:hover:text-rose-300"
+                aria-label={`${t('dispute')} ${item.name}`}
+                title={t('dispute')}
+                onClick={() => setRejectOpen(true)}
+              >
+                <span aria-hidden="true">✕</span>
+              </button>
+              <button
+                type="button"
+                className="grid h-[52px] w-[52px] place-items-center rounded-full bg-[#14532D] text-xl font-bold text-white shadow-[0_6px_16px_rgba(20,83,45,0.35)] transition-all hover:bg-[#166534] active:scale-90"
+                aria-label={`${t('confirm')} ${item.name}`}
+                title={t('confirm')}
+                onClick={onConfirm}
+              >
+                <span aria-hidden="true">✓</span>
+              </button>
+            </div>
+          )}
+
         </div>
       </div>
-
-      {item.waiterNote && <div className="mt-3 rounded-xl bg-tint/[0.06] px-3 py-2 text-sm text-content/90">📝 {item.waiterNote}</div>}
-
-      {item.status === 'PENDING' && !queued && (
-        <div className="mt-3 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            className="grid h-9 w-9 place-items-center rounded-full border border-rose-300/45 bg-rose-500/10 text-sm font-semibold text-content/65 transition-all hover:bg-rose-500/20 hover:text-rose-600 active:scale-90 [[data-theme='dark']_&]:border-rose-400/30 [[data-theme='dark']_&]:text-content/70 [[data-theme='dark']_&]:hover:text-rose-300"
-            aria-label={`${t('dispute')} ${item.name}`}
-            title={t('dispute')}
-            onClick={() => setRejectOpen(true)}
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
-          <button
-            type="button"
-            className="grid h-[52px] w-[52px] place-items-center rounded-full bg-[#14532D] text-xl font-bold text-white shadow-[0_6px_16px_rgba(20,83,45,0.35)] transition-all hover:bg-[#166534] active:scale-90"
-            aria-label={`${t('confirm')} ${item.name}`}
-            title={t('confirm')}
-            onClick={onConfirm}
-          >
-            <span aria-hidden="true">✓</span>
-          </button>
-        </div>
-      )}
+      {item.waiterNote && <div className="mt-2 rounded-xl bg-tint/[0.06] px-3 py-2 text-sm text-content/90">📝 {item.waiterNote}</div>}
 
       <Sheet open={rejectOpen && item.status === 'PENDING' && !queued} onClose={() => setRejectOpen(false)} title={t('rejectTitle')}>
         <p className="font-bold">{item.name}</p>

@@ -128,7 +128,7 @@ export default function Tables() {
         {seating && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <input className="input min-w-0 flex-1 !min-h-[44px] !px-3 !text-base" inputMode="numeric" aria-label="Party size" placeholder="Guests (optional)" value={partySize} onChange={(e) => setPartySize(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+              <input className="input min-w-0 flex-1 !min-h-[44px] !px-3 !text-base" inputMode="numeric" aria-label="Party size" placeholder="No.Guests (optional)" value={partySize} onChange={(e) => setPartySize(e.target.value.replace(/\D/g, '').slice(0, 3))} />
               <button className="btn-ghost !w-auto shrink-0 !min-h-[44px] !px-3 !py-2 !text-sm" disabled={!partySize} onClick={() => autoPick(Number(partySize))}>Auto-pick</button>
             </div>
 

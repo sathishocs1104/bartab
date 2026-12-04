@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../../lib/api.js';
-import { categoryIcon, iconFor, layoutLabel, rupees, timeOf } from '../../lib/format.js';
+import { menuTypeIcon, iconFor, layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive, useStaff } from '../../components/StaffContext.jsx';
 import { ErrorToast, Sheet, StatusBadge } from '../../components/ui.jsx';
 import BookingTimer from '../../components/BookingTimer.jsx';
@@ -21,7 +21,6 @@ export default function AddItems() {
   const [q, setQ] = useState('');
   const [view, setView] = useState('bar'); // Bar | Food | Order on every screen size
   const [menuType, setMenuType] = useState('BAR');
-  const [origin, setOrigin] = useState('');
   const quantityInFlight = useRef(new Set());
   const [pendingVariants, setPendingVariants] = useState({});
   const [qrToken, setQrToken] = useState(null);
@@ -55,9 +54,18 @@ export default function AddItems() {
     }
   }, [data, qrToken, qrJoin]);
 
-  const filteredMenu = useMemo(() => menu.filter((m) => m.type === menuType && (!origin || m.origin === origin)), [menu, menuType, origin]);
+  const filteredMenu = useMemo(() => menu.filter((m) => m.type === menuType), [menu, menuType]);
   const cats = useMemo(() => [...new Set(filteredMenu.map((m) => m.category))], [filteredMenu]);
-  const activeCat = cats.includes(cat) ? cat : cats[0];
+  const barCategoryGroups = useMemo(() => {
+    const imported = cats.filter(category => {
+      const items = menu.filter(item => item.type === 'BAR' && item.category === category);
+      return /\bimported\b/i.test(category) || (items.length > 0 && items.every(item => item.origin === 'IMPORTED'));
+    });
+    // /menu is already ordered by the manager's category sortOrder (then name).
+    // Partition without re-sorting so both sections retain that configured order.
+    return [cats.filter(category => !imported.includes(category)), imported];
+  }, [cats, menu]);
+  const activeCat = cats.includes(cat) ? cat : menuType === 'BAR' ? barCategoryGroups.flat()[0] : cats[0];
   const menuMotion = usePanelMotion(activeCat);
   const viewMotion = usePanelMotion(view);
   const products = useMemo(() => {
@@ -156,20 +164,30 @@ export default function AddItems() {
     setView(next);
     if (next !== 'order') {
       const type = next === 'food' ? 'FOOD' : next === 'beverages' ? 'BEVERAGES' : next === 'tobacco' ? 'TOBACCO' : 'BAR';
-      if (menuType !== type) { setMenuType(type); setOrigin(''); setCat(null); setQ(''); }
+      if (menuType !== type) { setMenuType(type); setCat(null); setQ(''); }
     }
   };
 
   const MenuControls = (
     <div>
-      <div className="category-rail -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+      {menuType === 'BAR' ? <div className="bar-category-panel" aria-label="Bar categories">
+        {barCategoryGroups.map((categories, index) => categories.length > 0 && (
+          <div key={index} role="group" aria-label={index ? 'Imported categories' : 'Domestic and other bar categories'} className="bar-category-group">
+            <p className="bar-category-heading">{index ? 'Imported' : 'Local'}<span>{categories.length}</span></p>
+            <div className={`bar-category-grid ${categories.length > 8 ? 'category-two-rows' : ''}`} role="region" aria-label={index ? 'Scroll imported categories' : 'Scroll local categories'} tabIndex={0} style={categories.length > 8 ? { '--category-columns': Math.ceil(categories.length / 2) } : undefined}>
+              {categories.map(category => <button key={category} type="button" aria-pressed={category === activeCat} onClick={(event) => { setCat(category); revealCategory(event.currentTarget); }} className="bar-category-button">
+                <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="shrink-0">{menuTypeIcon(menuType)}</span><span>{category}</span></span>
+              </button>)}
+            </div>
+          </div>
+        ))}
+      </div> : <div className={`category-rail -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden ${cats.length > 8 ? 'category-two-rows' : ''}`} style={cats.length > 8 ? { '--category-columns': Math.ceil(cats.length / 2) } : undefined}>
         {cats.map((c) => (
-          <button key={c} aria-pressed={c === activeCat} onClick={(e) => { setCat(c); revealCategory(e.currentTarget); }} className={`chip min-h-[48px] shrink-0 px-5 text-base ${c === activeCat ? 'menu-category-active' : 'border-line/10 bg-tint/5 text-content/90'}`}>
-            {categoryIcon(c)} {c}
+          <button key={c} type="button" aria-pressed={c === activeCat} onClick={(e) => { setCat(c); revealCategory(e.currentTarget); }} className="bar-category-button">
+            <span aria-hidden="true">{menuTypeIcon(menuType)}</span> {c}
           </button>
         ))}
-      </div>
-      {menuType === 'BAR' && <div className="mb-3 flex flex-wrap gap-2">{[['', 'All'], ['LOCAL', 'Local'], ['IMPORTED', 'Imported']].map(([value, label]) => <button key={value} className={`chip min-h-[44px] px-4 ${origin === value ? 'border-accent bg-accent/10' : 'border-line/15'}`} aria-pressed={origin === value} onClick={() => { setOrigin(value); setCat(null); }}>{label}</button>)}</div>}
+      </div>}
       <div className="mb-3 flex items-center gap-2.5">
         <input className="input min-w-0 flex-1 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button
@@ -212,7 +230,7 @@ export default function AddItems() {
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="menu-product-icon relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-2xl shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
                     <span className={itemTotalQty > 0 && menuType === 'BAR' ? 'inline-block animate-beer-fizz' : 'inline-block'}>
-                      {iconFor(m.name, m.category)}
+                      {menuTypeIcon(m.type)}
                     </span>
                     {itemTotalQty > 0 && menuType === 'BAR' && (
                       <>
@@ -537,7 +555,7 @@ export default function AddItems() {
         </div>
       )}
 
-      <div className="waiter-menu-controls">
+      <div className={`waiter-menu-controls ${menuType === 'BAR' ? 'bar-multirow-controls' : ''}`}>
       <div className="relative mb-4 grid grid-cols-4 rounded-2xl bg-tint/5 p-1" role="tablist" aria-label="Waiter menu types">
         {view !== 'order' && (
           <span
@@ -546,7 +564,7 @@ export default function AddItems() {
             style={{ transform: `translateX(${Math.max(0, ['bar', 'beverages', 'food', 'tobacco'].indexOf(view)) * 100}%)` }}
           />
         )}
-        {[['bar', '🍸 Bar'], ['beverages', '🥤 Soft Drinks'], ['food', '🍲 Food'], ['tobacco', 'Tobacco']].map(([v, label]) => (
+        {[['bar', '🍸 Bar'], ['beverages', '🥤 Soft Drinks'], ['food', '🍽️ Food'], ['tobacco', '🚬 Tobacco']].map(([v, label]) => (
           <button key={v} id={`waiter-tab-${v}`} role="tab" aria-selected={view === v} aria-controls={`waiter-panel-${v}`} tabIndex={view === v ? 0 : -1}
             onClick={() => selectPanel(v)} onKeyDown={(e) => {
               const keys = ['bar', 'beverages', 'food', 'tobacco'];
