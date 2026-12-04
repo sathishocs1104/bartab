@@ -89,6 +89,7 @@ export default function AddItems() {
   const draft = data?.draft;
   const quantities = (draft?.items || []).reduce((counts, item) => ({ ...counts, [item.menuItemId]: (counts[item.menuItemId] || 0) + item.qty }), {});
   const draftTotal = draft ? draft.items.reduce((n, i) => n + i.price * i.qty, 0) : 0;
+  const draftCount = draft ? draft.items.reduce((n, i) => n + i.qty, 0) : 0;
 
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (e) { setErr(e.message); } setBusy(false); };
 
@@ -254,8 +255,8 @@ export default function AddItems() {
             {draft?.items?.length > 0 ? `Place Order · ${rupees(draftTotal)}` : 'Place Order'}
           </span>
           <span className="flex items-center gap-2" aria-hidden="true">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.12] text-sm font-bold">
-              {draft?.items?.length > 0 ? draft.items.length : '🍲'}
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.12] text-sm font-bold tabular-nums">
+              {draftCount > 0 ? draftCount : '🍲'}
             </span>
             <svg className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="m9 18 6-6-6-6" />
@@ -330,7 +331,7 @@ export default function AddItems() {
                     >
                       <div className="mb-1.5 flex items-baseline justify-between gap-2">
                         <p className="break-words text-xs font-bold text-content leading-tight">{v.size || 'Standard serving'}</p>
-                        <p className="shrink-0 text-xs font-extrabold text-indigo-600 dark:text-sky-300">{rupees(v.price)}</p>
+                        <p className="shrink-0 text-[15px] font-extrabold tabular-nums text-[#1D4ED8] [[data-theme='dark']_&]:text-sky-300">{rupees(v.price)}</p>
                       </div>
                       <div className="flex items-center justify-between gap-1.5">
                         <button
@@ -533,8 +534,8 @@ export default function AddItems() {
               ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed`
               : data?.sent?.length
                 ? 'QR sent · Waiting for customer scan'
-                : draft?.items?.length
-                  ? `${draft.items.reduce((n, i) => n + i.qty, 0)} in draft (${rupees(draftTotal)}) · Ready to place order`
+                : draftCount > 0
+                  ? `${draftCount} in draft (${rupees(draftTotal)}) · Ready to place order`
                   : 'Seated · Ready to take order'}
           </p>
           {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}

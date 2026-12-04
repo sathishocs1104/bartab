@@ -379,9 +379,9 @@ h1 { font-weight: 700; }
 .bar-category-group + .bar-category-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgb(var(--line-rgb) / .12); }
 .bar-category-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: rgb(var(--content-rgb) / .78); }
 .bar-category-heading span { display: grid; place-items: center; min-width: 20px; height: 18px; padding-inline: 5px; border-radius: 6px; background: rgb(var(--tint-rgb) / .12); color: rgb(var(--content-rgb) / .85); font-size: 10px; letter-spacing: 0; }
-.bar-category-grid { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow-x: auto; padding: 2px; scroll-padding-inline: 12px; scroll-behavior: smooth; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; -ms-overflow-style: none; }
+.bar-category-grid { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow-x: auto; padding: 2px 24px 2px 2px; scroll-padding-inline: 12px; scroll-behavior: smooth; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; -ms-overflow-style: none; -webkit-mask-image: linear-gradient(to right, black 90%, transparent 100%); mask-image: linear-gradient(to right, black 90%, transparent 100%); }
 .bar-category-grid::-webkit-scrollbar { display: none; }
-.category-rail { scroll-behavior: smooth; }
+.category-rail { scroll-behavior: smooth; -webkit-mask-image: linear-gradient(to right, black 90%, transparent 100%); mask-image: linear-gradient(to right, black 90%, transparent 100%); }
 @media (prefers-reduced-motion: reduce) { .bar-category-grid, .category-rail { scroll-behavior: auto; } }
 .bar-category-grid:focus-visible { outline: 2px solid #0284c7; outline-offset: 3px; border-radius: 8px; }
 .bar-category-button { flex: 0 0 auto; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; max-width: 100%; padding: 6px 12px; border: 1.5px solid #cbd5e1; border-radius: 999px; background: #ffffff; color: #1e293b; box-shadow: 0 1px 2px rgb(15 23 42 / .05); text-align: left; font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; transition: background-color 160ms, border-color 160ms, color 160ms, box-shadow 160ms; }
