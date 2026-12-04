@@ -128,9 +128,10 @@ export default function AddItems() {
   const [discount, setDiscount] = useState('');
   const [payBill, setPayBill] = useState(null); // printable bill, loaded when the payment sheet opens (amount + UPI QR)
   const [showQr, setShowQr] = useState(false);
+  const [payMethod, setPayMethod] = useState('UPI');
   const [printId, setPrintId] = useState(null); // session whose bill is being printed
   const [paidNote, setPaidNote] = useState(false); // true right after payment was recorded -> offer the receipt
-  useEffect(() => { if (paying && tab) { setPayBill(null); setDiscount(''); setShowQr(false); staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(setPayBill).catch(e => setErr(e.message)); } }, [paying]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (paying && tab) { setPayBill(null); setDiscount(''); setShowQr(false); setPayMethod('UPI'); staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(setPayBill).catch(e => setErr(e.message)); } }, [paying]); // eslint-disable-line react-hooks/exhaustive-deps
   const [escaping, setEscaping] = useState(false);
   const [escReason, setEscReason] = useState('');
   // Open each newly ready round directly; closing deliberately does not reopen it on live updates.
@@ -750,26 +751,141 @@ export default function AddItems() {
       </Sheet>
 
       <Sheet open={paying} onClose={() => setPaying(false)} title="Collect payment">
-        <BillCharges bill={payBill} />
-        <div className="mb-4 rounded-2xl border border-line/20 p-3">
-          <label>Discount for this bill (%)<input className="input mt-2" type="text" inputMode="decimal" placeholder="1–100" value={discount} onChange={e => { const value = e.target.value; if (value === '' || (/^\d{1,3}(\.\d{0,2})?$/.test(value) && Number(value) >= 1 && Number(value) <= 100)) setDiscount(value); }} /></label>
-          <button className="btn-green confirm-customer-button mt-2" disabled={busy || !payBill || discount === '' || !Number.isFinite(Number(discount)) || Number(discount) < 1 || Number(discount) > 100} onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: Number(discount) }); setPayBill(bill); setDiscount(''); setShowQr(false); })}>Apply discount</button>
-          {payBill?.discountPercent > 0 && <button className="btn-ghost mt-2" disabled={busy} onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: 0 }); setPayBill(bill); setDiscount(''); setShowQr(false); })}>Remove discount</button>}
-          <p className="mt-2 text-xs text-content/70">Enter 1–100%. Applies to this whole bill before tax.</p>
-        </div>
-        <p className="mb-3 text-content/80">Amount due <b className="text-xl text-content">{payBill ? rupees(payBill.total) : tab && rupees(tab.totals.confirmedTotal)}</b> <span className="text-sm">(confirmed items only)</span></p>
-        {payBill?.upiUri && (
-          <div className="mb-3">
-            <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => setShowQr((v) => !v)}>{showQr ? 'Hide UPI QR' : '📱 Show UPI QR for the customer'}</button>
-            {showQr && <div className="mt-3 text-center"><UpiQr uri={payBill.upiUri} /><p className="mt-2 text-xs text-content/75">Customer scans this with their UPI app. Confirm in your bank app, then record it below.</p></div>}
+        <BillCharges bill={payBill} card />
+        <div className="mb-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label htmlFor="bill-discount-input" className="text-sm font-semibold text-content">Discount (%)</label>
+            <div className="flex items-center gap-1.5">
+              {['5', '10', '15'].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => setDiscount(pct)}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    discount === pct
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200'
+                      : 'border-line/20 bg-white/80 text-content/80 hover:border-line/40 dark:bg-white/[0.06] dark:border-white/15'
+                  }`}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
           </div>
-        )}
-        <p className="mb-2 text-sm font-semibold text-content/80">How did the customer pay?</p>
-        <div className="grid gap-3">
-          {[['CASH', '💵 Cash'], ['UPI', '📱 UPI'], ['CARD', '💳 Card']].map(([m, label]) => (
-            <button key={m} className="btn-ghost" disabled={busy || !payBill || discount !== ''} onClick={() => closeTab(m)}>{label}</button>
-          ))}
+          <div className="flex items-center gap-2 rounded-full border border-line/20 bg-white/80 p-1.5 pl-4 transition-colors focus-within:border-indigo-500 dark:border-white/15 dark:bg-white/[0.05]">
+            <input
+              id="bill-discount-input"
+              className="min-w-0 flex-1 bg-transparent text-sm text-content outline-none placeholder:text-content/50"
+              type="text"
+              inputMode="decimal"
+              placeholder="Enter %"
+              value={discount}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === '' || (/^\d{1,3}(\.\d{0,2})?$/.test(value) && Number(value) >= 1 && Number(value) <= 100)) setDiscount(value);
+              }}
+            />
+            <button
+              type="button"
+              disabled={busy || !payBill || discount === '' || !Number.isFinite(Number(discount)) || Number(discount) < 1 || Number(discount) > 100}
+              onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: Number(discount) }); setPayBill(bill); setDiscount(''); setShowQr(false); })}
+              className="shrink-0 rounded-full bg-indigo-600 px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Apply
+            </button>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
+            <p className="text-xs text-content/65">Applied before tax</p>
+            {payBill?.discountPercent > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: 0 }); setPayBill(bill); setDiscount(''); setShowQr(false); })}
+                className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300"
+              >
+                Remove discount ({payBill.discountPercent}%)
+              </button>
+            )}
+          </div>
         </div>
+
+        <div className="mb-4 rounded-2xl border border-indigo-200/70 bg-indigo-50/60 p-3.5 dark:border-indigo-400/25 dark:bg-indigo-500/10">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-content">Amount due</p>
+              <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300">
+                {payBill ? rupees(payBill.total) : tab && rupees(tab.totals.confirmedTotal)}
+              </p>
+              <p className="mt-0.5 text-xs text-content/65">Confirmed items only</p>
+            </div>
+            {payBill?.upiUri && (
+              <button
+                type="button"
+                onClick={() => setShowQr((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-line/20 bg-white px-3.5 py-2.5 text-xs font-bold text-content shadow-sm transition hover:bg-tint/5 active:scale-[0.98] dark:border-white/15 dark:bg-white/10 dark:hover:bg-white/15"
+              >
+                <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="5" height="5" x="3" y="3" rx="1" />
+                  <rect width="5" height="5" x="16" y="3" rx="1" />
+                  <rect width="5" height="5" x="3" y="16" rx="1" />
+                  <path d="M21 16h-3a2 2 0 0 0-2 2v3" />
+                  <path d="M21 21v.01" />
+                  <path d="M12 7v3a2 2 0 0 1-2 2H7" />
+                  <path d="M3 12h.01" />
+                  <path d="M12 3h.01" />
+                  <path d="M12 16v.01" />
+                  <path d="M16 12h1" />
+                  <path d="M21 12v.01" />
+                  <path d="M12 21v-1" />
+                </svg>
+                {showQr ? 'Hide QR' : 'Show QR'}
+              </button>
+            )}
+          </div>
+          {showQr && payBill?.upiUri && (
+            <div className="mt-3 border-t border-indigo-200/60 pt-3 text-center dark:border-indigo-400/20">
+              <UpiQr uri={payBill.upiUri} />
+              <p className="mt-2 text-xs text-content/75">Customer scans this with their UPI app. Confirm in your bank app, then record it below.</p>
+            </div>
+          )}
+        </div>
+
+        <p className="mb-2 text-sm font-semibold text-content/80">Select payment method</p>
+        <div className="mb-4 grid grid-cols-3 gap-2.5">
+          {[['CASH', '💵', 'Cash'], ['UPI', '📱', 'UPI'], ['CARD', '💳', 'Card']].map(([m, icon, label]) => {
+            const selected = payMethod === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setPayMethod(m)}
+                className={`relative flex flex-col items-center justify-center gap-1.5 rounded-2xl border py-3.5 transition-all ${
+                  selected
+                    ? 'border-2 border-indigo-600 bg-indigo-50/80 text-indigo-900 shadow-sm dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-white'
+                    : 'border-line/20 bg-white/80 text-content/85 hover:border-line/40 dark:border-white/15 dark:bg-white/[0.04]'
+                }`}
+              >
+                {selected && (
+                  <span aria-hidden="true" className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-indigo-600 text-[10px] font-bold text-white dark:bg-indigo-400 dark:text-slate-950">
+                    ✓
+                  </span>
+                )}
+                <span className="text-2xl" aria-hidden="true">{icon}</span>
+                <span className="text-xs font-bold">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          disabled={busy || !payBill || discount !== '' || !payMethod}
+          onClick={() => closeTab(payMethod)}
+          className="inline-flex w-full items-center justify-center rounded-full bg-[#14532D] px-6 py-3.5 text-sm font-bold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          Confirm Payment · {payBill ? rupees(payBill.total) : tab ? rupees(tab.totals.confirmedTotal) : ''}
+        </button>
       </Sheet>
 
       <PrintBill
