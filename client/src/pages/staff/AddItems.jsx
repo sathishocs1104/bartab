@@ -268,80 +268,82 @@ export default function AddItems() {
 
   const MenuPane = (
     <div>
-      <div ref={menuMotion} className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+      <div ref={menuMotion} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => {
           const itemTotalQty = m.variants.reduce((sum, v) => sum + (quantities[v.id] || 0), 0);
           return (
             <section
               key={m.id}
-              className={`glass group relative min-w-0 overflow-hidden rounded-3xl p-3.5 sm:p-4 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-xl ${
-                itemTotalQty > 0 ? 'ring-2 ring-violet-500/50 shadow-lg shadow-violet-500/10' : ''
+              className={`glass group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-3 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg ${
+                itemTotalQty > 0 ? 'ring-2 ring-violet-500/50 shadow-md shadow-violet-500/10' : ''
               }`}
             >
-              <div className="mb-3 flex items-start justify-between gap-2.5">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="menu-product-icon relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-2xl shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
-                    <span className={itemTotalQty > 0 && menuType === 'BAR' ? 'inline-block animate-beer-fizz' : 'inline-block'}>
-                      {menuTypeIcon(m.type)}
-                    </span>
-                    {itemTotalQty > 0 && menuType === 'BAR' && (
-                      <>
-                        <span className="animate-bubble-1 pointer-events-none absolute -top-0.5 left-2.5 h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_4px_rgba(252,211,77,0.9)]" />
-                        <span className="animate-bubble-2 pointer-events-none absolute top-0 right-2.5 h-1 w-1 rounded-full bg-white/90" />
-                      </>
-                    )}
-                    {itemTotalQty > 0 && menuType === 'FOOD' && (
-                      <>
-                        <span className="animate-steam-1 pointer-events-none absolute -top-0.5 left-3 h-2.5 w-1 rounded-full bg-white/75 blur-[1px]" />
-                        <span className="animate-steam-2 pointer-events-none absolute -top-0.5 right-3 h-2.5 w-1 rounded-full bg-white/75 blur-[1px]" />
-                      </>
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="break-words text-base font-extrabold tracking-tight text-content leading-snug">{m.name}</h3>
-                    {m.origin !== 'NOT_APPLICABLE' && (
-                      <span className={`mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide ${m.origin === 'LOCAL' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-sky-500/15 text-sky-600 dark:text-sky-300'}`}>
-                        {m.origin === 'LOCAL' ? 'Local' : 'Imported'}
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="menu-product-icon relative grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
+                      <span className={itemTotalQty > 0 && menuType === 'BAR' ? 'inline-block animate-beer-fizz' : 'inline-block'}>
+                        {menuTypeIcon(m.type)}
                       </span>
-                    )}
+                      {itemTotalQty > 0 && menuType === 'BAR' && (
+                        <>
+                          <span className="animate-bubble-1 pointer-events-none absolute -top-0.5 left-2 h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_4px_rgba(252,211,77,0.9)]" />
+                          <span className="animate-bubble-2 pointer-events-none absolute top-0 right-2 h-1 w-1 rounded-full bg-white/90" />
+                        </>
+                      )}
+                      {itemTotalQty > 0 && menuType === 'FOOD' && (
+                        <>
+                          <span className="animate-steam-1 pointer-events-none absolute -top-0.5 left-2.5 h-2 w-1 rounded-full bg-white/75 blur-[1px]" />
+                          <span className="animate-steam-2 pointer-events-none absolute -top-0.5 right-2.5 h-2 w-1 rounded-full bg-white/75 blur-[1px]" />
+                        </>
+                      )}
+                    </span>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <h3 className="break-words text-[15px] font-extrabold tracking-tight text-content leading-tight">{m.name}</h3>
+                      {m.origin !== 'NOT_APPLICABLE' && (
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${m.origin === 'LOCAL' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-sky-500/15 text-sky-600 dark:text-sky-300'}`}>
+                          {m.origin === 'LOCAL' ? 'Local' : 'Imported'}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {itemTotalQty > 0 && (
+                    <span className="shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm transition-all duration-200">
+                      {itemTotalQty} added
+                    </span>
+                  )}
                 </div>
-                {itemTotalQty > 0 && (
-                  <span className="shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm transition-all duration-200">
-                    {itemTotalQty} added
-                  </span>
-                )}
+                {m.description && <p className="mb-2 text-xs leading-snug text-content/75 line-clamp-2">{m.description}</p>}
               </div>
-              {m.description && <p className="mb-3 text-sm leading-relaxed text-content/75">{m.description}</p>}
-              <div className={`grid gap-2.5 ${m.variants.length > 1 ? 'serving-grid' : 'grid-cols-1'}`}>
+              <div className={`mt-auto grid gap-2 ${m.variants.length > 1 ? 'serving-grid' : 'grid-cols-1'}`}>
                 {m.variants.map((v) => {
                   const qty = quantities[v.id] || 0;
                   const isPending = !!pendingVariants[v.id];
                   return (
                     <div
                       key={v.id}
-                      className={`min-w-0 rounded-2xl border p-2.5 transition-all duration-200 ${
+                      className={`min-w-0 rounded-xl border px-2.5 py-2 transition-all duration-200 ${
                         qty > 0
                           ? 'border-violet-400/50 bg-violet-500/10 shadow-sm'
                           : 'border-line/15 bg-tint/5 hover:border-line/30'
                       }`}
                     >
-                      <div className="mb-2 flex items-baseline justify-between gap-2">
-                        <p className="break-words text-sm font-bold text-content leading-tight">{v.size || 'Standard serving'}</p>
-                        <p className="shrink-0 text-sm font-extrabold text-sky-glow">{rupees(v.price)}</p>
+                      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                        <p className="break-words text-xs font-bold text-content leading-tight">{v.size || 'Standard serving'}</p>
+                        <p className="shrink-0 text-xs font-extrabold text-sky-glow">{rupees(v.price)}</p>
                       </div>
                       <div className="flex items-center justify-between gap-1.5">
                         <button
                           type="button"
                           aria-label={`Decrease ${m.name} ${v.size}`}
                           disabled={busy || isPending || !canAdd || !qty}
-                          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-rose-500/30 bg-rose-500/15 text-xl font-bold text-rose-600 dark:text-rose-300 shadow-sm transition-all duration-150 hover:bg-rose-500/25 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35 disabled:shadow-none"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-500/30 bg-rose-500/15 text-base font-bold text-rose-600 dark:text-rose-300 shadow-sm transition-all duration-150 hover:bg-rose-500/25 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35 disabled:shadow-none"
                           onClick={() => changeQuantity(v, -1)}
                         >
                           −
                         </button>
                         <output
-                          className={`min-w-[2rem] text-center text-lg font-extrabold tabular-nums transition-transform duration-150 ${
+                          className={`min-w-[1.5rem] text-center text-sm font-extrabold tabular-nums transition-transform duration-150 ${
                             isPending ? 'scale-90 opacity-60' : qty > 0 ? 'scale-110 text-violet-600 dark:text-violet-300' : 'text-content/80'
                           }`}
                           aria-label={`${m.name} ${v.size} quantity`}
@@ -352,7 +354,7 @@ export default function AddItems() {
                           type="button"
                           aria-label={`Increase ${m.name} ${v.size}`}
                           disabled={busy || isPending || !canAdd || qty >= 50}
-                          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-black/15 bg-black/10 text-xl font-bold text-content transition-all duration-150 hover:bg-black/15 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 [[data-theme='dark']_&]:border-white/20 [[data-theme='dark']_&]:bg-white/15 [[data-theme='dark']_&]:text-white [[data-theme='dark']_&]:hover:bg-white/25"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-black/15 bg-black/10 text-base font-bold text-content transition-all duration-150 hover:bg-black/15 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 [[data-theme='dark']_&]:border-white/20 [[data-theme='dark']_&]:bg-white/15 [[data-theme='dark']_&]:text-white [[data-theme='dark']_&]:hover:bg-white/25"
                           onClick={() => changeQuantity(v, 1)}
                         >
                           +
