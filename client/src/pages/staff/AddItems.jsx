@@ -621,10 +621,10 @@ export default function AddItems() {
         </div>
       )}
       {billing && (
-        <div className="mb-4 grid gap-2">
+        <div className="mb-4 flex flex-col items-center gap-2">
           <button
             type="button"
-            className="inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45"
+            className="mx-auto inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-8 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45 sm:w-auto sm:min-w-[280px]"
             disabled={busy || needsVerification || tab.items.some((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED')}
             onClick={() => setPaying(true)}
           >

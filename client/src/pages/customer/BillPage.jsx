@@ -79,6 +79,12 @@ export default function BillPage() {
             <div className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('finalTotal')}</div>
             <div className="mt-1 break-all text-4xl sm:text-6xl font-black gradient-text">{bill ? rupees(bill.total) : '…'}</div>
             {bill && <p className="mt-2 text-sm text-content/75">{t('taxIncluded')}</p>}
+            {bill && bill.lines.length > 0 && (
+              <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-tint/[0.06] px-3 py-1 text-xs font-semibold text-content/75 lg:hidden">
+                <span aria-hidden="true">↓</span>
+                <span>{t('billBelowHint')}</span>
+              </p>
+            )}
             {bill && !bill.sponsorPays && bill.memberCount > 1 && (
               <div className="mt-4 rounded-2xl bg-tint/[0.06] p-4">
                 <div className="text-sm text-content/75">{t('perPerson')} ({bill.memberCount} {t('people')})</div>
