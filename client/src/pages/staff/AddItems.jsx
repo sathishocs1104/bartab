@@ -338,14 +338,14 @@ export default function AddItems() {
                           type="button"
                           aria-label={`Decrease ${m.name} ${v.size}`}
                           disabled={busy || isPending || !canAdd || !qty}
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-300 bg-rose-500/10 text-base font-bold text-rose-600 dark:border-rose-400/35 dark:text-rose-300 transition-all duration-150 hover:bg-rose-500/20 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35 disabled:shadow-none"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-rose-300 bg-rose-500/10 text-base font-bold text-rose-600 dark:border-rose-400/50 dark:bg-rose-500/20 dark:text-rose-200 transition-all duration-150 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35 disabled:shadow-none"
                           onClick={() => changeQuantity(v, -1)}
                         >
                           −
                         </button>
                         <output
                           className={`min-w-[1.5rem] text-center text-sm font-extrabold tabular-nums transition-transform duration-150 ${
-                            isPending ? 'scale-90 opacity-60' : qty > 0 ? 'scale-110 text-indigo-700 dark:text-indigo-300' : 'text-content/80'
+                            isPending ? 'scale-90 opacity-60' : qty > 0 ? 'scale-110 text-indigo-700 dark:text-white' : 'text-content/80'
                           }`}
                           aria-label={`${m.name} ${v.size} quantity`}
                         >
@@ -355,7 +355,7 @@ export default function AddItems() {
                           type="button"
                           aria-label={`Increase ${m.name} ${v.size}`}
                           disabled={busy || isPending || !canAdd || qty >= 50}
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#3e5641] text-base font-bold text-white shadow-[0_3px_10px_rgba(62,86,65,0.28)] transition-all duration-150 hover:bg-[#314534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3e5641] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none [[data-theme='dark']_&]:border [[data-theme='dark']_&]:border-emerald-200/20 [[data-theme='dark']_&]:bg-[#4c6950] [[data-theme='dark']_&]:hover:bg-[#597a5e]"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#3e5641] text-base font-bold text-white shadow-[0_3px_10px_rgba(62,86,65,0.28)] transition-all duration-150 hover:bg-[#314534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3e5641] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none dark:border dark:border-emerald-400/40 dark:bg-emerald-600 dark:shadow-[0_3px_10px_rgba(16,185,129,0.25)] dark:hover:bg-emerald-500"
                           onClick={() => changeQuantity(v, 1)}
                         >
                           +

@@ -1,4 +1,5 @@
 export default {
+  darkMode: ['variant', '[data-theme="dark"] &'],
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
