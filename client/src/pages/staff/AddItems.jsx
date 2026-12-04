@@ -168,28 +168,73 @@ export default function AddItems() {
     }
   };
 
+  const renderCategoryButton = (category) => (
+    <button key={category} type="button" aria-pressed={category === activeCat} onClick={(event) => { setCat(category); revealCategory(event.currentTarget); }} className="bar-category-button">
+      <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="shrink-0">{menuTypeIcon(menuType)}</span><span>{category}</span></span>
+    </button>
+  );
+
+  const renderCategoryRows = (list) => {
+    if (list.length <= 8) return list.map(renderCategoryButton);
+    const mid = Math.ceil(list.length / 2);
+    return (
+      <div className="flex w-max flex-col gap-1.5">
+        <div className="flex flex-nowrap gap-1.5">{list.slice(0, mid).map(renderCategoryButton)}</div>
+        <div className="flex flex-nowrap gap-1.5">{list.slice(mid).map(renderCategoryButton)}</div>
+      </div>
+    );
+  };
+
   const MenuControls = (
     <div>
       {menuType === 'BAR' ? <div className="bar-category-panel" aria-label="Bar categories">
         {barCategoryGroups.map((categories, index) => categories.length > 0 && (
           <div key={index} role="group" aria-label={index ? 'Imported categories' : 'Domestic and other bar categories'} className="bar-category-group">
             <p className="bar-category-heading">{index ? 'Imported' : 'Local'}<span>{categories.length}</span></p>
-            <div className={`bar-category-grid ${categories.length > 8 ? 'category-two-rows' : ''}`} role="region" aria-label={index ? 'Scroll imported categories' : 'Scroll local categories'} tabIndex={0} style={categories.length > 8 ? { '--category-columns': Math.ceil(categories.length / 2) } : undefined}>
-              {categories.map(category => <button key={category} type="button" aria-pressed={category === activeCat} onClick={(event) => { setCat(category); revealCategory(event.currentTarget); }} className="bar-category-button">
-                <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="shrink-0">{menuTypeIcon(menuType)}</span><span>{category}</span></span>
-              </button>)}
+            <div className="bar-category-grid" role="region" aria-label={index ? 'Scroll imported categories' : 'Scroll local categories'} tabIndex={0}>
+              {renderCategoryRows(categories)}
             </div>
           </div>
         ))}
-      </div> : <div className={`category-rail -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden ${cats.length > 8 ? 'category-two-rows' : ''}`} style={cats.length > 8 ? { '--category-columns': Math.ceil(cats.length / 2) } : undefined}>
-        {cats.map((c) => (
-          <button key={c} type="button" aria-pressed={c === activeCat} onClick={(e) => { setCat(c); revealCategory(e.currentTarget); }} className="bar-category-button">
-            <span aria-hidden="true">{menuTypeIcon(menuType)}</span> {c}
-          </button>
-        ))}
+      </div> : <div className="category-rail -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+        {renderCategoryRows(cats)}
       </div>}
       <div className="mb-3 flex items-center gap-2.5">
-        <input className="input min-w-0 flex-1 !min-h-[48px] !text-base" placeholder="🔎 Search menu…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="relative min-w-0 flex-1">
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-content/50"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="7.5" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="text"
+            aria-label="Search menu"
+            className="input min-w-0 w-full !min-h-[48px] !pl-10 !pr-9 !text-base"
+            placeholder="Search Beer, Chicken 65, Soda…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {q && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQ('')}
+              className="absolute right-2.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-content/55 transition-colors hover:bg-tint/15 hover:text-content"
+            >
+              <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => selectPanel('order')}
@@ -475,7 +520,13 @@ export default function AddItems() {
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/10 pt-2">
           <p className="min-w-0 flex-1 basis-32 text-sm leading-relaxed text-content/70">
-            {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed` : 'Waiting for first scan'}
+            {tab
+              ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed`
+              : data?.sent?.length
+                ? 'QR sent · Waiting for customer scan'
+                : draft?.items?.length
+                  ? `${draft.items.reduce((n, i) => n + i.qty, 0)} in draft (${rupees(draftTotal)}) · Ready to place order`
+                  : 'Seated · Ready to take order'}
           </p>
           {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
           {data && !tab && !data.sent.length && <div className="ml-auto flex shrink-0">

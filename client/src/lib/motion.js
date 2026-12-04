@@ -19,7 +19,7 @@ export function usePanelMotion(value, order) {
 
 // Move only the horizontal category rail; never jump the page or keyboard viewport.
 export function revealCategory(button) {
-  const rail = button.parentElement;
+  const rail = button.closest('.bar-category-grid, .category-rail') || button.parentElement;
   const item = button.getBoundingClientRect();
   const bounds = rail.getBoundingClientRect();
   const delta = item.left < bounds.left + 12 ? item.left - bounds.left - 12
