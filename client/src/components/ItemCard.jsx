@@ -25,13 +25,13 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
         <div className="min-w-0">
           <div className="flex items-start gap-2">
             <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-tint/[0.07] text-3xl">{iconFor(item.name)}</span>
-            <div className={`min-w-0 break-words text-lg font-bold leading-snug ${voided ? 'line-through' : ''}`}>{item.name}</div>
+            <div className={`min-w-0 break-words text-[16px] font-bold leading-snug ${voided ? 'line-through' : ''}`}>{item.name}</div>
           </div>
-          <div className="item-quantity-price mt-1 text-2xl font-black leading-tight sm:text-3xl">{item.qty} × {rupees(item.price)}</div>
+          <div className="item-quantity-price mt-1 text-[23px] font-black leading-tight sm:text-[29px]">{item.qty} × {rupees(item.price)}</div>
           <div className="mt-1 break-words text-xs text-content/75">{timeOf(item.createdAt)} · {t('byWaiter')} {item.waiter}</div>
         </div>
         <div className="min-w-0 text-right">
-          <div className="break-words text-xl font-extrabold">{rupees(item.price * item.qty)}</div>
+          <div className="break-words text-[19px] font-extrabold">{rupees(item.price * item.qty)}</div>
           <div className={`mt-1 ${shown === 'PENDING' ? '[&>.chip]:text-[11px] [&>.chip]:px-2 [&>.chip]:py-0.5' : ''}`}><StatusBadge status={shown} /></div>
           {item.status === 'PENDING' && !queued && (
             <div className="mt-2 flex items-center justify-end gap-2">

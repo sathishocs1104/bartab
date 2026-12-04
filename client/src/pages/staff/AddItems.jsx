@@ -190,7 +190,14 @@ export default function AddItems() {
       {menuType === 'BAR' ? <div className="bar-category-panel" aria-label="Bar categories">
         {barCategoryGroups.map((categories, index) => categories.length > 0 && (
           <div key={index} role="group" aria-label={index ? 'Imported categories' : 'Domestic and other bar categories'} className="bar-category-group">
-            <p className="bar-category-heading">{index ? 'Imported' : 'Local'}<span>{categories.length}</span></p>
+            <p className="bar-category-heading">
+              {index === 0 && (
+                <svg aria-hidden="true" className="h-3 w-3 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+              )}
+              {index ? 'Imported' : 'Local'}<span>{categories.length}</span>
+            </p>
             <div className="bar-category-grid" role="region" aria-label={index ? 'Scroll imported categories' : 'Scroll local categories'} tabIndex={0}>
               {renderCategoryRows(categories)}
             </div>

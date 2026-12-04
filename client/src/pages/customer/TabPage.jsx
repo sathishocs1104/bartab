@@ -196,10 +196,18 @@ export default function TabPage() {
           </div>
           <div ref={orderMotion} id="order-panel" role="tabpanel" aria-labelledby={`tab-${orderTab}`} className="space-y-3">
           {visibleRounds.length === 0 && (
-            <div className="glass rounded-4xl p-10 text-center text-content/80 animate-rise">
-              <div className="text-5xl">🍹</div>
-              <p className="mt-3">{t(orderTab === 'past' ? 'noPast' : 'noCurrent')}</p>
-            </div>
+            orderTab === 'current' && tab.rounds.some((r) => !!r.ackedAt) ? (
+              <div className="glass rounded-4xl p-8 text-center text-content/80 animate-rise">
+                <div className="text-5xl">✅</div>
+                <p className="mt-3 font-semibold text-content">{t('allVerified')}</p>
+                <p className="mt-1 text-sm text-content/70">{t('allVerifiedSub')}</p>
+              </div>
+            ) : (
+              <div className="glass rounded-4xl p-10 text-center text-content/80 animate-rise">
+                <div className="text-5xl">🍹</div>
+                <p className="mt-3">{t(orderTab === 'past' ? 'noPast' : 'noCurrent')}</p>
+              </div>
+            )
           )}
 
           {visibleRounds.map((r) => {
