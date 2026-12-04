@@ -311,6 +311,7 @@ export default function TabPage() {
           ))}
         </ul>
         <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
+        <p className="mb-4 text-sm text-content/75">{t('subtotalHint')}</p>
         <p className="mb-3 rounded-2xl bg-tint/[0.07] px-3 py-2 text-center text-sm text-content/90">🔒 {t('trustLine')}</p>
         <button
           type="button"

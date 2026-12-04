@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { importNeighborhood, menuKey } from '../importNeighborhood.js';
 import { NEIGHBORHOOD_MENU } from '../neighborhoodMenuData.js';

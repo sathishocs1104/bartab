@@ -25,6 +25,8 @@ export default function AddItems() {
   const quantityInFlight = useRef(new Set());
   const [pendingVariants, setPendingVariants] = useState({});
   const [qrToken, setQrToken] = useState(null);
+  const openedVerification = useRef(new Set());
+  const verificationInFlight = useRef(false);
   const [verifying, setVerifying] = useState(null); // the batch whose customer code is being scanned
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
@@ -122,8 +124,24 @@ export default function AddItems() {
   useEffect(() => { if (paying && tab) { setPayBill(null); setDiscount(''); setShowQr(false); staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(setPayBill).catch(e => setErr(e.message)); } }, [paying]); // eslint-disable-line react-hooks/exhaustive-deps
   const [escaping, setEscaping] = useState(false);
   const [escReason, setEscReason] = useState('');
+  // Open each newly ready round directly; closing deliberately does not reopen it on live updates.
+  useEffect(() => {
+    if (verifying && !readyToVerify.some(r => r.id === verifying.id)) { setVerifying(null); return; }
+    if (!online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting) return;
+    const next = readyToVerify.find(r => !openedVerification.current.has(r.id));
+    if (next) { openedVerification.current.add(next.id); setVerifying(next); }
+  }, [readyToVerify, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting]);
+
   // Verify = the customer's own code, scanned (camera) or typed. Bound to this batch: another batch's code is refused.
-  const verifyWithCode = (code) => { if (!busy) run(async () => { await staffApi.post('/staff/rounds/ack', { code, roundId: verifying.id }); setVerifying(null); setFlash('✓ Round verified'); setTimeout(() => setFlash(''), 1800); await load(); }); };
+  const verifyWithCode = async (code) => {
+    if (busy || !online || !verifying || verificationInFlight.current) return;
+    verificationInFlight.current = true;
+    try { await run(async () => {
+      await staffApi.post('/staff/rounds/ack', { code, roundId: verifying.id });
+      setVerifying(null); setFlash('✓ Round verified');
+      setTimeout(() => setFlash(''), 1800); await load();
+    }); } finally { verificationInFlight.current = false; }
+  };
   const markEscaped = () => run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/escaped`, { reason: escReason.trim() }); nav('/staff'); });
   const closeTab = (method) => run(async () => {
     const id = tab.session.id;
@@ -614,9 +632,10 @@ export default function AddItems() {
         </div>
       </Sheet>
 
-      <Sheet open={!!verifying} onClose={() => setVerifying(null)} title={verifying ? `Verify Customer · Round ${verifying.n}` : ''}>
+      <Sheet open={!!verifying} onClose={() => setVerifying(null)} title={verifying ? `Scan customer · Round ${verifying.n}` : ''}>
+        <div className="mb-3 rounded-2xl bg-tint/5 p-3"><p className="font-bold">{data && layoutLabel(data.booking.layout)}</p><p className="text-lg font-semibold">{data?.booking.customerName || 'Guest'}</p></div>
         <p className="mb-3 text-sm text-content/85">Scan the QR on the customer's phone, or type the 6-digit code shown there. The customer’s page shows it once every item is confirmed or rejected.</p>
-        {verifying && <CodeScanner busy={busy} onCode={verifyWithCode} />}
+        {verifying && <CodeScanner key={verifying.id} busy={busy || !online} onCode={verifyWithCode} />}
       </Sheet>
 
       <Sheet open={escaping} onClose={() => setEscaping(false)} title="Customer left without paying">
@@ -633,9 +652,10 @@ export default function AddItems() {
       <Sheet open={paying} onClose={() => setPaying(false)} title="Collect payment">
         <BillCharges bill={payBill} />
         <div className="mb-4 rounded-2xl border border-line/20 p-3">
-          <label>Discount for this bill (%)<input className="input mt-2" type="number" min="0" max="100" step="0.01" placeholder={String(payBill?.discountPercent || 0)} value={discount} onChange={e => setDiscount(e.target.value)} /></label>
-          <button className="btn-green confirm-customer-button mt-2" disabled={busy || !payBill || discount === '' || !Number.isFinite(Number(discount)) || Number(discount) < 0 || Number(discount) > 100} onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: Number(discount) }); setPayBill(bill); setDiscount(''); setShowQr(false); })}>Apply discount</button>
-          <p className="mt-2 text-xs text-content/70">Applies to this whole bill before tax. Enter 0 to remove it.</p>
+          <label>Discount for this bill (%)<input className="input mt-2" type="text" inputMode="decimal" placeholder="1–100" value={discount} onChange={e => { const value = e.target.value; if (value === '' || (/^\d{1,3}(\.\d{0,2})?$/.test(value) && Number(value) >= 1 && Number(value) <= 100)) setDiscount(value); }} /></label>
+          <button className="btn-green confirm-customer-button mt-2" disabled={busy || !payBill || discount === '' || !Number.isFinite(Number(discount)) || Number(discount) < 1 || Number(discount) > 100} onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: Number(discount) }); setPayBill(bill); setDiscount(''); setShowQr(false); })}>Apply discount</button>
+          {payBill?.discountPercent > 0 && <button className="btn-ghost mt-2" disabled={busy} onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: 0 }); setPayBill(bill); setDiscount(''); setShowQr(false); })}>Remove discount</button>}
+          <p className="mt-2 text-xs text-content/70">Enter 1–100%. Applies to this whole bill before tax.</p>
         </div>
         <p className="mb-3 text-content/80">Amount due <b className="text-xl text-content">{payBill ? rupees(payBill.total) : tab && rupees(tab.totals.confirmedTotal)}</b> <span className="text-sm">(confirmed items only)</span></p>
         {payBill?.upiUri && (

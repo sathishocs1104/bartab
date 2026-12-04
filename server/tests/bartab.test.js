@@ -1592,7 +1592,8 @@ describe('bill discount and tax snapshots', () => {
     await request(app).patch(url).set(auth(waiterToken)).send({ percent: 20 }).expect(409);
     await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
-    for (const percent of [-1, 101, '20', 0.001]) await request(app).patch(url).set(auth(waiterToken)).send({ percent }).expect(400);
+    for (const percent of [-1, 101, '20', 0.001, 0.5, 0.99]) await request(app).patch(url).set(auth(waiterToken)).send({ percent }).expect(400);
+    await request(app).patch(url).set(auth(waiterToken)).send({ percent: 1 }).expect(200).then(r => expect(r.body.total).toBe(24800));
     await request(app).patch(url).set(auth(waiterToken)).send({ percent: 100 }).expect(200).then(r => expect(r.body.total).toBe(0));
     await request(app).patch(url).set(auth(waiterToken)).send({ percent: 0 }).expect(200).then(r => expect(r.body.total).toBe(25000));
   });

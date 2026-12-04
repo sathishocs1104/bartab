@@ -145,7 +145,7 @@ router.post('/staff/sessions/:id/request-bill', requireStaff, asyncHandler(async
 // Waiter closes the tab after payment (bill must be requested, nothing disputed).
 // Receipt data for printing (waiter and manager).
 router.patch('/staff/sessions/:id/discount', ...requireWaiter, asyncHandler(async (req,res) => {
-  const { percent } = z.object({ percent: z.number().min(0).max(100).multipleOf(0.01) }).strict().parse(req.body);
+  const { percent } = z.object({ percent: z.number().min(0).max(100).multipleOf(0.01).refine(value => value === 0 || value >= 1, 'Discount must be 1–100%, or 0 to remove it') }).strict().parse(req.body);
   await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${req.params.id}))`;
     const s = await tx.session.findUnique({ where: { id: req.params.id } });

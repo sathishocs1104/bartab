@@ -26,6 +26,7 @@ export default function TotalHeader({ tab, onInvite }) {
             {onInvite && <button onClick={onInvite} className="chip min-h-[44px] shrink-0 border-line/25 bg-tint/10 px-3 text-sm text-content">👥 {t('invite')}</button>}
           </div>
         )}
+        <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-content/70">{t('subtotal')}</div>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
           <span className="break-all text-4xl font-extrabold tracking-tight gradient-text sm:text-6xl">{rupees(shown)}</span>
           <span className="text-base font-semibold text-content/80 sm:text-xl">· {confirmedCount} {confirmedCount === 1 ? t('item') : t('items')}</span>

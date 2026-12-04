@@ -15,7 +15,7 @@ export default function CodeScanner({ onCode, busy }) {
   const [camOk, setCamOk] = useState(null);
 
   useEffect(() => {
-    let stream; let timer; let stopped = false;
+    let stream; let timer; let stopped = false; let lastCode = ''; let lastScanAt = 0;
     (async () => {
       if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) return setCamOk(false);
       try {
@@ -24,16 +24,20 @@ export default function CodeScanner({ onCode, busy }) {
         if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
         video.current.srcObject = stream;
         await video.current.play();
+        if (stopped) return;
         setCamOk(true);
         timer = setInterval(async () => {
           if (scanning.current || busyRef.current || stopped) return;
           scanning.current = true;
           try {
             const [hit] = await detector.detect(video.current);
-            if (hit && /^\d{6}$/.test(hit.rawValue)) callback.current(hit.rawValue);
+            if (!stopped && hit && /^\d{6}$/.test(hit.rawValue) && (hit.rawValue !== lastCode || Date.now() - lastScanAt > 2000)) {
+              lastCode = hit.rawValue; lastScanAt = Date.now();
+              await callback.current(hit.rawValue);
+            }
           } catch { /* frame not ready */ } finally { scanning.current = false; }
         }, 350);
-      } catch { setCamOk(false); }
+      } catch { stream?.getTracks().forEach(t => t.stop()); if (!stopped) setCamOk(false); }
     })();
     return () => { stopped = true; clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

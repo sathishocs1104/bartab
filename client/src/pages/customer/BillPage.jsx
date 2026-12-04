@@ -76,8 +76,9 @@ export default function BillPage() {
 
         <aside className={`space-y-4 ${pending.length + unresolved.length === 0 ? 'order-first lg:order-none' : ''}`}>
           <div className="glass rounded-4xl p-6 text-center animate-rise">
-            <div className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('paid')}</div>
+            <div className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('finalTotal')}</div>
             <div className="mt-1 break-all text-4xl sm:text-6xl font-black gradient-text">{bill ? rupees(bill.total) : '…'}</div>
+            {bill && <p className="mt-2 text-sm text-content/75">{t('taxIncluded')}</p>}
             {bill && !bill.sponsorPays && bill.memberCount > 1 && (
               <div className="mt-4 rounded-2xl bg-tint/[0.06] p-4">
                 <div className="text-sm text-content/75">{t('perPerson')} ({bill.memberCount} {t('people')})</div>
