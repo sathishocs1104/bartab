@@ -30,7 +30,7 @@ export default function Disputes() {
         {rows?.map((d) => (
           <div key={d.id} className="glass rounded-4xl border border-rose-glow/40 p-5 animate-rise">
             <div className="flex items-start gap-3">
-              <div className="text-4xl">{iconFor(d.name)}</div>
+              <div className="text-4xl">{iconFor(d.name, d.type)}</div>
               <div className="flex-1">
                 <div className="text-xl font-bold">{d.qty} × {d.name}</div>
                 <div className="text-sm text-content/75">Table {d.table} · {timeOf(d.createdAt)}</div>

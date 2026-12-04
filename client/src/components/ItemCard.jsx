@@ -24,7 +24,7 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
       <div className="customer-item-summary">
         <div className="min-w-0">
           <div className="flex items-start gap-2">
-            <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-tint/[0.07] text-3xl">{iconFor(item.name)}</span>
+            <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-tint/[0.07] text-3xl">{iconFor(item.name, item.type)}</span>
             <div className={`min-w-0 break-words text-[16px] font-bold leading-snug ${voided ? 'line-through' : ''}`}>{item.name}</div>
           </div>
           <div className="item-quantity-price mt-1 text-[21px] font-black leading-tight sm:text-[27px]">{item.qty} × {rupees(item.price)}</div>

@@ -18,7 +18,7 @@ export const CATEGORY_ICON = {
 };
 export const categoryIcon = (category = '') => Object.entries(CATEGORY_ICON).find(([key]) => key.toLowerCase() === category.toLowerCase().trim())?.[1] || '🍲';
 const ICONS = [
-  [/beer|kingfisher|heineken|budweiser|amstel|british empire|carlsberg|hopper|strangen|tuborg/i, '🍺'],
+  [/beer|kingfisher|\bkf\b|draught|heineken|budweiser|amstel|british empire|carlsberg|hopper|strangen|tuborg/i, '🍺'],
   [/whisk|stag|blender|jack|antiquity|label|vat 69|pipers|teachers|black & white|ballantines|chivas|glenlivet|royal challenge|signature|brandy|morpheus|vsop|martini|bacardi|old cask|old monk|rum/i, '🥃'],
   [/wine|sula/i, '🍷'],
   [/mojito|cocktail|long island|margarita|gin|smirnoff|absolut|eristoff|gordon|bombay/i, '🍹'],
@@ -34,7 +34,10 @@ const ICONS = [
   [/fries|peanut|snack/i, '🍟'],
   [/coke|sprite|soda|soft|juice|water|punch|lagoon/i, '🥤'],
 ];
-export const iconFor = (name = '', category) => category ? categoryIcon(category) : ICONS.find(([re]) => re.test(name))?.[1] || '🍲';
+export const iconFor = (name = '', typeOrCategory) => {
+  if (typeOrCategory && ['BAR', 'FOOD', 'BEVERAGES', 'TOBACCO'].includes(typeOrCategory)) return menuTypeIcon(typeOrCategory);
+  return typeOrCategory ? categoryIcon(typeOrCategory) : ICONS.find(([re]) => re.test(name))?.[1] || '🍽️';
+};
 
 export function elapsedBooking(startedAt, now = Date.now()) {
   const start = new Date(startedAt).getTime();

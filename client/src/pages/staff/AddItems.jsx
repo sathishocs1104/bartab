@@ -383,7 +383,7 @@ export default function AddItems() {
           <div className="glass space-y-2 rounded-3xl border border-violet-400/30 p-4">
             {draft.items.map((i) => (
               <div key={i.id} className="flex items-center gap-3">
-                <div className="text-2xl">{iconFor(i.name)}</div>
+                <div className="text-2xl">{iconFor(i.name, i.type)}</div>
                 <div className="min-w-0 flex-1">
                   <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
                   {i.waiterNote && <div className="text-sm text-content/80">📝 {i.waiterNote}</div>}
@@ -430,13 +430,32 @@ export default function AddItems() {
       <section>
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/70">Live tab {tab && `· ${rupees(tab.totals.confirmedTotal)} confirmed`}</h2>
         {!tab && <div className="glass rounded-3xl p-6 text-center text-content/75">No tab yet — it opens when the customer scans the first QR.</div>}
-        {tab && [...tab.rounds].reverse().map((r) => {
+        {tab && [...tab.rounds].reverse().map((r, idx) => {
           const list = tab.items.filter((i) => i.roundId === r.id);
           const pendingN = list.filter((i) => i.status === 'PENDING').length;
+          const isLatest = idx === 0;
           return (
             <div key={r.id} className="mb-5">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-                <div className="text-sm font-extrabold uppercase tracking-wider text-content">Round {r.n} · <span className="font-semibold text-content/70">{timeOf(r.claimedAt)}</span></div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs uppercase tracking-wider ${
+                      isLatest
+                        ? 'border border-indigo-300/70 bg-indigo-50/90 font-extrabold text-indigo-700 dark:border-indigo-400/40 dark:bg-indigo-500/20 dark:text-indigo-200'
+                        : 'bg-slate-200/80 font-bold text-slate-600 dark:bg-white/10 dark:text-content/70'
+                    }`}
+                  >
+                    Round {r.n}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-content/70">
+                    {isLatest && (
+                      <svg aria-hidden="true" className="h-3.5 w-3.5 text-slate-600 dark:text-content/75" viewBox="0 0 24 24" fill="currentColor">
+                        <path fillRule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25ZM12.75 6a.75.75 0 0 0-1.5 0v6c0 .414.336.75.75.75h4.5a.75.75 0 0 0 0-1.5h-3.75V6Z" clipRule="evenodd" />
+                      </svg>
+                    )}
+                    {timeOf(r.claimedAt)}
+                  </span>
+                </div>
                 {r.ackedAt ? <span className="chip border-mint/40 bg-mint/10 text-mint">✓ Verified</span>
                   : pendingN > 0 ? <span className="chip border-amber-glow/50 bg-amber-glow/10 text-amber-glow">{pendingN} not confirmed yet</span>
                   : <span className="chip border-mint/40 bg-mint/10 text-mint">Ready to verify</span>}
@@ -444,10 +463,12 @@ export default function AddItems() {
               {list.map((i) => (
                 <div key={i.id} className="glass mb-3 rounded-3xl p-4 animate-rise">
                   <div className="flex items-start gap-2.5">
-                    <div className="text-3xl">{iconFor(i.name)}</div>
+                    <div className="text-3xl">{iconFor(i.name, i.type)}</div>
                     <div className="min-w-0 flex-1">
                       <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
-                      <div className="text-sm text-content/70">{rupees(i.price * i.qty)} · {timeOf(i.createdAt)} · {i.waiter}</div>
+                      <div className="text-sm text-content/70">
+                        <span className="font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300">{rupees(i.price * i.qty)}</span> · {timeOf(i.createdAt)} · {i.waiter}
+                      </div>
                     </div>
                     <StatusBadge status={i.status} />
                   </div>

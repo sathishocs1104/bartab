@@ -90,7 +90,7 @@ router.get('/admin/disputes', ...requireManager, asyncHandler(async (_req, res) 
   });
   res.json({
     disputes: rows.map((i) => ({
-      id: i.id, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, waiterNote: i.waiterNote,
+      id: i.id, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, type: i.typeSnapshot, waiterNote: i.waiterNote,
       createdAt: i.createdAt, sessionId: i.sessionId, table: i.session.table.name, sessionStatus: i.session.status,
     })),
   });

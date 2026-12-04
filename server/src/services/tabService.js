@@ -26,6 +26,7 @@ const publicItem = (i, d) => ({
   name: i.nameSnapshot,
   price: i.priceSnapshot,
   qty: i.qty,
+  type: i.typeSnapshot,
   status: i.status,
   waiterNote: i.waiterNote,
   waiter: d.staffName[i.addedByStaffId] || '—',
