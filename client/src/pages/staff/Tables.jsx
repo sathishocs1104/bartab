@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { useLive } from '../../components/StaffContext.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 import BookingTimer from '../../components/BookingTimer.jsx';
 import Select from '../../components/Select.jsx';
+import { occupiedSeats, freeSeats, pickGuestSeats, normalizeGuestPhone } from '../../lib/seating.js';
 
 const Count = ({ n, label, cls }) => n > 0 && <span className={`chip ${cls}`}>{n} {label}</span>;
 
@@ -16,46 +17,62 @@ export default function Tables() {
   const [partySize, setPartySize] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const normalizedPhone = phone.trim().replace(/[\s-]/g, '');
+  const normalizedPhone = normalizeGuestPhone(phone);
   const validPhone = /^\d{10}$/.test(phone);
   const [busy, setBusy] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const phoneInput = useRef(null);
+  const inFlight = useRef(false);
   const [err, setErr] = useState('');
   useLive('tables:update', () => staffApi.get('/staff/tables').then((r) => setTables(r.tables)).catch(() => {}));
 
-  const openSeating = (t) => { setSeating(t); setGroups([{ tableId: t.id, seats: [] }]); setPartySize(''); setName(''); setPhone(''); };
-  const tableOf = (id) => tables.find((x) => x.id === id);
-  const freeSeatsOf = (t, mine = []) => Array.from({ length: t.seats }, (_, i) => i + 1).filter((n) => !takenSeats(t).includes(n) || mine.includes(n));
-  const pickedCount = groups.reduce((n, g) => n + g.seats.length, 0);
-  const toggleIn = (tableId, n) => setGroups((gs) => gs.map((g) => (g.tableId !== tableId ? g : { ...g, seats: g.seats.includes(n) ? g.seats.filter((x) => x !== n) : [...g.seats, n].sort((a, b) => a - b) })));
-  const addTable = (id) => id && setGroups((gs) => [...gs, { tableId: id, seats: [] }]);
-  const dropTable = (id) => setGroups((gs) => gs.filter((g) => g.tableId !== id));
-  // Auto-pick `n` free seats: this table first, then the next tables in order.
-  const autoPick = (n) => {
-    if (!n) return;
-    const order = [seating, ...tables.filter((t) => t.id !== seating.id)];
-    let left = n; const next = [];
-    for (const t of order) { if (left <= 0) break; const take = freeSeatsOf(t).slice(0, left); if (take.length) { next.push({ tableId: t.id, seats: take }); left -= take.length; } }
-    setGroups(next.length ? next : [{ tableId: seating.id, seats: [] }]);
+  const openSeating = (t) => {
+    setSeating(t); setGroups([{ tableId: t.id, seats: [] }]); setPartySize('');
+    setName(''); setPhone(''); setErr(''); setPhoneTouched(false);
   };
-  const takenSeats = (t) => t.bookings.flatMap((b) => b.seats);
-
+  const tableOf = (id) => tables?.find((x) => x.id === id);
+  const freeSeatsOf = freeSeats;
+  const takenSeats = occupiedSeats;
+  const pickedCount = groups.reduce((n, g) => n + g.seats.length, 0);
+  const unavailable = groups.some(group => {
+    const table = tableOf(group.tableId);
+    return !table || group.seats.some(seat => occupiedSeats(table).includes(seat) || seat > table.seats);
+  });
+  const targetCount = partySize ? Number(partySize) : pickedCount;
+  const countValid = Number.isInteger(targetCount) && targetCount >= 1 && targetCount <= 200;
+  const seatsReady = countValid && pickedCount === targetCount && !unavailable;
+  const remaining = targetCount - pickedCount;
+  const seatMessage = unavailable ? 'A selected seat is no longer available. Choose another seat.'
+    : !countValid ? (pickedCount || partySize ? 'Choose between 1 and 200 guests.' : '')
+    : remaining > 0 ? `Choose ${remaining} more seat${remaining === 1 ? '' : 's'} for this group.`
+    : remaining < 0 ? `Remove ${-remaining} extra seat${remaining === -1 ? '' : 's'} or increase the guest count.` : '';
+  const setManualGroups = (next) => { setGroups(next); setErr(''); };
+  const toggleIn = (tableId, n) => setManualGroups(groups.map(group => group.tableId !== tableId ? group : { ...group, seats: group.seats.includes(n) ? group.seats.filter(seat => seat !== n) : [...group.seats, n].sort((a, b) => a - b) }));
+  const addTable = (id) => id && groups.length < 11 && !groups.some(group => group.tableId === id) && setManualGroups([...groups, { tableId: id, seats: [] }]);
+  const dropTable = (id) => setManualGroups(groups.filter(group => group.tableId !== id));
+  const assignSeats = (n) => {
+    const next = pickGuestSeats(tables, seating.id, n);
+    setGroups(next.length ? next : [{ tableId: seating.id, seats: [] }]);
+    setErr('');
+  };
   const seatGuests = async () => {
-    if (busy || !pickedCount) return;
-    if (!validPhone) { setErr('Enter a valid customer mobile number'); return; }
-    setBusy(true);
+    if (inFlight.current) return;
+    if (!validPhone) { setPhoneTouched(true); phoneInput.current?.focus(); return; }
+    if (!seatsReady) { setErr(unavailable ? 'A selected seat is now occupied. Choose available seats.' : 'Choose one available seat for each guest.'); return; }
+    inFlight.current = true; setBusy(true); setErr('');
     try {
       const used = groups.filter((g) => g.seats.length);
       const [first, ...rest] = used;
       const r = await staffApi.post(`/staff/tables/${first.tableId}/bookings`, {
         seats: first.seats,
         extraTables: rest.length ? rest : undefined,
-        partySize: partySize ? Number(partySize) : undefined,
+        partySize: pickedCount,
         customerName: name.trim() || undefined,
         customerPhone: normalizedPhone,
       });
       nav(`/staff/booking/${r.id}`);
     } catch (e) { setErr(e.message); }
-    setBusy(false);
+    inFlight.current = false; setBusy(false);
   };
 
   return (
@@ -121,60 +138,65 @@ export default function Tables() {
         })}
       </div>
 
-      <Sheet open={!!seating} onClose={() => setSeating(null)} title="Seat guests"
-        footer={<button className="btn-primary !min-h-[48px] !py-2 !text-base" disabled={busy || !pickedCount || !validPhone} onClick={seatGuests}>
-          {busy ? 'Seating…' : !pickedCount ? 'Pick seats to continue' : !validPhone ? 'Enter mobile number to continue' : pickedCount ? `Seat guests · ${pickedCount} seat${pickedCount > 1 ? 's' : ''}` : 'Pick seats to continue'}
+      <Sheet open={!!seating} onClose={() => { if (!inFlight.current) setSeating(null); }} title={`Seat guests · ${seating?.name || ''}`}
+        footer={<button type="submit" form="seat-guests-form" className="btn-primary !min-h-[48px] !py-2 !text-base" disabled={busy}>
+          {busy ? 'Starting order…' : `Start order${pickedCount ? ` · ${pickedCount} guest${pickedCount === 1 ? '' : 's'}` : ''}`}
         </button>}>
         {seating && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <input className="input min-w-0 flex-1 !min-h-[44px] !px-3 !text-base" inputMode="numeric" aria-label="Party size" placeholder="No.Guests (optional)" value={partySize} onChange={(e) => setPartySize(e.target.value.replace(/\D/g, '').slice(0, 3))} />
-              <button className="btn-ghost !w-auto shrink-0 !min-h-[44px] !px-3 !py-2 !text-sm" disabled={!partySize} onClick={() => autoPick(Number(partySize))}>Auto-pick</button>
-            </div>
+          <form id="seat-guests-form" noValidate onSubmit={(event) => { event.preventDefault(); seatGuests(); }} className="seating-form space-y-3">
+            <fieldset disabled={busy} className="min-w-0 space-y-3">
+              <div className="guest-contact-fields space-y-3 rounded-2xl border border-accent/25 bg-accent/[0.04] p-3">
+                <div>
+                  <label htmlFor="guest-name" className="mb-1.5 block text-sm font-bold text-content">Customer name <span className="font-normal text-content/50">· optional</span></label>
+                  <input id="guest-name" name="guestName" className="input !min-h-[48px] !rounded-xl !text-base !font-medium" placeholder="Enter customer name" autoComplete="off" autoCapitalize="words" enterKeyHint="next" maxLength={40} value={name} onChange={event => setName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); phoneInput.current?.focus(); } }} />
+                </div>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label htmlFor="guest-phone" className="text-sm font-bold text-content">Mobile number <span className="font-normal text-content/50">· required</span></label>
+                    {validPhone && <span className="text-xs font-semibold text-mint">✓ 10 digits</span>}
+                  </div>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center border-r border-line/20 pr-3 text-sm font-semibold text-content/60">+91</span>
+                    <input ref={phoneInput} id="guest-phone" name="guestPhone" className={`input !min-h-[48px] !rounded-xl !pl-[4.5rem] !text-base !font-semibold tracking-wider ${phoneTouched && !validPhone ? '!border-rose-glow' : validPhone ? '!border-mint/50' : ''}`} placeholder="10-digit number" type="tel" inputMode="numeric" maxLength={18} autoComplete="off" enterKeyHint="done" required aria-invalid={phoneTouched && !validPhone} aria-describedby="booking-phone-help" value={phone} onBlur={() => setPhoneTouched(true)} onChange={event => { setPhone(normalizeGuestPhone(event.target.value)); setErr(''); }} />
+                  </div>
+                  <p id="booking-phone-help" aria-live="polite" className={`mt-1.5 text-xs ${phoneTouched && !validPhone ? 'text-rose-glow' : 'text-content/55'}`}>{phoneTouched && !validPhone ? 'Enter a 10-digit mobile number to start.' : 'One contact number for this group.'}</p>
+                </div>
+              </div>
 
-            <div className={`grid gap-2 ${groups.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              {groups.map((g, idx) => {
-                const t = tableOf(g.tableId);
-                return (
-                  <div key={g.tableId} className="seat-panel min-w-0 rounded-2xl bg-tint/[0.05] p-2">
+              <div className="flex items-center gap-2">
+                <input id="guest-count" aria-label="Number of guests (optional)" placeholder="No. of guests (optional)" className="input min-w-0 flex-1 !min-h-[44px] !rounded-xl !px-3 !text-base" inputMode="numeric" maxLength={3} value={partySize} onChange={event => { setPartySize(event.target.value.replace(/\D/g, '')); setErr(''); }} />
+                <button type="button" className="btn-ghost !min-h-[44px] !w-auto shrink-0 !rounded-xl !px-3 !text-sm" disabled={!partySize || !countValid} onClick={() => assignSeats(Number(partySize))}>Auto-pick</button>
+              </div>
+              <div className="space-y-2" aria-label="Choose seats">
+                {(groups.length ? groups : [{ tableId: seating.id, seats: [] }]).map((g, idx) => {
+                  const t = tableOf(g.tableId);
+                  if (!t) return null;
+                  return <div key={g.tableId} className="seat-panel rounded-2xl p-2">
                     <div className="mb-1 flex min-h-[36px] items-center justify-between gap-1">
-                      <div className="flex min-w-0 items-center gap-2 break-words text-sm font-bold"><span className="seat-table-icon grid h-7 w-7 shrink-0 place-items-center rounded-lg text-accent" aria-hidden="true">▦</span>{t.name}</div>
-                      {idx > 0 && <button className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-bold text-rose-glow" aria-label={`Remove table ${t.name}`} title="Remove table" onClick={() => dropTable(g.tableId)}>×</button>}
+                      <div className="min-w-0 text-sm"><span className="font-bold">{t.name}</span><span className="ml-2 break-words text-xs font-medium text-accent" aria-label={`${t.name} selected seats`}>{g.seats.length ? `Seats ${g.seats.join(', ')}` : 'Tap seats below'}</span></div>
+                      {idx > 0 && <button type="button" className="min-h-[44px] rounded-lg px-3 text-xs font-semibold text-rose-glow" aria-label={`Remove table ${t.name}`} onClick={() => dropTable(g.tableId)}>Remove</button>}
                     </div>
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1">
-                      {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1.5">
+                      {Array.from({ length: t.seats }, (_, i) => i + 1).map(n => {
                         const busySeat = takenSeats(t).includes(n);
                         const on = g.seats.includes(n);
-                        return <button key={n} disabled={busySeat} aria-label={`${t.name}, seat ${n}`} aria-pressed={on} onClick={() => toggleIn(g.tableId, n)}
-                          className={`seat-choice grid min-h-[44px] min-w-[44px] place-items-center rounded-xl text-base font-bold transition active:scale-95 ${busySeat ? 'bg-tint/[0.03] text-content/20 line-through' : on ? 'bg-gradient-to-br from-violet-500 to-cyan-400 text-content' : 'bg-tint/[0.08] text-content/80'}`}>{n}</button>;
+                        return <button key={n} type="button" disabled={busySeat} aria-label={`${t.name}, seat ${n}`} aria-pressed={on} onClick={() => toggleIn(g.tableId, n)} className={`seat-choice grid min-h-[44px] min-w-[44px] place-items-center rounded-xl text-base font-bold transition active:scale-95 ${busySeat ? 'bg-tint/[0.03] text-content/20 line-through' : on ? 'bg-accent text-white' : 'bg-tint/[0.08] text-content/80'}`}>{n}</button>;
                       })}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {tables.some((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0) && (
-              <Select value="" onChange={addTable} placeholder="＋ Another table" ariaLabel="Add another table" className="!min-h-[44px] !py-2 !text-sm"
-                options={tables.filter((t) => !groups.some((g) => g.tableId === t.id) && freeSeatsOf(t).length > 0).map((t) => ({ value: t.id, label: t.name, hint: `${freeSeatsOf(t).length} free` }))} />
-            )}
-
-            <div className="space-y-2">
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-accent" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="3.5" /><path d="M5 21v-3a7 7 0 0 1 14 0v3" /></svg></span>
-                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Customer name (optional)" placeholder="Customer name (optional)" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+                  </div>;
+                })}
+                {groups.length < 11 && tables.some(t => !groups.some(g => g.tableId === t.id) && freeSeatsOf(t).length > 0) && <Select value="" onChange={addTable} placeholder="＋ Add another table" ariaLabel="Add another table" className="!min-h-[44px] !py-2 !text-sm" options={tables.filter(t => !groups.some(g => g.tableId === t.id) && freeSeatsOf(t).length > 0).map(t => ({ value: t.id, label: t.name, hint: `${freeSeatsOf(t).length} free` }))} />}
               </div>
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-accent" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10 5h4M11 18h2" /></svg></span>
-                <input className="input !min-h-[44px] !pl-10 !text-base" aria-label="Mobile number (required)" placeholder="10-digit mobile number" type="tel" inputMode="numeric" maxLength={10} pattern="\d{10}" autoComplete="tel" required aria-describedby="booking-phone-help" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} />
-              </div>
-              <p id="booking-phone-help" className="px-1 text-xs text-content/70">Enter a 10-digit mobile number ({phone.length}/10).</p>
-            </div>
-          </div>
+              {seatMessage && <p role="status" className="text-xs text-rose-glow">{seatMessage}</p>}
+
+
+            </fieldset>
+            {err && <p role="alert" className="rounded-xl bg-rose-glow/10 p-3 text-sm text-rose-glow">{err}</p>}
+          </form>
         )}
       </Sheet>
 
-      <ErrorToast message={err} onDone={() => setErr('')} />
+      <ErrorToast message={seating ? '' : err} onDone={() => setErr('')} />
     </div>
   );
 }
