@@ -1,5 +1,6 @@
 import { getBillingSettings } from '../services/billingSettings.js';
-import { Router } from 'express';
+import { Router, raw } from 'express';
+import { exportWorkbook, importWorkbook } from '../services/menuWorkbook.js';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../db.js';
@@ -265,6 +266,22 @@ const menuBody = {
   category: z.string().trim().min(1).max(30),
   size: z.string().trim().max(30).default(''),
 };
+
+router.get('/admin/menu/workbook', ...requireManager, asyncHandler(async (req, res) => {
+  const sample = req.query.sample === 'true';
+  const buffer = await exportWorkbook(sample);
+  res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.set('Content-Disposition', `attachment; filename="menu-${sample ? 'sample' : 'export'}.xlsx"`);
+  res.set('Cache-Control', 'no-store');
+  res.send(Buffer.from(buffer));
+}));
+
+router.post('/admin/menu/import', ...requireManager, raw({ type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', limit: '2mb' }), asyncHandler(async (req, res) => {
+  const result = await importWorkbook(req.staff, req.body);
+  if (!result.created && !result.updated) return res.status(422).json({ error: 'No menu rows were imported. Correct the row errors and try again.', ...result });
+  publishMenu();
+  res.json(result);
+}));
 
 router.get('/admin/menu', ...requireManager, asyncHandler(async (_req, res) => {
   const categories = await listCategories();

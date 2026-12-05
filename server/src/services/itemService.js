@@ -4,8 +4,9 @@ import { audit } from './audit.js';
 
 // The ONLY allowed status transitions. `by` is the role the verified actor must hold.
 const RULES = [
+  { from: 'CONFIRMED', to: 'VOIDED', by: ['WAITER'], action: 'ITEM_CANCELLED' },
   { from: 'PENDING', to: 'CONFIRMED', by: ['OWNER', 'MEMBER'], action: 'ITEM_CONFIRMED' },
-  { from: 'PENDING', to: 'VOIDED', by: ['OWNER', 'MEMBER'], action: 'ITEM_REJECTED' },
+  { from: 'PENDING', to: 'VOIDED', by: ['OWNER', 'MEMBER', 'WAITER'], action: 'ITEM_REJECTED' },
   { from: 'PENDING', to: 'VOID_REQUESTED', by: ['WAITER'], action: 'ITEM_VOID_REQUESTED' },
   { from: 'CONFIRMED', to: 'VOID_REQUESTED', by: ['WAITER'], action: 'ITEM_VOID_REQUESTED' },
   { from: 'VOID_REQUESTED', to: 'VOIDED', by: ['OWNER'], action: 'ITEM_VOID_APPROVED' },
@@ -45,7 +46,7 @@ export async function transition(tx, item, toStatus, actor, extra = {}) {
     sessionId: item.sessionId,
     actorType: ACTOR_TYPE[actor.role],
     actorId: actor.id,
-    action: rule.action,
+    action: actor.role === 'WAITER' && target === 'VOIDED' ? 'ITEM_CANCELLED' : rule.action,
     data: { itemId: item.id, name: item.nameSnapshot, from: item.status, to: target, ...extra },
   });
   return target;
@@ -88,6 +89,7 @@ export function disputeItem(member, itemId) {
     await lockReview(tx, member.sessionId);
     const item = await loadItem(tx, itemId);
     if (item.sessionId !== member.sessionId) throw new HttpError(404, 'Item not found');
+    if (item.status !== 'PENDING') throw new HttpError(409, 'Only pending items can be rejected');
     await transition(tx, item, 'VOIDED', { role: member.isOwner ? 'OWNER' : 'MEMBER', id: member.id });
   });
 }
@@ -105,7 +107,8 @@ export function voidDecision(member, itemId, approve) {
 export function requestVoid(staff, itemId, reason) {
   return prisma.$transaction(async (tx) => {
     const item = await loadItem(tx, itemId);
-    await transition(tx, item, 'VOID_REQUESTED', { role: 'WAITER', id: staff.id }, { reason });
+    if (item.sessionId) await lockReview(tx, item.sessionId);
+    await transition(tx, item, 'VOIDED', { role: 'WAITER', id: staff.id }, { reason });
     return item.sessionId;
   });
 }

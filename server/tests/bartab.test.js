@@ -1,3 +1,4 @@
+import { buildPrintableBill } from '../src/services/billService.js';
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import { execFileSync } from 'node:child_process';
@@ -252,16 +253,47 @@ describe('items', () => {
     await post(waiterToken, `/api/staff/items/${id}/request-void`, { reason: 'x' }).expect(409);
   });
 
-  it('void request flow: reject returns previous status, approve voids', async () => {
+  it('repeats a finished round serving into a new draft with selected quantity and current price', async () => {
     const { owner, item } = await openTab();
     await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
-    await post(waiterToken, `/api/staff/items/${item.id}/request-void`, { reason: 'spilled' }).expect(200);
-    await owner.post(`/api/items/${item.id}/void-decision`).send({ approve: false }).expect(200);
-    expect((await prisma.orderItem.findUnique({ where: { id: item.id } })).status).toBe('CONFIRMED');
-    await post(waiterToken, `/api/staff/items/${item.id}/request-void`, { reason: 'again' }).expect(200);
-    await owner.post(`/api/items/${item.id}/void-decision`).send({ approve: true }).expect(200);
-    expect((await prisma.orderItem.findUnique({ where: { id: item.id } })).status).toBe('VOIDED');
+    await verifyAll(owner);
+    const previous = await prisma.orderItem.findUnique({ where: { id: item.id } });
+    const tab = (await owner.get('/api/session/current').expect(200)).body.tab;
+    expect(tab.items.find((entry) => entry.id === item.id).menuItemId).toBe(menu.id);
+    await prisma.menuItem.update({ where: { id: menu.id }, data: { price: 30000 } });
+    const repeated = (await addDraft({ menuItemId: menu.id, qty: 2 }).expect(201)).body;
+    const added = await prisma.orderItem.findUnique({ where: { id: repeated.id } });
+    expect(added.roundId).not.toBe(previous.roundId);
+    expect(added.qty).toBe(2);
+    expect(added.priceSnapshot).toBe(30000);
+    expect(added.status).toBe('PENDING');
+    expect(added.sessionId).toBeNull();
+    expect((await prisma.round.findUnique({ where: { id: added.roundId } })).status).toBe('DRAFT');
+    expect(await prisma.orderItem.findUnique({ where: { id: item.id } })).toEqual(previous);
+    expect((await owner.get('/api/session/bill').expect(200)).body.total).toBe(25000);
+    await prisma.menuItem.update({ where: { id: menu.id }, data: { active: false } });
+    await addDraft({ menuItemId: menu.id, qty: 2 }).expect(404);
   });
+
+  it('waiter cancellation immediately updates the bill, invoice, status and reason', async () => {
+    const { owner, session, item } = await openTab();
+    await owner.post(`/api/items/${item.id}/confirm`).send({}).expect(200);
+    expect((await buildPrintableBill(session.id)).total).toBe(25000);
+    await post(waiterToken, `/api/staff/items/${item.id}/request-void`, { reason: 'Drink spilled' }).expect(200);
+    expect((await prisma.orderItem.findUnique({ where: { id: item.id } })).status).toBe('VOIDED');
+    const bill = (await owner.get('/api/session/bill').expect(200)).body;
+    expect(bill.total).toBe(0);
+    expect(bill.blockers).toBe(0);
+    const invoice = await buildPrintableBill(session.id);
+    expect(invoice.total).toBe(0);
+    expect(invoice.receiptLines).toEqual([]);
+    expect(invoice.lines).toEqual([]);
+    const log = await prisma.auditLog.findFirst({ where: { sessionId: session.id, action: 'ITEM_CANCELLED' } });
+    expect(log.data.reason).toBe('Drink spilled');
+    await post(waiterToken, `/api/staff/items/${item.id}/request-void`, { reason: 'Again' }).expect(409);
+    await owner.post(`/api/items/${item.id}/void-decision`).send({ approve: false }).expect(409);
+  });
+
 });
 
 describe('sessions & membership', () => {
@@ -333,7 +365,6 @@ describe('billing', () => {
     await owner.post(`/api/items/${ids[0]}/confirm`).send({}).expect(200); // counts
     await owner.post(`/api/items/${ids[1]}/dispute`).send({}).expect(200);
     await post(waiterToken, `/api/staff/items/${ids[2]}/request-void`, { reason: 'oops' }).expect(200);
-    await owner.post(`/api/items/${ids[2]}/void-decision`).send({ approve: true }).expect(200);
     const bill = (await owner.get('/api/session/bill').expect(200)).body; // ids[3] stays PENDING
     expect(bill.total).toBe(25000);
     expect(bill.blockers).toBe(0);
@@ -374,7 +405,6 @@ describe('audit log', () => {
     await prisma.orderItem.update({ where: { id: item.id }, data: { status: 'DISPUTED' } });
     await measure('resolve', async () => { await post(managerToken, `/api/admin/items/${item.id}/resolve`, { toStatus: 'CONFIRMED', reason: 'ok' }).expect(200); });
     await measure('request void', async () => { await post(waiterToken, `/api/staff/items/${item.id}/request-void`, { reason: 'r' }).expect(200); });
-    await measure('void decision', async () => { await owner.post(`/api/items/${item.id}/void-decision`).send({ approve: false }).expect(200); });
     const code = (await owner.get('/api/session/current')).body.tab.rounds[0].ackCode;
     await measure('ack round', async () => { await post(waiterToken, '/api/staff/rounds/ack', { code }).expect(200); });
     await measure('request bill', async () => { await owner.post('/api/session/request-bill').send({}).expect(200); });

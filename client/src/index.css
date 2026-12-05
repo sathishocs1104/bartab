@@ -194,6 +194,10 @@ h1 { font-weight: 700; }
 }
 [data-theme="light"] .btn-ghost { background-color: #f3f5fa; border-color: #dce3ef; }
 [data-theme="light"] .btn-ghost:hover { background-color: #e9edf7; }
+.void-reason-select { color-scheme: dark; }
+.void-reason-select option { background-color: #151729; color: #f8fafc; }
+[data-theme="light"] .void-reason-select { color-scheme: light; background-color: #f8fafc; }
+[data-theme="light"] .void-reason-select option { background-color: #fff; color: #1e293b; }
 [data-theme="light"] .gradient-text {
   color: transparent;
   background-image: linear-gradient(100deg, #6d28d9, #4338ca 60%, #0369a1);

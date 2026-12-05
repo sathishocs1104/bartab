@@ -2270,7 +2270,7 @@ export default function BookingOrderScreen({ navigation, route }) {
         </View>
       </Sheet>
 
-      <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : 'Welcome! Scan to view your order'}>
+      <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : (data?.booking?.customerName?.trim() ? `Welcome ${data.booking.customerName.trim()}! Scan to view your order` : 'Welcome! Scan to view your order')}>
         <View style={{ alignItems: 'center', gap: 14 }}>
           <LinearGradient
             colors={['rgba(99,102,241,0.32)', 'rgba(168,85,247,0.28)', 'rgba(34,211,238,0.32)']}

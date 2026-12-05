@@ -69,7 +69,7 @@ export default function BillPage() {
             <div className="glass rounded-4xl p-5 animate-rise">
               <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-content/75">{t('receipt')}</div>
               <RoundBill rounds={bill.rounds} />
-              <BillCharges bill={bill} />
+              <BillCharges bill={bill} subtotalHint={t('subtotalHint')} />
             </div>
           )}
         </section>
