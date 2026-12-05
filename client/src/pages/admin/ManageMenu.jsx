@@ -20,7 +20,8 @@ export default function ManageMenu() {
   const [stock, setStock] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [originFilter, setOriginFilter] = useState('');
-  const load = () => staffApi.get('/admin/menu').then((r) => { setMenu(r.menu); setCategories(r.categories); }).catch((e) => setErr(e.message));
+  const refreshMenu = () => staffApi.get('/admin/menu').then((r) => { setMenu(r.menu); setCategories(r.categories); });
+  const load = () => refreshMenu().catch((e) => setErr(e.message));
   useLive('menu:update', load);
   const availableCategory = (name) => categories.find((c) => c.name === name)?.active !== false;
   const groups = useMemo(() => {
@@ -56,7 +57,7 @@ export default function ManageMenu() {
       <Link className="btn-ghost !w-auto !px-3 !text-sm" to="/admin/categories">Categories</Link>
       <button className="btn-primary !w-auto !px-3 !text-sm" disabled={!categories.length} onClick={() => open()}>＋ Item / size</button>
     </PageHeader>
-    <MenuWorkbook onImported={load} />
+    <MenuWorkbook onImported={refreshMenu} />
     {!categories.length && <p className="mb-4 rounded-2xl bg-tint/10 p-4">Start by adding a <Link to="/admin/categories" className="underline">category</Link>.</p>}
     <div className="mb-3 grid grid-cols-2 gap-3">
       <Select ariaLabel="Menu type" value={typeFilter} onChange={(v) => { setTypeFilter(v); setFilter(''); setOriginFilter(''); }} options={[{ value: '', label: 'All Types' }, { value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }, { value: 'TOBACCO', label: 'Tobacco' }]} />
