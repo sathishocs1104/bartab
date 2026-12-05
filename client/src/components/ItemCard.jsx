@@ -58,6 +58,7 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
 
         </div>
       </div>
+      {voided && item.voidReason && <div className="mt-2 text-sm text-content/75">{t('reasonNote')}: {item.voidReason}</div>}
       {item.waiterNote && <div className="mt-2 rounded-xl bg-tint/[0.06] px-3 py-2 text-sm text-content/90">📝 {item.waiterNote}</div>}
 
       <Sheet open={rejectOpen && item.status === 'PENDING' && !queued} onClose={() => setRejectOpen(false)} title={t('rejectTitle')}>

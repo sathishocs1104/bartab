@@ -1,3 +1,4 @@
+import MenuWorkbook from '../../components/MenuWorkbook.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
@@ -55,6 +56,7 @@ export default function ManageMenu() {
       <Link className="btn-ghost !w-auto !px-3 !text-sm" to="/admin/categories">Categories</Link>
       <button className="btn-primary !w-auto !px-3 !text-sm" disabled={!categories.length} onClick={() => open()}>＋ Item / size</button>
     </PageHeader>
+    <MenuWorkbook onImported={load} />
     {!categories.length && <p className="mb-4 rounded-2xl bg-tint/10 p-4">Start by adding a <Link to="/admin/categories" className="underline">category</Link>.</p>}
     <div className="mb-3 grid grid-cols-2 gap-3">
       <Select ariaLabel="Menu type" value={typeFilter} onChange={(v) => { setTypeFilter(v); setFilter(''); setOriginFilter(''); }} options={[{ value: '', label: 'All Types' }, { value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }, { value: 'TOBACCO', label: 'Tobacco' }]} />

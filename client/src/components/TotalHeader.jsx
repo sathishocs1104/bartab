@@ -31,6 +31,7 @@ export default function TotalHeader({ tab, onInvite }) {
           <span className="break-all text-[33px] font-extrabold tracking-tight gradient-text sm:text-[57px]">{rupees(shown)}</span>
           <span className="text-base font-semibold text-content/80 sm:text-xl">· {confirmedCount} {confirmedCount === 1 ? t('item') : t('items')}</span>
         </div>
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('subtotalHint')}</p>
         {pendingCount > 0 && (
           <div className="mt-1.5 inline-flex items-center gap-2 rounded-full bg-amber-glow/15 px-3 py-1 text-sm font-semibold text-amber-glow">
             ● +{rupees(pendingTotal)} {t('awaiting')} ({pendingCount})

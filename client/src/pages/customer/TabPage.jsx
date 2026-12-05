@@ -110,7 +110,7 @@ export default function TabPage() {
   const needsVerification = session.awaitingScanCount > 0 || tab.rounds.some((r) => !r.ackedAt);
   const billing = session.status === 'BILLING';
   const codeRounds = readyCustomerRounds(tab);
-  const alerts = (tab.activity || []).filter((a) => !a.mine && ['JOINED', 'VOID_ASK'].includes(a.type) && Date.now() - new Date(a.at) < 120_000 && !dismissed.has(a.id));
+  const alerts = (tab.activity || []).filter((a) => !a.mine && ['JOINED', 'VOID_ASK', 'CANCELLED'].includes(a.type) && Date.now() - new Date(a.at) < 120_000 && !dismissed.has(a.id));
   const actText = (a) => t(`a_${a.type}`, { by: a.by, n: String(a.n ?? ''), name: a.name ?? '' });
   const newestRound = tab.rounds[tab.rounds.length - 1]?.id;
   const visibleRounds = [...tab.rounds].reverse().filter((r) => orderTab === 'past' ? !!r.ackedAt : !r.ackedAt);
@@ -319,7 +319,7 @@ export default function TabPage() {
           ))}
         </ul>
         <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
-        <p className="mb-4 text-sm text-content/75">{t('subtotalHint')}</p>
+        <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t('subtotalHint')}</p>
         <p className="mb-3 rounded-2xl bg-tint/[0.07] px-3 py-2 text-center text-sm text-content/90">🔒 {t('trustLine')}</p>
         <button
           type="button"

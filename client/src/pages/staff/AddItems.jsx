@@ -1,3 +1,4 @@
+import { voidReasonsFor } from '../../lib/voidReasons.js';
 import { usePanelMotion } from '../../lib/motion.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -32,7 +33,11 @@ export default function AddItems() {
   const [recoveryPhone, setRecoveryPhone] = useState('');
   const [recovery, setRecovery] = useState(null);
   const [qrJoin, setQrJoin] = useState(false); // true = re-showing the tab's join QR (customer lost it)
+  const [repeating, setRepeating] = useState(null);
+  const [repeatQty, setRepeatQty] = useState(1);
+  const repeatInFlight = useRef(false);
   const [voiding, setVoiding] = useState(null);
+  const [voidReason, setVoidReason] = useState('');
   const [noting, setNoting] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,7 +90,8 @@ export default function AddItems() {
     return tab.session.status !== 'CLOSED' && !round.ackedAt && items.length > 0 && !items.some((item) => item.status === 'PENDING');
   });
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
-  const canAdd = online && !billing;
+  const canAdd = online && !billing && tab?.session.status !== 'CLOSED';
+  const repeatServing = repeating ? menu.find((item) => item.id === repeating.menuItemId && item.active !== false) : null;
   const draft = data?.draft;
   const quantities = (draft?.items || []).reduce((counts, item) => ({ ...counts, [item.menuItemId]: (counts[item.menuItemId] || 0) + item.qty }), {});
   const draftTotal = draft ? draft.items.reduce((n, i) => n + i.price * i.qty, 0) : 0;
@@ -113,6 +119,18 @@ export default function AddItems() {
       });
     }
   };
+  const submitRepeat = async () => {
+    if (!canAdd || busy || repeatInFlight.current || !repeatServing || !Number.isInteger(repeatQty) || repeatQty < 1 || repeatQty > 50) return;
+    repeatInFlight.current = true;
+    await run(async () => {
+      await staffApi.post(`/staff/bookings/${bookingId}/items`, { menuItemId: repeatServing.id, qty: repeatQty });
+      setRepeating(null);
+      await load();
+      setFlash(`${repeatQty} × ${repeating.name} added to the new round draft`);
+      setTimeout(() => setFlash(''), 2200);
+    });
+    repeatInFlight.current = false;
+  };
   const send = () => run(async () => {
     const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
     await load();
@@ -137,10 +155,10 @@ export default function AddItems() {
   // Open each newly ready round directly; closing deliberately does not reopen it on live updates.
   useEffect(() => {
     if (verifying && !readyToVerify.some(r => r.id === verifying.id)) { setVerifying(null); return; }
-    if (!online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting) return;
+    if (!online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting || repeating) return;
     const next = readyToVerify.find(r => !openedVerification.current.has(r.id));
     if (next) { openedVerification.current.add(next.id); setVerifying(next); }
-  }, [readyToVerify, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting]);
+  }, [readyToVerify, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting, repeating]);
 
   // Verify = the customer's own code, scanned (camera) or typed. Bound to this batch: another batch's code is refused.
   const verifyWithCode = async (code) => {
@@ -159,7 +177,7 @@ export default function AddItems() {
     setPaying(false); setPaidNote(true); setPrintId(id); // offer the receipt before leaving the screen
   });
   const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
-  const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: text }); setVoiding(null); setText(''); });
+  const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: voidReason === 'OTHER' ? text.trim() : voidReason }); setVoiding(null); setText(''); });
   const submitNote = () => run(async () => { await staffApi.post(`/staff/items/${noting.id}/note`, { note: text }); setNoting(null); setText(''); await load(); });
 
   const selectPanel = (next) => {
@@ -519,15 +537,16 @@ export default function AddItems() {
                     <div className="min-w-0 flex-1">
                       <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
                       <div className="text-sm text-content/70">
-                        <span className="font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300">{rupees(i.price * i.qty)}</span> · {timeOf(i.createdAt)} · {i.waiter}
+                        <span className={`font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300 ${i.status === 'VOIDED' ? 'line-through opacity-60' : ''}`}>{rupees(i.price * i.qty)}</span> · {timeOf(i.createdAt)} · {i.waiter}
                       </div>
                     </div>
                     <StatusBadge status={i.status} />
                   </div>
                   {i.waiterNote && <div className="mt-2 rounded-xl bg-tint/5 px-3 py-2 text-sm text-content/90">📝 {i.waiterNote}</div>}
-                  {i.voidReason && <div className="mt-2 text-sm text-sky-glow">Void asked: “{i.voidReason}”</div>}
-                  <div className="mt-3 flex gap-2">
-                    {(i.status === 'PENDING' || i.status === 'CONFIRMED') && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setVoiding(i); setText(''); }}>Request void</button>}
+                  {i.voidReason && <div className="mt-2 text-sm text-sky-glow">{i.status === 'VOIDED' ? 'Cancelled' : 'Cancellation requested'}: “{i.voidReason}”</div>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {r.ackedAt && <button type="button" className="btn-ghost !min-h-[48px] !text-base" disabled={!canAdd || busy} onClick={() => { setRepeating(i); setRepeatQty(i.qty); }}>↻ Repeat</button>}
+                    {(i.status === 'PENDING' || i.status === 'CONFIRMED') && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setVoiding(i); setVoidReason(''); setText(''); }}>Request void</button>}
                     {i.status !== 'VOIDED' && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}>📝 Note</button>}
                   </div>
                 </div>
@@ -994,10 +1013,35 @@ export default function AddItems() {
         onClose={() => { setPrintId(null); if (paidNote) { setPaidNote(false); nav('/staff'); } }}
       />
 
-      <Sheet open={!!voiding} onClose={() => setVoiding(null)} title="Request void">
-        <p className="mb-3 text-sm text-content/80">The customer must approve. A reason is required.</p>
-        <input className="input mb-4" placeholder="Reason" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-        <button className="btn-primary" disabled={busy || !text.trim()} onClick={submitVoid}>Send request</button>
+      <Sheet open={!!repeating} onClose={() => { if (!busy) setRepeating(null); }} title="Repeat item">
+        <p className="mb-2 font-semibold">{repeating?.name}</p>
+        <p className="mb-4 text-sm text-content/80">Choose the quantity to add to the new round draft.</p>
+        {repeatServing ? <>
+          <p className="mb-3 text-sm text-content/80">Current price: {rupees(repeatServing.price)} each</p>
+          <label className="mb-2 block" htmlFor="repeat-qty">Quantity</label>
+          <div className="mb-4 flex items-center gap-3">
+            <button type="button" className="btn-ghost" aria-label="Decrease repeat quantity" disabled={busy || repeatQty <= 1} onClick={() => setRepeatQty((qty) => Math.max(1, Number(qty) - 1))}>−</button>
+            <input id="repeat-qty" type="number" min="1" max="50" step="1" className="input w-24 text-center" disabled={busy} value={repeatQty} onChange={(e) => setRepeatQty(e.target.value === '' ? '' : Number(e.target.value))} />
+            <button type="button" className="btn-ghost" aria-label="Increase repeat quantity" disabled={busy || repeatQty >= 50} onClick={() => setRepeatQty((qty) => Math.min(50, Number(qty) + 1))}>+</button>
+          </div>
+          <button className="btn-primary" disabled={busy || !canAdd || !Number.isInteger(repeatQty) || repeatQty < 1 || repeatQty > 50} onClick={submitRepeat}>Add to round{Number.isInteger(repeatQty) && repeatQty > 0 && repeatQty <= 50 ? ` · ${rupees(repeatServing.price * repeatQty)}` : ''}</button>
+        </> : <p className="text-rose-glow">This serving is currently unavailable. Choose another item from the menu.</p>}
+      </Sheet>
+
+      <Sheet open={!!voiding} onClose={() => setVoiding(null)} title="Return / cancel item">
+        <p className="mb-2 font-semibold">{voiding?.qty} × {voiding?.name}</p>
+        <p className="mb-3 text-sm text-content/80">Cancels this entire item quantity and removes its charge from the bill and invoice.</p>
+        <label className="mb-2 block" htmlFor="void-reason">Reason</label>
+        <select id="void-reason" className="input mb-4" value={voidReason} onChange={(e) => { setVoidReason(e.target.value); setText(''); }}>
+          <option value="" disabled>Select a reason</option>
+          {voidReasonsFor(voiding?.type).map((reason) => <option key={reason} value={reason}>{reason}</option>)}
+          <option value="OTHER">Others</option>
+        </select>
+        {voidReason === 'OTHER' && <>
+          <label className="mb-2 block" htmlFor="void-other">Other reason</label>
+          <input id="void-other" className="input mb-4" placeholder="Enter the reason" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        </>}
+        <button className="btn-primary" disabled={busy || !voidReason || (voidReason === 'OTHER' && !text.trim())} onClick={submitVoid}>Confirm cancellation</button>
       </Sheet>
 
       <Sheet open={!!noting} onClose={() => setNoting(null)} title="Waiter note">

@@ -109,7 +109,7 @@ export default function Tables() {
                         <Count n={b.session.counts.PENDING} label="pending" cls="border-amber-glow/50 bg-amber-glow/10 text-amber-glow" />
                         <Count n={b.session.counts.DISPUTED} label="disputed" cls="border-rose-glow/50 bg-rose-glow/10 text-rose-glow" />
                         <Count n={b.session.counts.VOID_REQUESTED} label="void?" cls="border-sky-glow/50 bg-sky-glow/10 text-sky-glow" />
-                        <Count n={b.session.counts.CONFIRMED} label="confirmed" cls="border-mint/40 bg-mint/10 text-mint" />
+                        <Count n={b.session.counts.CONFIRMED} label="delivered" cls="border-mint/40 bg-mint/10 text-mint" />
                       </>}
                     </div>
                   </Link>

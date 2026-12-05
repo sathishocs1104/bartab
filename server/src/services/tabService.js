@@ -13,16 +13,17 @@ export async function loadSessionData(sessionId) {
   const staff = await prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } });
   const rounds = await prisma.round.findMany({ where: { sessionId, status: 'CLAIMED' }, orderBy: { claimedAt: 'asc' } });
   const awaitingScanCount = session.bookingId ? await prisma.round.count({ where: { bookingId: session.bookingId, status: 'SENT' } }) : 0;
-  const ACT = ['MEMBER_JOIN_REQUESTED', 'MEMBER_APPROVED', 'MEMBER_JOINED_BY_INVITE', 'ITEM_CONFIRMED', 'ITEM_DISPUTED', 'ITEM_REJECTED', 'ITEM_VOID_REQUESTED', 'ROUND_ACKNOWLEDGED', 'BILL_REQUESTED', 'ROUND_SENT'];
+  const ACT = ['MEMBER_JOIN_REQUESTED', 'MEMBER_APPROVED', 'MEMBER_JOINED_BY_INVITE', 'ITEM_CONFIRMED', 'ITEM_DISPUTED', 'ITEM_REJECTED', 'ITEM_CANCELLED', 'ITEM_VOID_REQUESTED', 'ROUND_ACKNOWLEDGED', 'BILL_REQUESTED', 'ROUND_SENT'];
   const activityLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ACT } }, orderBy: { createdAt: 'asc' } });
   const actorStaff = await prisma.staff.findMany({ where: { id: { in: [...new Set(activityLogs.map((l) => l.actorId))] } }, select: { id: true, name: true } });
-  const voidLogs = await prisma.auditLog.findMany({ where: { sessionId, action: 'ITEM_VOID_REQUESTED' }, orderBy: { createdAt: 'asc' } });
+  const voidLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ['ITEM_VOID_REQUESTED', 'ITEM_CANCELLED'] } }, orderBy: { createdAt: 'asc' } });
   const names = await tableNames();
   return { session, names, rounds, awaitingScanCount, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
 }
 
 const publicItem = (i, d) => ({
   id: i.id,
+  menuItemId: i.menuItemId,
   name: i.nameSnapshot,
   price: i.priceSnapshot,
   qty: i.qty,
@@ -31,7 +32,7 @@ const publicItem = (i, d) => ({
   waiterNote: i.waiterNote,
   waiter: d.staffName[i.addedByStaffId] || '—',
   roundId: i.roundId,
-  voidReason: i.status === 'VOID_REQUESTED' ? d.voidReason[i.id] || null : null,
+  voidReason: ['VOID_REQUESTED', 'VOIDED'].includes(i.status) ? d.voidReason[i.id] || null : null,
   createdAt: i.createdAt,
 });
 
@@ -55,6 +56,7 @@ function buildActivity(d, meId) {
         break;
       }
       case 'ITEM_REJECTED': case 'ITEM_DISPUTED': out.push({ ...base, type: 'REJECTED', by, name: l.data?.name }); break;
+      case 'ITEM_CANCELLED': out.push({ ...base, type: 'CANCELLED', by, name: l.data?.name }); break;
       case 'ITEM_VOID_REQUESTED': out.push({ ...base, type: 'VOID_ASK', by, name: l.data?.name }); break;
       case 'ROUND_ACKNOWLEDGED': out.push({ ...base, type: 'VERIFIED', by }); break;
       case 'BILL_REQUESTED': out.push({ ...base, type: 'BILL', by }); break;
