@@ -545,29 +545,93 @@ export default function AddItems() {
   return (
     <div>
       <section aria-label="Booking details" className="mb-3 rounded-2xl border border-line/10 bg-ink/80 p-3 shadow-sm sm:p-3.5">
-        <div className="flex flex-wrap items-start gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-start gap-2.5 sm:gap-3">
           <Link to="/staff" aria-label="Back to tables" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/10 bg-tint/5 text-xl transition-colors hover:bg-tint/10">←</Link>
           <div className="min-w-0 flex-1">
-            <h1 className="break-words text-lg font-bold leading-snug sm:text-2xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
-            <p className="mt-0.5 text-xs leading-snug text-content/70 sm:text-sm">
-              {tab
-                ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed`
-                : data?.sent?.length
-                  ? 'QR sent · Waiting for customer scan'
-                  : draftCount > 0
-                    ? `${draftCount} in draft (${rupees(draftTotal)}) · Ready to place order`
-                    : 'Seated · Ready to take order'}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {data?.booking.layout?.length === 1 && data.booking.layout[0].seats?.length ? (
+                <>
+                  <h1 className="text-lg font-extrabold leading-tight sm:text-xl">Table {data.booking.layout[0].table}</h1>
+                  <span className="inline-flex items-center rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200">
+                    {data.booking.layout[0].seats.length > 1 ? 'Seats' : 'Seat'} {data.booking.layout[0].seats.join(', ')}
+                  </span>
+                </>
+              ) : (
+                <h1 className="break-words text-lg font-extrabold leading-tight sm:text-xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
+              )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+              {tab ? (
+                <>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${billing ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${billing ? 'bg-sky-500' : 'bg-emerald-500'}`} aria-hidden="true" />
+                    {billing ? 'Billing' : 'Active'}
+                  </span>
+                  <span className="font-medium text-content/80">{tab.totals.pendingCount} pending · {rupees(tab.totals.confirmedTotal)} confirmed</span>
+                </>
+              ) : data?.sent?.length ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                    QR sent
+                  </span>
+                  <span className="font-medium text-content/80">Waiting for customer scan</span>
+                </>
+              ) : draftCount > 0 ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" aria-hidden="true" />
+                    Draft
+                  </span>
+                  <span className="font-medium text-content/80">{draftCount} items ({rupees(draftTotal)}) · Ready to place order</span>
+                </>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                    Seated
+                  </span>
+                  <span className="font-medium text-content/80">Ready to take order</span>
+                </>
+              )}
+            </div>
+            {(data?.booking.customerName || data?.booking.customerPhone || data?.booking.partySize) && (
+              <div className="mt-2 flex flex-wrap items-center gap-y-1 text-xs font-semibold text-content/80">
+                {data.booking.customerName && (
+                  <span className="inline-flex items-center gap-1.5 pr-3">
+                    <svg className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    <span className="truncate">{data.booking.customerName}</span>
+                  </span>
+                )}
+                {data.booking.customerPhone && (
+                  <a
+                    className={`inline-flex items-center gap-1.5 tabular-nums transition-colors hover:text-accent ${data.booking.customerName ? 'border-l border-line/20 pl-3 pr-3' : 'pr-3'}`}
+                    href={`tel:${data.booking.customerPhone}`}
+                  >
+                    <svg className="h-3.5 w-3.5 shrink-0 text-content/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                    <span>{data.booking.customerPhone}</span>
+                  </a>
+                )}
+                {data.booking.partySize && (
+                  <span className={`inline-flex items-center gap-1 text-content/75 ${(data.booking.customerName || data.booking.customerPhone) ? 'border-l border-line/20 pl-3' : ''}`}>
+                    👥 {data.booking.partySize} guests{data.booking.sponsorPays ? ' · One person pays' : ''}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5">
-            {billing && <span className="chip border-sky-glow/50 bg-sky-glow/10 text-sky-glow">BILLING</span>}
-            {data?.booking.status === 'ACTIVE' && <BookingTimer startedAt={data.booking.createdAt} />}
-            {data && !tab && !data.sent.length && (
+            {data && !tab && !data.sent.length ? (
               <button
                 type="button"
                 disabled={busy || !online}
                 onClick={cancelBooking}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/35 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
               >
                 <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <circle cx="12" cy="12" r="9" />
@@ -575,6 +639,8 @@ export default function AddItems() {
                 </svg>
                 Cancel booking
               </button>
+            ) : (
+              data?.booking.status === 'ACTIVE' && <BookingTimer startedAt={data.booking.createdAt} />
             )}
             {tab && tab.session.status !== 'CLOSED' && (
               <button
@@ -594,36 +660,6 @@ export default function AddItems() {
             )}
           </div>
         </div>
-
-        {(data?.booking.customerName || data?.booking.customerPhone || data?.booking.partySize) && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-            {data.booking.customerName && (
-              <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line/10 bg-tint/[0.06] px-2.5 py-1 font-semibold text-content">
-                <svg className="h-3.5 w-3.5 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-                <span className="truncate">{data.booking.customerName}</span>
-              </span>
-            )}
-            {data.booking.customerPhone && (
-              <a
-                className="inline-flex items-center gap-1.5 rounded-full border border-line/10 bg-tint/[0.06] px-2.5 py-1 font-semibold tabular-nums text-content/80 transition-colors hover:border-accent/40 hover:text-accent"
-                href={`tel:${data.booking.customerPhone}`}
-              >
-                <svg className="h-3.5 w-3.5 shrink-0 text-content/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                </svg>
-                <span>{data.booking.customerPhone}</span>
-              </a>
-            )}
-            {data.booking.partySize && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-line/10 bg-tint/[0.06] px-2.5 py-1 font-medium text-content/75">
-                👥 {data.booking.partySize} guests{data.booking.sponsorPays ? ' · One person pays' : ''}
-              </span>
-            )}
-          </div>
-        )}
       </section>
       {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
 
