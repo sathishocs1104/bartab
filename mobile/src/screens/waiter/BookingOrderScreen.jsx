@@ -593,16 +593,21 @@ export default function BookingOrderScreen({ navigation, route }) {
 
   const sendOrder = () =>
     run(async () => {
-      const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
-      await load();
-      if (r.released) {
-        setQrToken(null);
-        setView('order');
-        setFlash('✓ Sent for customer confirmation');
-        setTimeout(() => setFlash(''), 2200);
-      } else {
-        setQrJoin(false);
-        setQrToken(r.token);
+      try {
+        const r = await staffApi.post(`/staff/bookings/${bookingId}/send`, draft?.pricingQuote ? { pricingQuote: draft.pricingQuote } : {});
+        await load();
+        if (r.released) {
+          setQrToken(null);
+          setView('order');
+          setFlash('✓ Sent for customer confirmation');
+          setTimeout(() => setFlash(''), 2200);
+        } else {
+          setQrJoin(false);
+          setQrToken(r.token);
+        }
+      } catch (e) {
+        await load();
+        throw e;
       }
     });
 

@@ -1,3 +1,4 @@
+import { publicPricing } from './offerService.js';
 import { prisma } from '../db.js';
 import { totals } from './billService.js';
 import { layoutOf, tableNames } from './layout.js';
@@ -26,6 +27,7 @@ const publicItem = (i, d) => ({
   menuItemId: i.menuItemId,
   name: i.nameSnapshot,
   price: i.priceSnapshot,
+  ...publicPricing(i),
   qty: i.qty,
   type: i.typeSnapshot,
   status: i.status,

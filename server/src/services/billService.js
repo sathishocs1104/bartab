@@ -1,3 +1,4 @@
+import { lineAmount } from './offerService.js';
 import { prisma } from '../db.js';
 import { config } from '../config.js';
 import { getBillingSettings } from './billingSettings.js';
@@ -12,10 +13,10 @@ export function totals(items) {
   let pendingCount = 0;
   for (const i of items) {
     if (i.status === 'CONFIRMED') {
-      confirmedTotal += i.priceSnapshot * i.qty;
+      confirmedTotal += lineAmount(i);
       confirmedCount += i.qty;
     } else if (i.status === 'PENDING') {
-      pendingTotal += i.priceSnapshot * i.qty;
+      pendingTotal += lineAmount(i);
       pendingCount += 1;
     }
   }
@@ -25,17 +26,23 @@ export function totals(items) {
 export function computeBill(items, approvedMemberCount, { partySize = null, sponsorPays = false, discountPercent = 0, billingSettings = null, upiId = null } = {}) {
   const t = totals(items);
   const settings = billingSettings || {};
-  const subtotal = t.confirmedTotal;
-  const discountAmount = Math.round(subtotal * discountPercent / 100);
-  const bar = items.filter(i => i.status === 'CONFIRMED' && i.typeSnapshot === 'BAR').reduce((n,i) => n + i.priceSnapshot*i.qty, 0);
-  const gstBase = items.filter(i => i.status === 'CONFIRMED' && ['FOOD','BEVERAGES','TOBACCO'].includes(i.typeSnapshot)).reduce((n,i) => n + i.priceSnapshot*i.qty, 0);
-  const discounted = base => base - Math.round(base * discountPercent / 100);
+  const confirmed = items.filter(i => i.status === 'CONFIRMED');
+  const subtotal = confirmed.reduce((sum, i) => sum + i.priceSnapshot * i.qty, 0);
+  const offerDiscount = confirmed.reduce((sum, i) => sum + (i.discountSnapshot || 0), 0);
+  // A manual bill discount applies only to lines without a promotional discount.
+  const manualBase = confirmed.filter(i => !i.discountSnapshot).reduce((sum, i) => sum + lineAmount(i), 0);
+  const discountAmount = Math.round(manualBase * discountPercent / 100);
+  const taxBase = types => confirmed.filter(i => types.includes(i.typeSnapshot));
+  const discounted = list => list.reduce((sum, i) => sum + lineAmount(i), 0)
+    - Math.round(list.filter(i => !i.discountSnapshot).reduce((sum, i) => sum + lineAmount(i), 0) * discountPercent / 100);
+  const bar = taxBase(['BAR']);
+  const gstBase = taxBase(['FOOD', 'BEVERAGES', 'TOBACCO']);
   const cgst = settings.gstEnabled ? Math.round(discounted(gstBase) * settings.gstRate / 200) : 0;
   const sgst = cgst;
   const vat = settings.vatEnabled ? Math.round(discounted(bar) * settings.vatRate / 100) : 0;
-  const beforeRounding = subtotal - discountAmount + cgst + sgst + vat;
+  const beforeRounding = subtotal - offerDiscount - discountAmount + cgst + sgst + vat;
   const total = billingSettings ? Math.round(beforeRounding / 100) * 100 : beforeRounding;
-  const charges = { subtotal, discountPercent, discountAmount, cgst, sgst, vat, gstRate: settings.gstEnabled ? settings.gstRate : 0, vatRate: settings.vatEnabled ? settings.vatRate : 0, roundOff: total - beforeRounding };
+  const charges = { subtotal, offerDiscount, discountPercent, discountAmount, cgst, sgst, vat, gstRate: settings.gstEnabled ? settings.gstRate : 0, vatRate: settings.vatEnabled ? settings.vatRate : 0, roundOff: total - beforeRounding };
   const n = Math.max(1, partySize || approvedMemberCount); // real head count when the waiter entered it
   const perMember = sponsorPays ? null : Math.ceil(total / n); // a sponsor pays everything: no split
   const blockers = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED').length;
@@ -52,10 +59,11 @@ export function consolidate(items) {
   const map = new Map();
   for (const i of items) {
     if (i.status !== 'CONFIRMED') continue;
-    const key = `${i.nameSnapshot}|${i.priceSnapshot}`;
-    const line = map.get(key) || { name: i.nameSnapshot, price: i.priceSnapshot, qty: 0, amount: 0 };
+    const key = `${i.nameSnapshot}|${i.priceSnapshot}|${i.offerSnapshot?.id || ""}|${i.offerSnapshot?.label || ""}`;
+    const line = map.get(key) || { name: i.nameSnapshot, price: i.priceSnapshot, qty: 0, amount: 0, discount: 0, offer: i.offerSnapshot || null };
     line.qty += i.qty;
-    line.amount += i.priceSnapshot * i.qty;
+    line.amount += lineAmount(i);
+    line.discount += i.discountSnapshot || 0;
     map.set(key, line);
   }
   return [...map.values()].sort((a, b) => b.amount - a.amount);
@@ -106,7 +114,7 @@ export async function buildPrintableBill(sessionId, db = prisma) {
     waiters: waiters.map((w) => w.name),
     rounds: await buildBillRounds(sessionId, s.items, db),
     ...bill,
-    receiptLines: s.items.filter(i => i.status === 'CONFIRMED').map(i => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, amount: i.qty * i.priceSnapshot })),
+    receiptLines: s.items.filter(i => i.status === 'CONFIRMED').map(i => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, amount: lineAmount(i), discount: i.discountSnapshot || 0, offer: i.offerSnapshot || null })),
     lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember, sponsorPays: bill.sponsorPays, partySize: bill.partySize,
     pendingCount: bill.pendingCount, blockers: bill.blockers,
     upiUri: bill.upiUri, // for the WAITER's payment screen only; never sent to customers

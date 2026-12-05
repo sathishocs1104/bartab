@@ -1,3 +1,4 @@
+import { lineAmount } from './offerService.js';
 import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
 
@@ -37,7 +38,7 @@ export function dashboardRange(query, now = new Date()) {
   return { from, to, start, end: cutoff, previousStart, previousEnd, days };
 }
 
-const confirmed = (s) => s.items.filter((i) => i.status === 'CONFIRMED').reduce((n, i) => n + i.priceSnapshot * i.qty, 0);
+const confirmed = (s) => s.items.filter((i) => i.status === 'CONFIRMED').reduce((n, i) => n + lineAmount(i), 0);
 const involved = (s, id) => !id || s.booking?.createdByStaffId === id || s.items.some((i) => i.addedByStaffId === id);
 const within = (date, start, end) => date && +date >= +start && +date < +end;
 

@@ -77,6 +77,27 @@ model MenuItem {
   active   Boolean @default(true)
 }
 
+// Dates/times are local Asia/Kolkata wall-clock values. Overnight windows belong to their start date.
+model Offer {
+  id          String   @id @default(cuid())
+  name        String
+  kind        String // PERCENT | BOGO
+  percent     Int      @default(0)
+  active      Boolean  @default(true)
+  startDate   String
+  endDate     String
+  weekdays    Int[]
+  allDay      Boolean  @default(false)
+  startTime   String   @default("00:00")
+  endTime     String   @default("23:59")
+  scope       String // ITEMS | CATEGORIES
+  menuItemIds String[]
+  categories  String[]
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model Staff {
   id      String @id @default(cuid())
   name    String @unique
@@ -147,6 +168,8 @@ model Member {
 }
 
 model OrderItem {
+  offerSnapshot Json?
+  discountSnapshot Int @default(0) // total line discount in paise, locked on send
   typeSnapshot MenuType?
   id             String     @id @default(cuid())
   sessionId      String? // null until the customer claims the round

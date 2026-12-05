@@ -94,7 +94,7 @@ export default function AddItems() {
   const repeatServing = repeating ? menu.find((item) => item.id === repeating.menuItemId && item.active !== false) : null;
   const draft = data?.draft;
   const quantities = (draft?.items || []).reduce((counts, item) => ({ ...counts, [item.menuItemId]: (counts[item.menuItemId] || 0) + item.qty }), {});
-  const draftTotal = draft ? draft.items.reduce((n, i) => n + i.price * i.qty, 0) : 0;
+  const draftTotal = draft ? draft.items.reduce((n, i) => n + (i.amount ?? i.price * i.qty), 0) : 0;
   const draftCount = draft ? draft.items.reduce((n, i) => n + i.qty, 0) : 0;
 
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (e) { setErr(e.message); } setBusy(false); };
@@ -132,15 +132,19 @@ export default function AddItems() {
     repeatInFlight.current = false;
   };
   const send = () => run(async () => {
-    const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
-    await load();
-    if (r.released) {
-      setQrToken(null);
-      setView('order');
-      setFlash('✓ Sent for customer confirmation');
-      setTimeout(() => setFlash(''), 2200);
-    } else { setQrJoin(false); setQrToken(r.token); } // First order opens the customer interface.
-
+    try {
+      const r = await staffApi.post(`/staff/bookings/${bookingId}/send`, draft?.pricingQuote ? { pricingQuote: draft.pricingQuote } : {});
+      await load();
+      if (r.released) {
+        setQrToken(null);
+        setView('order');
+        setFlash('✓ Sent for customer confirmation');
+        setTimeout(() => setFlash(''), 2200);
+      } else { setQrJoin(false); setQrToken(r.token); } // First order opens the customer interface.
+    } catch (e) {
+      await load();
+      throw e;
+    }
   });
   const [paying, setPaying] = useState(false);
   const [discount, setDiscount] = useState('');
@@ -399,7 +403,14 @@ export default function AddItems() {
                           : 'border-line/15 bg-tint/[0.04] hover:border-line/30'
                       }`}
                     >
-                      <p className="min-w-0 flex-1 break-words text-[13px] font-bold text-content leading-snug">{v.size || 'Standard serving'}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-[13px] font-bold text-content leading-snug">{v.size || 'Standard serving'}</p>
+                        {v.offer && (
+                          <span className="mt-1 inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            {v.offer.label}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex shrink-0 items-center gap-3">
                         <p className="shrink-0 text-[15px] font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300">{rupees(v.price)}</p>
                         <div className="flex items-center gap-2">
@@ -459,18 +470,37 @@ export default function AddItems() {
         {!draft && <div className="glass rounded-3xl p-6 text-center text-content/75">Pick items from the menu</div>}
         {draft && (
           <div className="glass space-y-2 rounded-3xl border border-violet-400/30 p-4">
-            {draft.items.map((i) => (
-              <div key={i.id} className="flex items-center gap-3">
-                <div className="text-2xl">{iconFor(i.name, i.type)}</div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
-                  {i.waiterNote && <div className="text-sm text-content/80">📝 {i.waiterNote}</div>}
+            {draft.items.map((i) => {
+              const lineTotal = i.amount ?? i.price * i.qty;
+              return (
+                <div key={i.id} className="flex items-center gap-3">
+                  <div className="text-2xl">{iconFor(i.name, i.type)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 font-bold leading-tight">
+                      <span>{i.qty} × {i.name}</span>
+                      {i.offer && (
+                        <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                          {i.offer.label}
+                        </span>
+                      )}
+                    </div>
+                    {i.waiterNote && <div className="text-sm text-content/80">📝 {i.waiterNote}</div>}
+                  </div>
+                  <div className="text-right font-bold tabular-nums">
+                    <div>{rupees(lineTotal)}</div>
+                    {i.discount > 0 && <div className="text-xs font-normal text-content/50 line-through">{rupees(i.price * i.qty)}</div>}
+                  </div>
+                  <button className="grid h-12 w-12 place-items-center rounded-xl bg-tint/10" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }} aria-label="Note">📝</button>
                 </div>
-                <div className="font-bold">{rupees(i.price * i.qty)}</div>
-                <button className="grid h-12 w-12 place-items-center rounded-xl bg-tint/10" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }} aria-label="Note">📝</button>
+              );
+            })}
+            {draft.offerDiscount > 0 && (
+              <div className="flex items-center justify-between border-t border-line/10 pt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                <span>Offer discount</span>
+                <span className="tabular-nums">−{rupees(draft.offerDiscount)}</span>
               </div>
-            ))}
-            <div className="flex items-center justify-between border-t border-line/10 pt-3 text-lg font-extrabold"><span>Total</span><span>{rupees(draftTotal)}</span></div>
+            )}
+            <div className={`flex items-center justify-between ${draft.offerDiscount > 0 ? 'pt-1' : 'border-t border-line/10 pt-3'} text-lg font-extrabold`}><span>Total</span><span className="tabular-nums">{rupees(draftTotal)}</span></div>
             <button
               type="button"
               className="mx-auto inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#14532D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45 sm:w-auto sm:px-8"
@@ -543,9 +573,18 @@ export default function AddItems() {
                   <div className="flex items-start gap-2.5">
                     <div className="text-3xl">{iconFor(i.name, i.type)}</div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold leading-tight">{i.qty} × {i.name}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 font-bold leading-tight">
+                        <span>{i.qty} × {i.name}</span>
+                        {i.offer && (
+                          <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            {i.offer.label}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-sm text-content/70">
-                        <span className={`font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300 ${i.status === 'VOIDED' ? 'line-through opacity-60' : ''}`}>{rupees(i.price * i.qty)}</span> · {timeOf(i.createdAt)} · {i.waiter}
+                        <span className={`font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300 ${i.status === 'VOIDED' ? 'line-through opacity-60' : ''}`}>{rupees(i.amount ?? i.price * i.qty)}</span>
+                        {i.discount > 0 && <span className="ml-1.5 text-xs tabular-nums text-content/45 line-through">{rupees(i.price * i.qty)}</span>}
+                        {' '}· {timeOf(i.createdAt)} · {i.waiter}
                       </div>
                     </div>
                     <StatusBadge status={i.status} />

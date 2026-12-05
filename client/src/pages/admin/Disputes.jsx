@@ -33,9 +33,9 @@ export default function Disputes() {
               <div className="text-4xl">{iconFor(d.name, d.type)}</div>
               <div className="flex-1">
                 <div className="text-xl font-bold">{d.qty} × {d.name}</div>
-                <div className="text-sm text-content/75">Table {d.table} · {timeOf(d.createdAt)}</div>
+                <div className="text-sm text-content/75">Table {d.table} · {timeOf(d.createdAt)}{d.offer?.label ? ` · ${d.offer.label}` : ''}</div>
               </div>
-              <div className="text-xl font-extrabold">{rupees(d.price * d.qty)}</div>
+              <div className="text-xl font-extrabold">{rupees(d.amount ?? d.price * d.qty)}</div>
             </div>
             {d.waiterNote && <div className="mt-3 rounded-xl bg-tint/5 px-3 py-2 text-sm text-content/90">📝 Waiter: {d.waiterNote}</div>}
             <div className="mt-4 grid grid-cols-2 gap-3">

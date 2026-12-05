@@ -1,3 +1,4 @@
+import { bestOffer, offerLabel } from '../services/offerService.js';
 import { createRecovery } from '../services/recoveryService.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -59,7 +60,12 @@ router.get('/menu', requireStaff, asyncHandler(async (_req, res) => {
   const categories = await prisma.menuCategory.findMany();
   const disabled = categories.filter((c) => !c.active);
   const menu = await prisma.menuItem.findMany({ where: { active: true, category: { notIn: disabled.map((c) => c.name) } }, orderBy: [{ category: 'asc' }, { name: 'asc' }] });
-  res.json({ menu: sortMenu(menu, categories) });
+  const offers = await prisma.offer.findMany({ where: { active: true } });
+  const now = new Date();
+  res.json({ menu: sortMenu(menu, categories).map(item => {
+    const best = bestOffer(offers, item, item.price, 2, now);
+    return { ...item, offer: best ? { id: best.offer.id, name: best.offer.name, kind: best.offer.kind, percent: best.offer.percent, label: offerLabel(best.offer), timing: best.offer.allDay ? 'All day' : `${best.offer.startTime}–${best.offer.endTime} IST` } : null };
+  }) });
 }));
 
 router.get('/staff/tables', requireStaff, asyncHandler(async (_req, res) => {
@@ -127,8 +133,8 @@ router.post('/staff/bookings/:id/items/batch', ...requireWaiter, asyncHandler(as
 }));
 
 router.post('/staff/bookings/:id/send', ...requireWaiter, asyncHandler(async (req, res) => {
-  z.object({}).strict().parse(req.body ?? {});
-  const r = await rounds.sendRound(req.staff, req.params.id);
+  const { pricingQuote } = z.object({ pricingQuote: z.string().length(64).optional() }).strict().parse(req.body ?? {});
+  const r = await rounds.sendRound(req.staff, req.params.id, pricingQuote);
   if (r.sessionId) await publishSession(r.sessionId); // refresh scan/verification requirements
   else publishStaff();
   res.json({ released: r.released, roundId: r.round.id, token: r.token });
