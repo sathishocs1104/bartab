@@ -21,15 +21,24 @@ export function getApiOrigin() {
   return currentOrigin;
 }
 
-async function request(method, path, body) {
+export function getApiToken() {
+  return currentToken;
+}
+
+export function triggerUnauthorized() {
+  if (currentToken) unauthorizedHandler?.();
+}
+
+async function request(method, path, body, binaryContentType) {
   const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (binaryContentType) headers['Content-Type'] = binaryContentType;
+  else if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
 
   const res = await fetch(`${currentOrigin}/api${path}`, {
     method,
     headers,
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    ...(body !== undefined ? { body: binaryContentType ? body : JSON.stringify(body) } : {}),
   });
 
   const text = await res.text();
@@ -46,6 +55,7 @@ async function request(method, path, body) {
     }
     const err = new Error(data?.error || data?.message || `Request failed (${res.status})`);
     err.status = res.status;
+    err.data = data;
     throw err;
   }
 
@@ -55,6 +65,7 @@ async function request(method, path, body) {
 export const staffApi = {
   get: (path) => request('GET', path),
   post: (path, body) => request('POST', path, body),
+  postBinary: (path, contentType, body) => request('POST', path, body, contentType),
   patch: (path, body) => request('PATCH', path, body),
   del: (path) => request('DELETE', path),
 };

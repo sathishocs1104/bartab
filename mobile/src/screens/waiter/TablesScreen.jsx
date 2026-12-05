@@ -32,7 +32,7 @@ const CountChip = ({ n, label, tone }) => (n > 0 ? <Chip label={`${n} ${label}`}
 export default function TablesScreen({ navigation }) {
   const { theme } = useTheme();
   const r = useResponsive();
-  const { staff } = useStaff();
+  const { staff, reconcileBillAlerts } = useStaff();
   const isWaiter = staff?.role === 'WAITER';
   const openBooking = useGuardedPress((bookingId) => navigation.navigate('BookingOrder', { bookingId }), !isWaiter, 500);
 
@@ -50,10 +50,11 @@ export default function TablesScreen({ navigation }) {
     try {
       const r = await staffApi.get('/staff/tables');
       setTables(r.tables);
+      reconcileBillAlerts(r.tables);
     } catch (e) {
       setErr(e.message);
     }
-  }, []);
+  }, [reconcileBillAlerts]);
 
   useLive('tables:update', load);
   useFocusEffect(
@@ -322,7 +323,7 @@ export default function TablesScreen({ navigation }) {
                                   <CountChip n={b.session.counts.PENDING} label="pending" tone="amber" />
                                   <CountChip n={b.session.counts.DISPUTED} label="disputed" tone="rose" />
                                   <CountChip n={b.session.counts.VOID_REQUESTED} label="void?" tone="sky" />
-                                  <CountChip n={b.session.counts.CONFIRMED} label="confirmed" tone="mint" />
+                                  <CountChip n={b.session.counts.CONFIRMED} label="delivered" tone="mint" />
                                 </>
                               ) : null}
                             </View>

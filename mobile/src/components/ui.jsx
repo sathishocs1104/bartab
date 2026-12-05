@@ -557,12 +557,15 @@ function tabletButtonStyle(isTablet, small, style) {
   };
 }
 
-export function PrimaryButton({ title, icon, onPress, disabled, loading, style, small }) {
+export function PrimaryButton({ title, icon, onPress, disabled, loading, style, small, numberOfLines }) {
   const { theme } = useTheme();
   const r = useResponsive();
   const isDisabled = disabled || loading;
   const handlePress = useGuardedPress(onPress, isDisabled, 550);
   const fgColor = isDisabled ? theme.disabledText : '#FFFFFF';
+  const flatStyle = StyleSheet.flatten(style) || {};
+  const btnRadius = flatStyle.borderRadius ?? 16;
+  const { paddingHorizontal: innerPadH, ...outerStyle } = flatStyle;
   return (
     <Pressable
       onPress={handlePress}
@@ -570,13 +573,13 @@ export function PrimaryButton({ title, icon, onPress, disabled, loading, style, 
       disabled={isDisabled}
       style={({ pressed }) => [
         {
-          borderRadius: 16,
+          borderRadius: btnRadius,
           overflow: 'hidden',
           opacity: pressed && !isDisabled ? 0.9 : 1,
           transform: [{ scale: pressed && !isDisabled ? 0.98 : 1 }],
         },
         tabletButtonStyle(r.isTablet, small, style),
-        style,
+        outerStyle,
       ]}
     >
       <LinearGradient
@@ -584,26 +587,32 @@ export function PrimaryButton({ title, icon, onPress, disabled, loading, style, 
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
+          flexGrow: 1,
+          borderRadius: btnRadius,
           minHeight: small ? 44 : 52,
-          paddingHorizontal: small ? 14 : r.isTablet ? 26 : 18,
+          paddingHorizontal: innerPadH ?? (small ? 14 : r.isTablet ? 26 : 18),
           paddingVertical: small ? 10 : 13,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 8,
+          gap: small ? 6 : 8,
         }}
       >
         {loading ? (
           <ActivityIndicator color={fgColor} />
         ) : (
           <>
-            {renderIcon(icon, small ? 17 : 19, fgColor)}
+            {renderIcon(icon, small ? 16 : 19, fgColor)}
             <Text
+              numberOfLines={numberOfLines}
+              adjustsFontSizeToFit={numberOfLines === 1}
+              minimumFontScale={0.82}
               style={{
                 fontFamily: FONTS.sansBold,
-                fontSize: small ? 14 : 16,
+                fontSize: small ? 13.5 : 16,
                 color: fgColor,
                 textAlign: 'center',
+                flexShrink: 1,
               }}
             >
               {title}
@@ -673,7 +682,7 @@ export function GreenButton({ title, icon, onPress, disabled, loading, style, sm
   );
 }
 
-export function GhostButton({ title, icon, onPress, disabled, style, small, danger = false }) {
+export function GhostButton({ title, icon, onPress, disabled, style, small, danger = false, numberOfLines }) {
   const { theme } = useTheme();
   const r = useResponsive();
   const handlePress = useGuardedPress(onPress, disabled, 450);
@@ -685,7 +694,7 @@ export function GhostButton({ title, icon, onPress, disabled, style, small, dang
       disabled={disabled}
       style={({ pressed }) => [
         {
-          minHeight: small ? 42 : 50,
+          minHeight: small ? 44 : 50,
           paddingHorizontal: small ? 12 : r.isTablet ? 24 : 16,
           paddingVertical: small ? 8 : 12,
           borderRadius: 16,
@@ -695,7 +704,7 @@ export function GhostButton({ title, icon, onPress, disabled, style, small, dang
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 7,
+          gap: small ? 5 : 7,
           opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
         },
         tabletButtonStyle(r.isTablet, small, style),
@@ -704,11 +713,15 @@ export function GhostButton({ title, icon, onPress, disabled, style, small, dang
     >
       {renderIcon(icon, small ? 16 : 18, fgColor)}
       <Text
+        numberOfLines={numberOfLines}
+        adjustsFontSizeToFit={numberOfLines === 1}
+        minimumFontScale={0.82}
         style={{
           fontFamily: FONTS.sansSemi,
           fontSize: small ? 13.5 : 15,
           color: fgColor,
           textAlign: 'center',
+          flexShrink: 1,
         }}
       >
         {title}
@@ -759,10 +772,10 @@ export function Chip({ label, icon, tone = 'neutral', style, onPress }) {
 export function StatusBadge({ status }) {
   const map = {
     PENDING: { label: 'Pending', icon: 'time-outline', tone: 'amber' },
-    CONFIRMED: { label: 'Confirmed', icon: 'checkmark-circle-outline', tone: 'mint' },
+    CONFIRMED: { label: 'Delivered', icon: 'checkmark-circle-outline', tone: 'mint' },
     DISPUTED: { label: 'Disputed', icon: 'alert-circle-outline', tone: 'rose' },
     VOID_REQUESTED: { label: 'Void req', icon: 'help-circle-outline', tone: 'sky' },
-    VOIDED: { label: 'Voided', icon: 'close-circle-outline', tone: 'neutral' },
+    VOIDED: { label: 'Cancelled', icon: 'close-circle-outline', tone: 'neutral' },
   };
   const item = map[status] || { label: status, tone: 'neutral' };
   return <Chip label={item.label} icon={item.icon} tone={item.tone} />;
@@ -1407,76 +1420,176 @@ export function Sheet({ open, onClose, title, children, footer }) {
   );
 }
 
-export function SelectSheet({ label, value, options, placeholder = 'Choose…', onChange }) {
+export function SelectSheet({ label, value, options, placeholder = 'Choose…', onChange, disabled = false }) {
   const { theme } = useTheme();
-  const [open, setOpen] = useState(false);
+  const r = useResponsive();
+  const triggerRef = useRef(null);
+  const [anchor, setAnchor] = useState(null);
   const selected = options.find((o) => o.value === value);
+  const open = !!anchor;
+
+  const openMenu = () => {
+    if (disabled) return;
+    Keyboard.dismiss();
+    const fallback = {
+      left: 16,
+      width: Math.max(180, r.width - 32),
+      top: Math.max(r.insets.top + 60, Math.round(r.height * 0.25)),
+      maxHeight: Math.min(320, Math.round(r.height * 0.5)),
+    };
+    if (!triggerRef.current || typeof triggerRef.current.measureInWindow !== 'function') {
+      setAnchor(fallback);
+      return;
+    }
+    triggerRef.current.measureInWindow((x, y, width, height) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || width <= 0) {
+        setAnchor(fallback);
+        return;
+      }
+      const winH = r.height || Dimensions.get('window').height;
+      const winW = r.width || Dimensions.get('window').width;
+      const safeTop = Math.max(r.insets.top + 8, 12);
+      const safeBottom = Math.max(r.insets.bottom + 8, 12);
+      const spaceBelow = winH - safeBottom - (y + height);
+      const spaceAbove = y - safeTop;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(96, Math.min(340, (openUp ? spaceAbove : spaceBelow) - 10));
+      const w = Math.max(160, Math.min(width, winW - 16));
+      const left = Math.max(8, Math.min(x, winW - w - 8));
+      setAnchor(
+        openUp
+          ? { left, width: w, bottom: Math.max(safeBottom, winH - y + 6), maxHeight }
+          : { left, width: w, top: Math.max(safeTop, y + height + 6), maxHeight }
+      );
+    });
+  };
 
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        style={{
-          minHeight: 46,
-          borderRadius: 14,
-          borderWidth: 1,
-          borderColor: theme.inputBorder,
-          backgroundColor: theme.inputBg,
-          paddingHorizontal: 12,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <Text
-          numberOfLines={1}
-          style={{
-            fontFamily: FONTS.sansMedium,
-            fontSize: 14.5,
-            color: selected ? theme.content : theme.placeholder,
-            flex: 1,
-          }}
-        >
-          {selected ? selected.label : placeholder}
-        </Text>
-        <Ionicons name="chevron-down-outline" size={16} color={theme.contentMuted} />
-      </Pressable>
-
-      <Sheet open={open} onClose={() => setOpen(false)} title={label || placeholder}>
-        <View style={{ gap: 8 }}>
-          {options.map((opt) => {
-            const active = opt.value === value;
-            return (
-              <Pressable
-                key={String(opt.value)}
-                onPress={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                style={{
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: active ? theme.accentBorder : theme.line,
-                  backgroundColor: active ? theme.accentBg : theme.surfaceSoft,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 15, color: active ? theme.accent : theme.content }}>
-                  {opt.label}
-                </Text>
-                {opt.hint ? (
-                  <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>{opt.hint}</Text>
-                ) : null}
-              </Pressable>
-            );
+      <View ref={triggerRef} collapsable={false}>
+        <Pressable
+          unstable_pressDelay={0}
+          disabled={disabled}
+          accessibilityLabel={label || placeholder}
+          onPress={() => (open ? setAnchor(null) : openMenu())}
+          style={({ pressed }) => ({
+            minHeight: 46,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: open ? theme.accentBorder : theme.inputBorder,
+            backgroundColor: theme.inputBg,
+            paddingHorizontal: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            opacity: disabled ? 0.5 : pressed ? 0.88 : 1,
           })}
+        >
+          <Text
+            numberOfLines={1}
+            style={{
+              fontFamily: FONTS.sansMedium,
+              fontSize: 14.5,
+              color: selected ? theme.content : theme.placeholder,
+              flex: 1,
+            }}
+          >
+            {selected ? selected.label : placeholder}
+          </Text>
+          <Ionicons
+            name={open ? 'chevron-up-outline' : 'chevron-down-outline'}
+            size={16}
+            color={theme.contentMuted}
+          />
+        </Pressable>
+      </View>
+
+      <Modal visible={open} transparent statusBarTranslucent animationType="none" onRequestClose={() => setAnchor(null)}>
+        <View style={{ flex: 1 }}>
+          <Pressable
+            style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0, 0, 0, 0.25)' }]}
+            onPress={() => setAnchor(null)}
+          />
+          {anchor ? (
+            <View
+              style={{
+                position: 'absolute',
+                left: anchor.left,
+                width: anchor.width,
+                ...(anchor.top !== undefined ? { top: anchor.top } : { bottom: anchor.bottom }),
+                maxHeight: anchor.maxHeight,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: theme.isDark ? 'rgba(196, 181, 253, 0.28)' : theme.glassStrongBorder,
+                backgroundColor: theme.isDark ? '#151729' : '#FFFFFF',
+                padding: 6,
+                elevation: 24,
+                shadowColor: '#000',
+                shadowOpacity: 0.35,
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 8 },
+              }}
+            >
+              <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="always">
+                {options.length === 0 ? (
+                  <View style={{ paddingHorizontal: 12, paddingVertical: 12 }}>
+                    <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>
+                      Nothing to choose
+                    </Text>
+                  </View>
+                ) : (
+                  options.map((opt) => {
+                    const active = opt.value === value;
+                    return (
+                      <Pressable
+                        key={String(opt.value)}
+                        unstable_pressDelay={0}
+                        onPress={() => {
+                          onChange(opt.value);
+                          setAnchor(null);
+                        }}
+                        style={({ pressed }) => ({
+                          minHeight: 44,
+                          borderRadius: 12,
+                          paddingHorizontal: 12,
+                          paddingVertical: 10,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          backgroundColor: active
+                            ? theme.accentBg
+                            : pressed
+                              ? theme.surfaceSoft
+                              : 'transparent',
+                        })}
+                      >
+                        <Text
+                          style={{
+                            flex: 1,
+                            fontFamily: FONTS.sansSemi,
+                            fontSize: 14.5,
+                            color: active ? theme.accent : theme.content,
+                          }}
+                        >
+                          {opt.label}
+                        </Text>
+                        {opt.hint ? (
+                          <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                            {opt.hint}
+                          </Text>
+                        ) : null}
+                        {active ? <Ionicons name="checkmark-outline" size={17} color={theme.mint} /> : null}
+                      </Pressable>
+                    );
+                  })
+                )}
+              </ScrollView>
+            </View>
+          ) : null}
         </View>
-      </Sheet>
+      </Modal>
     </>
   );
 }

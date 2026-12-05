@@ -8,6 +8,7 @@ import QRCode from 'react-native-qrcode-svg';
 import Svg, { Line, Path } from 'react-native-svg';
 import { getApiOrigin, staffApi } from '../../lib/api';
 import { iconFor, layoutLabel, rupees, subCategoryEmoji, timeOf } from '../../lib/format';
+import { voidReasonsFor } from '../../lib/voidReasons';
 import { useLive, useStaff } from '../../context/StaffContext';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
@@ -441,7 +442,7 @@ export default function BookingOrderScreen({ navigation, route }) {
   const { bookingId } = route.params;
   const { theme } = useTheme();
   const r = useResponsive();
-  const { online } = useStaff();
+  const { online, dismissBillAlert } = useStaff();
 
   const [menu, setMenu] = useState([]);
   const [data, setData] = useState(null);
@@ -474,7 +475,12 @@ export default function BookingOrderScreen({ navigation, route }) {
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryPhone, setRecoveryPhone] = useState('');
   const [recovery, setRecovery] = useState(null);
+  const [repeating, setRepeating] = useState(null);
+  const [repeatQty, setRepeatQty] = useState(1);
+  const repeatInFlight = useRef(false);
   const [voiding, setVoiding] = useState(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [voidDropdownOpen, setVoidDropdownOpen] = useState(false);
   const [noting, setNoting] = useState(null);
   const [text, setText] = useState('');
 
@@ -684,6 +690,7 @@ export default function BookingOrderScreen({ navigation, route }) {
 
   useEffect(() => {
     if (!bookingEnded) return;
+    dismissBillAlert(receiptSessionId, bookingId);
     Keyboard.dismiss();
     setVerifying(null);
     setPaying(false);
@@ -691,25 +698,28 @@ export default function BookingOrderScreen({ navigation, route }) {
     setActionsOpen(false);
     setRecoveryOpen(false);
     setEscaping(false);
+    setRepeating(null);
     setVoiding(null);
+    setVoidDropdownOpen(false);
     setNoting(null);
     setQrToken(null);
-  }, [bookingEnded]);
+  }, [bookingEnded, bookingId, receiptSessionId, dismissBillAlert]);
 
   useEffect(() => {
     if (verifying && !readyToVerify.some((round) => round.id === verifying.id)) {
       setVerifying(null);
       return;
     }
-    if (bookingEnded || !online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting) return;
+    if (bookingEnded || !online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting || repeating) return;
     const next = readyToVerify.find((round) => !openedVerification.current.has(round.id));
     if (next) {
       openedVerification.current.add(next.id);
       setVerifying(next);
     }
-  }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting]);
+  }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting, repeating]);
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
   const canAdd = online && !billing && !bookingEnded;
+  const repeatServing = repeating ? menu.find((item) => item.id === repeating.menuItemId && item.active !== false) : null;
   const draft = data?.draft;
   const quantities = (draft?.items || []).reduce(
     (counts, item) => ({ ...counts, [item.menuItemId]: (counts[item.menuItemId] || 0) + item.qty }),
@@ -762,6 +772,20 @@ export default function BookingOrderScreen({ navigation, route }) {
     }
   };
 
+  const submitRepeat = async () => {
+    if (!canAdd || busy || repeatInFlight.current || !repeatServing || !Number.isInteger(repeatQty) || repeatQty < 1 || repeatQty > 50) return;
+    repeatInFlight.current = true;
+    await run(async () => {
+      await staffApi.post(`/staff/bookings/${bookingId}/items`, { menuItemId: repeatServing.id, qty: repeatQty });
+      setRepeating(null);
+      await load();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setFlash(`${repeatQty} × ${repeating.name} added to the new round draft`);
+      setTimeout(() => setFlash(''), 2200);
+    });
+    repeatInFlight.current = false;
+  };
+
   const sendOrder = () =>
     run(async () => {
       const r = await staffApi.post(`/staff/bookings/${bookingId}/send`);
@@ -796,6 +820,7 @@ export default function BookingOrderScreen({ navigation, route }) {
   const markEscaped = () =>
     run(async () => {
       await staffApi.post(`/staff/sessions/${tab.session.id}/escaped`, { reason: escReason.trim() });
+      dismissBillAlert(tab.session.id, bookingId);
       setEscaping(false);
       navigation.goBack();
     });
@@ -804,6 +829,7 @@ export default function BookingOrderScreen({ navigation, route }) {
     run(async () => {
       const id = tab.session.id;
       await staffApi.post(`/staff/sessions/${id}/close`, { method, expectedTotal: payBill?.total });
+      dismissBillAlert(id, bookingId);
       setPaying(false);
       setPaidNote(true);
       setPrintId(id);
@@ -1945,7 +1971,54 @@ export default function BookingOrderScreen({ navigation, route }) {
         ) : (
           /* Order Pane */
           <View style={{ gap: 14 }}>
-            <GhostButton small icon="arrow-back-outline" title="Back to Menu" onPress={() => selectPanel('bar')} style={{ alignSelf: 'flex-start' }} />
+            <Pressable
+              unstable_pressDelay={0}
+              onPress={() => selectPanel('bar')}
+              style={({ pressed }) => ({
+                borderRadius: 18,
+                overflow: 'hidden',
+                elevation: 4,
+                shadowColor: '#4F46E5',
+                shadowOpacity: 0.28,
+                shadowRadius: 10,
+                shadowOffset: { width: 0, height: 4 },
+                transform: [{ scale: pressed ? 0.985 : 1 }],
+              })}
+            >
+              <LinearGradient
+                colors={theme.selectedGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                }}
+              >
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    backgroundColor: 'rgba(255,255,255,0.2)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="arrow-back-outline" size={22} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: '#FFFFFF' }}>
+                    Back to item menu
+                  </Text>
+                  <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.9)' }}>
+                    Browse drinks & food · Add more items
+                  </Text>
+                </View>
+              </LinearGradient>
+            </Pressable>
 
             <View style={{ gap: 8 }}>
               <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: theme.contentMuted }}>
@@ -2119,6 +2192,7 @@ export default function BookingOrderScreen({ navigation, route }) {
                                     fontFamily: FONTS.sansBold,
                                     color: theme.isDark ? '#7DD3FC' : '#1D4ED8',
                                     fontVariant: ['tabular-nums'],
+                                    ...(i.status === 'VOIDED' ? { textDecorationLine: 'line-through', opacity: 0.6 } : null),
                                   }}
                                 >
                                   {rupees(i.price * i.qty)}
@@ -2139,18 +2213,36 @@ export default function BookingOrderScreen({ navigation, route }) {
                           ) : null}
                           {i.voidReason ? (
                             <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.sky }}>
-                              Void asked: “{i.voidReason}”
+                              {i.status === 'VOIDED' ? 'Cancelled' : 'Cancellation requested'}: “{i.voidReason}”
                             </Text>
                           ) : null}
 
-                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
+                            {r.ackedAt ? (
+                              <PrimaryButton
+                                small
+                                numberOfLines={1}
+                                icon="repeat-outline"
+                                title="Repeat"
+                                style={{ flex: 1, borderRadius: 12, paddingHorizontal: 8 }}
+                                disabled={!canAdd || busy}
+                                onPress={() => {
+                                  setRepeating(i);
+                                  setRepeatQty(i.qty);
+                                }}
+                              />
+                            ) : null}
                             {i.status === 'PENDING' || i.status === 'CONFIRMED' ? (
                               <GhostButton
                                 small
-                                style={{ flex: 1 }}
-                                title="Request void"
+                                danger
+                                numberOfLines={1}
+                                style={{ flex: 1.25, borderRadius: 12, paddingHorizontal: 8 }}
+                                title="Request Void"
                                 onPress={() => {
                                   setVoiding(i);
+                                  setVoidReason('');
+                                  setVoidDropdownOpen(false);
                                   setText('');
                                 }}
                               />
@@ -2158,7 +2250,8 @@ export default function BookingOrderScreen({ navigation, route }) {
                             {i.status !== 'VOIDED' ? (
                               <GhostButton
                                 small
-                                style={{ flex: 1 }}
+                                numberOfLines={1}
+                                style={{ flex: 1, borderRadius: 12, paddingHorizontal: 8 }}
                                 title="Note"
                                 icon="create-outline"
                                 onPress={() => {
@@ -2284,16 +2377,17 @@ export default function BookingOrderScreen({ navigation, route }) {
                 pointerEvents="none"
                 style={{
                   position: 'absolute',
-                  backgroundColor: '#FFFFFF',
-                  borderColor: '#C7D2FE',
-                  borderWidth: 1,
-                  borderRadius: 8,
-                  paddingHorizontal: 8,
-                  paddingVertical: 4,
-                  maxWidth: 110,
+                  backgroundColor: '#FEF3C7',
+                  borderColor: '#F59E0B',
+                  borderWidth: 1.5,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  maxWidth: 120,
+                  elevation: 3,
                 }}
               >
-                <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: '#312E81' }}>
+                <Text numberOfLines={1} style={{ fontFamily: FONTS.displayBold, fontSize: 13, color: '#451A03' }}>
                   {data?.booking?.customerName || 'Welcome'}
                 </Text>
               </View>
@@ -2676,23 +2770,328 @@ export default function BookingOrderScreen({ navigation, route }) {
         }}
       />
 
-      <Sheet open={!!voiding} onClose={() => setVoiding(null)} title="Request void">
+      <Sheet open={!!repeating} onClose={() => { if (!busy) setRepeating(null); }} title="Repeat item">
+        <View style={{ gap: 14 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: theme.accentBorder,
+              backgroundColor: theme.accentBg,
+              padding: 12,
+            }}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.85)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 22, color: theme.content }}>
+                {repeating ? iconFor(repeating.name, repeating.type) : '🍸'}
+              </Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 15.5, color: theme.content }}>
+                {repeating?.name || ''}
+              </Text>
+              {repeatServing ? (
+                <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted, marginTop: 2 }}>
+                  <Text
+                    style={{
+                      fontFamily: FONTS.displayBold,
+                      color: theme.isDark ? '#7DD3FC' : '#1D4ED8',
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {rupees(repeatServing.price)}
+                  </Text>{' '}
+                  each · adds to new round draft
+                </Text>
+              ) : (
+                <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted, marginTop: 2 }}>
+                  Choose the quantity to add to the new round draft.
+                </Text>
+              )}
+            </View>
+          </View>
+
+          {repeatServing ? (
+            <>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 14,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: theme.line,
+                  backgroundColor: theme.surfaceSoft,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                }}
+              >
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 14, color: theme.content }}>Quantity</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Pressable
+                    unstable_pressDelay={0}
+                    accessibilityLabel="Decrease repeat quantity"
+                    disabled={busy || repeatQty <= 1}
+                    onPress={() => setRepeatQty((qty) => Math.max(1, Number(qty) - 1))}
+                    style={({ pressed }) => ({
+                      width: 44,
+                      height: 44,
+                      borderRadius: 12,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 1,
+                      borderColor: theme.line,
+                      backgroundColor: theme.surfaceSoft,
+                      opacity: busy || repeatQty <= 1 ? 0.45 : pressed ? 0.8 : 1,
+                    })}
+                  >
+                    <Text style={{ fontFamily: FONTS.sansBold, fontSize: 20, color: theme.content }}>−</Text>
+                  </Pressable>
+                  <Text
+                    accessibilityLabel="Repeat quantity"
+                    style={{
+                      minWidth: 36,
+                      textAlign: 'center',
+                      fontFamily: FONTS.displayExtra,
+                      fontSize: 20,
+                      color: theme.content,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {repeatQty}
+                  </Text>
+                  <Pressable
+                    unstable_pressDelay={0}
+                    accessibilityLabel="Increase repeat quantity"
+                    disabled={busy || repeatQty >= 50}
+                    onPress={() => setRepeatQty((qty) => Math.min(50, Number(qty) + 1))}
+                    style={({ pressed }) => ({
+                      width: 44,
+                      height: 44,
+                      borderRadius: 12,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: theme.accentSolid,
+                      opacity: busy || repeatQty >= 50 ? 0.45 : pressed ? 0.85 : 1,
+                    })}
+                  >
+                    <Text style={{ fontFamily: FONTS.sansBold, fontSize: 20, color: '#FFFFFF' }}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <PrimaryButton
+                title={`Add to round${
+                  Number.isInteger(repeatQty) && repeatQty > 0 && repeatQty <= 50
+                    ? ` · ${rupees(repeatServing.price * repeatQty)}`
+                    : ''
+                }`}
+                loading={busy}
+                disabled={busy || !canAdd || !Number.isInteger(repeatQty) || repeatQty < 1 || repeatQty > 50}
+                onPress={submitRepeat}
+              />
+            </>
+          ) : (
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.rose }}>
+              This serving is currently unavailable. Choose another item from the menu.
+            </Text>
+          )}
+        </View>
+      </Sheet>
+
+      <Sheet
+        open={!!voiding}
+        onClose={() => {
+          setVoidDropdownOpen(false);
+          setVoiding(null);
+        }}
+        title="Return / cancel item"
+      >
         <View style={{ gap: 12 }}>
-          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
-            The customer must approve. A reason is required.
+          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15.5, color: theme.content }}>
+            {voiding?.qty} × {voiding?.name}
           </Text>
-          <AppInput placeholder="Reason" value={text} onChangeText={setText} />
-          <PrimaryButton
-            title="Send request"
-            disabled={busy || !text.trim()}
+          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, lineHeight: 19, color: theme.contentMuted }}>
+            Cancels this entire item quantity and removes its charge from the bill and invoice.
+          </Text>
+
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.contentMuted }}>
+              Reason for cancellation
+            </Text>
+            <Pressable
+              unstable_pressDelay={0}
+              onPress={() => setVoidDropdownOpen((v) => !v)}
+              style={({ pressed }) => ({
+                minHeight: 54,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: voidDropdownOpen ? theme.rose : theme.line,
+                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F8FAFC',
+                paddingLeft: 14,
+                paddingRight: 10,
+                paddingVertical: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                opacity: pressed ? 0.9 : 1,
+              })}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  flex: 1,
+                  fontFamily: FONTS.sansMedium,
+                  fontSize: 15,
+                  color: voidReason ? theme.content : theme.placeholder,
+                }}
+              >
+                {voidReason === 'OTHER' ? 'Others' : voidReason || 'Select a reason'}
+              </Text>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: theme.roseBg,
+                  borderWidth: 1,
+                  borderColor: theme.roseBorder,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons
+                  name={voidDropdownOpen ? 'chevron-up-outline' : 'chevron-down-outline'}
+                  size={18}
+                  color={theme.rose}
+                />
+              </View>
+            </Pressable>
+
+            {voidDropdownOpen ? (
+              <View
+                style={{
+                  marginTop: 2,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: theme.line,
+                  backgroundColor: theme.isDark ? '#151729' : '#FFFFFF',
+                  overflow: 'hidden',
+                }}
+              >
+                {[
+                  ...voidReasonsFor(voiding?.type).map((reason) => ({ value: reason, label: reason })),
+                  { value: 'OTHER', label: 'Others' },
+                ].map((opt, idx, arr) => {
+                  const selected = voidReason === opt.value;
+                  return (
+                    <Pressable
+                      key={opt.value}
+                      unstable_pressDelay={0}
+                      onPress={() => {
+                        setVoidReason(opt.value);
+                        setVoidDropdownOpen(false);
+                        setText('');
+                      }}
+                      style={({ pressed }) => ({
+                        minHeight: 46,
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        backgroundColor: selected
+                          ? theme.roseBg
+                          : pressed
+                            ? theme.surfaceSoft
+                            : theme.isDark
+                              ? '#151729'
+                              : '#FFFFFF',
+                        ...(idx < arr.length - 1
+                          ? { borderBottomWidth: 1, borderBottomColor: theme.line }
+                          : null),
+                      })}
+                    >
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontFamily: selected ? FONTS.sansBold : FONTS.sansMedium,
+                          fontSize: 14.5,
+                          color: selected ? theme.rose : theme.isDark ? '#F8FAFC' : '#1E293B',
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                      {selected ? <Ionicons name="checkmark-outline" size={18} color={theme.rose} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+
+          {voidReason === 'OTHER' ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.contentMuted }}>
+                Other reason
+              </Text>
+              <AppInput
+                placeholder="Enter the reason"
+                maxLength={200}
+                value={text}
+                onChangeText={setText}
+              />
+            </View>
+          ) : null}
+
+          <Pressable
+            unstable_pressDelay={0}
+            disabled={busy || !voidReason || (voidReason === 'OTHER' && !text.trim())}
             onPress={() =>
               run(async () => {
-                await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: text });
+                await staffApi.post(`/staff/items/${voiding.id}/request-void`, {
+                  reason: voidReason === 'OTHER' ? text.trim() : voidReason,
+                });
+                setVoidDropdownOpen(false);
                 setVoiding(null);
+                setVoidReason('');
                 setText('');
+                await load();
               })
             }
-          />
+            style={({ pressed }) => {
+              const dis = busy || !voidReason || (voidReason === 'OTHER' && !text.trim());
+              return {
+                minHeight: 50,
+                borderRadius: 16,
+                backgroundColor: theme.rose,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 18,
+                opacity: dis ? 0.45 : pressed ? 0.88 : 1,
+                transform: [{ scale: pressed && !dis ? 0.98 : 1 }],
+              };
+            }}
+          >
+            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: '#FFFFFF' }}>
+              {busy ? 'Cancelling…' : 'Confirm cancellation'}
+            </Text>
+          </Pressable>
         </View>
       </Sheet>
 

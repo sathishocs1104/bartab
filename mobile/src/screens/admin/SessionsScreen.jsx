@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { staffApi } from '../../lib/api';
 import { dateInIndia, layoutLabel, rupees, timeOf } from '../../lib/format';
-import { useLive } from '../../context/StaffContext';
+import { useLive, useStaff } from '../../context/StaffContext';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
@@ -34,6 +34,7 @@ const FLAG_TEXT = {
 export default function SessionsScreen({ navigation, route }) {
   const { theme } = useTheme();
   const r = useResponsive();
+  const { dismissBillAlert } = useStaff();
   const initialSessionId = route.params?.sessionId || '';
 
   const [nextCursor, setNextCursor] = useState(null);
@@ -153,6 +154,7 @@ export default function SessionsScreen({ navigation, route }) {
     setBusy(true);
     try {
       await staffApi.post(`/admin/sessions/${esc.id}/escaped`, { reason: escReason.trim() });
+      dismissBillAlert(esc.id);
       setEsc(null);
       await load();
     } catch (e) {
@@ -165,6 +167,7 @@ export default function SessionsScreen({ navigation, route }) {
     setBusy(true);
     try {
       await staffApi.post(`/admin/sessions/${paying.id}/close`, { method });
+      dismissBillAlert(paying.id);
       setPaying(null);
       await load();
     } catch (e) {
@@ -177,6 +180,7 @@ export default function SessionsScreen({ navigation, route }) {
     setBusy(true);
     try {
       await staffApi.post(`/admin/sessions/${reset.id}/reset`, { reason });
+      dismissBillAlert(reset.id);
       setReset(null);
       setReason('');
       await load();
@@ -577,6 +581,7 @@ export default function SessionsScreen({ navigation, route }) {
                 setBusy(true);
                 try {
                   await staffApi.del(`/admin/sessions/${deleting.id}`);
+                  dismissBillAlert(deleting.id);
                   setDeleting(null);
                   await load();
                 } catch (e) {

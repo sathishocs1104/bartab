@@ -20,6 +20,7 @@ import {
   AppScrollView,
 } from '../../components/ui';
 import StaffShellHeader from '../../components/StaffShellHeader';
+import MenuWorkbook from '../../components/MenuWorkbook';
 
 const SIZES = ['30 ml', '60 ml', '90 ml', '180 ml', '330 ml', '500 ml', '650 ml', '750 ml bottle', 'Glass', 'Pitcher', 'Bottle', 'Can', 'Plate', 'Half', 'Full'];
 
@@ -159,6 +160,8 @@ export default function ManageMenuScreen({ navigation }) {
             </View>
           }
         />
+
+        <MenuWorkbook onImported={load} />
 
         <GlassCard style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -3,7 +3,7 @@ import { rupees } from '../lib/format';
 import { useTheme } from '../context/ThemeContext';
 import { FONTS } from '../theme/tokens';
 
-export default function BillCharges({ bill, card = false }) {
+export default function BillCharges({ bill, card = false, subtotalHint }) {
   const { theme } = useTheme();
   if (!bill) return null;
 
@@ -34,11 +34,18 @@ export default function BillCharges({ bill, card = false }) {
       >
         <View style={{ gap: 6 }}>
           {rows.map(([label, amount]) => (
-            <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+            <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
               <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>{label}</Text>
-              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.content, fontVariant: ['tabular-nums'] }}>
-                {rupees(amount)}
-              </Text>
+              <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.content, fontVariant: ['tabular-nums'] }}>
+                  {rupees(amount)}
+                </Text>
+                {label === 'Subtotal' && subtotalHint ? (
+                  <Text style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentMuted, marginTop: 2, textAlign: 'right' }}>
+                    {subtotalHint}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           ))}
         </View>
@@ -74,9 +81,16 @@ export default function BillCharges({ bill, card = false }) {
   return (
     <View style={{ marginVertical: 8, gap: 6 }}>
       {rows.map(([label, amount]) => (
-        <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+        <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>{label}</Text>
-          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>{rupees(amount)}</Text>
+          <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
+            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>{rupees(amount)}</Text>
+            {label === 'Subtotal' && subtotalHint ? (
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentMuted, marginTop: 2, textAlign: 'right' }}>
+                {subtotalHint}
+              </Text>
+            ) : null}
+          </View>
         </View>
       ))}
       <View

@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { io } from 'socket.io-client';
-import { configureApi, DEFAULT_API_ORIGIN, getApiOrigin } from '../lib/api';
+import { configureApi, DEFAULT_API_ORIGIN, getApiOrigin, staffApi } from '../lib/api';
 
 const AUTH_KEY = 'bt_staff_auth';
 const ORIGIN_KEY = 'bt_api_origin';
@@ -19,6 +19,8 @@ export function StaffProvider({ children }) {
   const [online, setOnline] = useState(false);
   const [socket, setSocket] = useState(null);
   const [billAlerts, setBillAlerts] = useState([]);
+  const billAlertsRef = useRef([]);
+  billAlertsRef.current = billAlerts;
 
   const logout = useCallback(async () => {
     configureApi({ token: null });
@@ -119,9 +121,62 @@ export function StaffProvider({ children }) {
     };
   }, [token, apiOrigin, logout]);
 
-  const dismissBillAlert = useCallback((sessionId) => {
-    setBillAlerts((prev) => prev.filter((x) => x.sessionId !== sessionId));
+  const dismissBillAlert = useCallback((sessionId, bookingId) => {
+    setBillAlerts((prev) =>
+      prev.filter((x) => (!sessionId || x.sessionId !== sessionId) && (!bookingId || x.bookingId !== bookingId))
+    );
   }, []);
+
+  const reconcileBillAlerts = useCallback((tables = []) => {
+    if (!billAlertsRef.current.length || !Array.isArray(tables)) return;
+    const activeBillingIds = new Set();
+    for (const t of tables) {
+      for (const b of t?.bookings || []) {
+        if (b?.session?.status === 'BILLING' && b.session.id) {
+          activeBillingIds.add(b.session.id);
+        }
+      }
+    }
+    setBillAlerts((prev) => {
+      const next = prev.filter((x) => activeBillingIds.has(x.sessionId));
+      return next.length === prev.length ? prev : next;
+    });
+  }, []);
+
+  const syncBillAlerts = useCallback(async () => {
+    if (!billAlertsRef.current.length) return;
+    try {
+      const r = await staffApi.get('/staff/tables');
+      reconcileBillAlerts(r?.tables || []);
+    } catch {
+      // Ignore transient network errors; socket reconnect or focus reload will reconcile
+    }
+  }, [reconcileBillAlerts]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onTablesUpdate = () => {
+      syncBillAlerts();
+    };
+    socket.on('tables:update', onTablesUpdate);
+    socket.on('connect', onTablesUpdate);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncBillAlerts();
+    });
+    return () => {
+      sub.remove();
+      socket.off('tables:update', onTablesUpdate);
+      socket.off('connect', onTablesUpdate);
+    };
+  }, [socket, syncBillAlerts]);
+
+  useEffect(() => {
+    if (!token || !billAlerts.length) return undefined;
+    const id = setInterval(() => {
+      syncBillAlerts();
+    }, 15000);
+    return () => clearInterval(id);
+  }, [token, billAlerts.length, syncBillAlerts]);
 
   return (
     <StaffContext.Provider
@@ -135,6 +190,7 @@ export function StaffProvider({ children }) {
         socket,
         billAlerts,
         dismissBillAlert,
+        reconcileBillAlerts,
         login,
         logout,
       }}
