@@ -864,7 +864,7 @@ export default function AddItems() {
               <div className="relative">
                 <QRCodeSVG value={qrUrl} size={280} fgColor="#312E81" bgColor="#FFFFFF" level="H" minVersion={6} marginSize={4}
                   imageSettings={{ src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="104" height="32"><rect width="104" height="32" fill="white"/></svg>'), width: 104, height: 32, excavate: true }} />
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="max-w-[37%] truncate rounded border border-indigo-200 bg-white px-1 py-1 text-xs font-extrabold text-indigo-900" title={data?.booking?.customerName || 'Welcome'}>{data?.booking?.customerName || 'Welcome'}</span></div>
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="max-w-[37%] truncate rounded-lg border border-amber-400 bg-gradient-to-br from-amber-100 to-amber-200 px-2 py-1 text-sm font-black leading-5 tracking-wide text-amber-950 shadow-sm" title={data?.booking?.customerName || 'Welcome'}>{data?.booking?.customerName || 'Welcome'}</span></div>
               </div>
             </div>
           </div>
