@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "Unwind Staff",
+    "slug": "unwind-staff",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "info.oclocksoftware.bareasy.staff",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Scan customer confirmation QR codes at the table."
+      },
+      "icon": "./assets/icon.png"
+    },
+    "android": {
+      "package": "info.oclocksoftware.bareasy.staff",
+      "permissions": [
+        "CAMERA",
+        "VIBRATE"
+      ],
+      "icon": "./assets/icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundImage": "./assets/adaptive-icon-bg.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#6D28D9"
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Unwind Staff to scan customer confirmation QR codes."
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F5F7FC",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#06070F"
+          }
+        }
+      ]
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#06070F"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

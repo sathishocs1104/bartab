@@ -1,0 +1,610 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { staffApi } from '../../lib/api';
+import { dateInIndia, layoutLabel, rupees, timeOf } from '../../lib/format';
+import { useLive } from '../../context/StaffContext';
+import { useTheme } from '../../context/ThemeContext';
+import { FONTS } from '../../theme/tokens';
+import { useResponsive } from '../../lib/responsive';
+import {
+  AppInput,
+  AuroraBg,
+  Chip,
+  ErrorToast,
+  ForestPillButton,
+  GhostButton,
+  GlassCard,
+  PageHeader,
+  PrimaryButton,
+  SelectSheet,
+  Sheet,
+  AppScrollView,
+} from '../../components/ui';
+import StaffShellHeader from '../../components/StaffShellHeader';
+import BillCharges from '../../components/BillCharges';
+import PrintBillSheet from '../../components/PrintBillSheet';
+
+const TONE = { OPEN: 'mint', BILLING: 'sky', CLOSED: 'neutral' };
+const FLAG_TEXT = {
+  REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently',
+  FAST_CONFIRM: 'Round confirmed within seconds',
+};
+
+export default function SessionsScreen({ navigation, route }) {
+  const { theme } = useTheme();
+  const r = useResponsive();
+  const initialSessionId = route.params?.sessionId || '';
+
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [rows, setRows] = useState(null);
+  const [tables, setTables] = useState([]);
+  const [waiters, setWaiters] = useState([]);
+  const [fWaiter, setFWaiter] = useState('');
+  const [fTable, setFTable] = useState('');
+  const [fStatus, setFStatus] = useState('');
+  const [fFrom, setFFrom] = useState(() => (initialSessionId ? '' : dateInIndia()));
+  const [fTo, setFTo] = useState(() => (initialSessionId ? '' : dateInIndia()));
+
+  const [detail, setDetail] = useState(null);
+  const [verifyBatch, setVerifyBatch] = useState(null);
+  const [verifyReason, setVerifyReason] = useState('');
+  const [esc, setEsc] = useState(null);
+  const [escReason, setEscReason] = useState('');
+  const [paying, setPaying] = useState(null);
+  const [reset, setReset] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [reason, setReason] = useState('');
+  const [printId, setPrintId] = useState(null);
+
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const requestId = useRef(0);
+
+  const load = useCallback(
+    async (cursor = null) => {
+      if (typeof cursor !== 'string') cursor = null;
+      setLoadingMore(true);
+      const id = ++requestId.current;
+      const qs = new URLSearchParams(
+        Object.entries({
+          cursor,
+          sessionId: initialSessionId,
+          waiterId: fWaiter,
+          tableId: fTable,
+          status: fStatus === 'ESCAPED' ? '' : fStatus,
+          payment: fStatus === 'ESCAPED' ? 'ESCAPED' : '',
+          from: fFrom,
+          to: fTo,
+        }).filter(([, v]) => v)
+      ).toString();
+      try {
+        const r = await staffApi.get(`/admin/sessions${qs ? `?${qs}` : ''}`);
+        if (id === requestId.current) {
+          setRows((current) =>
+            cursor
+              ? [...(current || []), ...r.sessions.filter((s) => !(current || []).some((old) => old.id === s.id))]
+              : r.sessions
+          );
+          setNextCursor(r.nextCursor);
+        }
+      } catch (e) {
+        if (id === requestId.current) setErr(e.message);
+      } finally {
+        if (id === requestId.current) setLoadingMore(false);
+      }
+    },
+    [initialSessionId, fWaiter, fTable, fStatus, fFrom, fTo]
+  );
+
+  useEffect(() => {
+    staffApi
+      .get('/admin/tables')
+      .then((r) => setTables(r.tables || []))
+      .catch(() => {});
+  }, []);
+
+  useLive('waiters:update', () =>
+    staffApi
+      .get('/admin/waiters')
+      .then((r) => setWaiters(r.waiters || []))
+      .catch((e) => setErr(e.message))
+  );
+  useLive('tables:update', load);
+
+  useEffect(() => {
+    if (initialSessionId) {
+      staffApi
+        .get(`/admin/sessions/${initialSessionId}/bill`)
+        .then(setDetail)
+        .catch((e) => setErr(e.message));
+    }
+  }, [initialSessionId]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const openBill = (s) =>
+    staffApi
+      .get(`/admin/sessions/${s.id}/bill`)
+      .then(setDetail)
+      .catch((e) => setErr(e.message));
+
+  const submitOverrideVerify = async () => {
+    if (!verifyBatch || verifyReason.trim().length < 3) return;
+    setBusy(true);
+    try {
+      await staffApi.post(`/admin/rounds/${verifyBatch.id}/verify`, { reason: verifyReason.trim() });
+      setVerifyBatch(null);
+      setVerifyReason('');
+      await openBill(detail.session);
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  };
+
+  const markEscaped = async () => {
+    setBusy(true);
+    try {
+      await staffApi.post(`/admin/sessions/${esc.id}/escaped`, { reason: escReason.trim() });
+      setEsc(null);
+      await load();
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  };
+
+  const closeSession = async (method) => {
+    setBusy(true);
+    try {
+      await staffApi.post(`/admin/sessions/${paying.id}/close`, { method });
+      setPaying(null);
+      await load();
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  };
+
+  const doReset = async () => {
+    setBusy(true);
+    try {
+      await staffApi.post(`/admin/sessions/${reset.id}/reset`, { reason });
+      setReset(null);
+      setReason('');
+      await load();
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <AuroraBg>
+      <StaffShellHeader navigation={navigation} />
+      <AppScrollView
+        keyboardShouldPersistTaps="always"
+        contentContainerStyle={r.scrollContentStyle()}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
+      >
+        <PageHeader title="Sessions" subtitle="Mark paid to close. Reset force-closes a stuck tab." />
+
+        <GlassCard style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <SelectSheet
+                label="Waiter"
+                value={fWaiter}
+                options={[
+                  { value: '', label: 'All waiters' },
+                  ...waiters.map((w) => ({ value: w.id, label: w.name + (w.active ? '' : ' (disabled)') })),
+                ]}
+                onChange={setFWaiter}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <SelectSheet
+                label="Table"
+                value={fTable}
+                options={[{ value: '', label: 'All tables' }, ...tables.map((t) => ({ value: t.id, label: t.name }))]}
+                onChange={setFTable}
+              />
+            </View>
+          </View>
+
+          <SelectSheet
+            label="Status"
+            value={fStatus}
+            options={[
+              { value: '', label: 'Any status' },
+              { value: 'ACTIVE', label: 'Active' },
+              { value: 'CLOSED', label: 'Closed (history)' },
+              { value: 'ESCAPED', label: 'Escaped (unpaid)' },
+            ]}
+            onChange={setFStatus}
+          />
+
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <AppInput style={{ flex: 1, minHeight: 44 }} value={fFrom} onChangeText={setFFrom} placeholder="From YYYY-MM-DD" />
+            <AppInput style={{ flex: 1, minHeight: 44 }} value={fTo} onChangeText={setFTo} placeholder="To YYYY-MM-DD" />
+          </View>
+        </GlassCard>
+
+        {rows?.length === 0 ? (
+          <GlassCard style={{ paddingVertical: 28, alignItems: 'center' }}>
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>
+              No sessions match these filters.
+            </Text>
+          </GlassCard>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap }}>
+        {rows?.map((s) => (
+          <GlassCard key={s.id} style={{ width: r.colWidth(r.twoColOnTablet), gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 26, color: theme.content }}>{s.table}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Chip label={s.status} tone={TONE[s.status] || 'neutral'} />
+                <Pressable
+                  unstable_pressDelay={0}
+                  accessibilityLabel={`Delete ${s.table} session`}
+                  onPress={() => setDeleting(s)}
+                  style={({ pressed }) => ({
+                    width: 32,
+                    height: 32,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: theme.roseBorder,
+                    backgroundColor: theme.roseBg,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transform: [{ scale: pressed ? 0.92 : 1 }],
+                  })}
+                >
+                  <Ionicons name="close-outline" size={16} color={theme.rose} />
+                </Pressable>
+              </View>
+            </View>
+
+            {s.flags?.length > 0 || s.reports > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {(s.flags || []).map((f) => (
+                  <Chip key={f} label={FLAG_TEXT[f] || f} icon="warning-outline" tone="amber" />
+                ))}
+                {s.reports > 0 ? (
+                  <Chip label={`${s.reports} customer report${s.reports > 1 ? 's' : ''}`} icon="flag-outline" tone="rose" />
+                ) : null}
+              </View>
+            ) : null}
+
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+              {s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`} · Started {timeOf(s.createdAt)} · {s.members} members
+            </Text>
+            {s.customerName || s.customerPhone ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Ionicons name="person-outline" size={14} color={theme.content} />
+                  <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 13.5, color: theme.content }}>
+                    {s.customerName || 'Guest'}
+                  </Text>
+                </View>
+                {s.customerPhone ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons name="call-outline" size={14} color={theme.contentMuted} />
+                    <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 13.5, color: theme.content }}>
+                      {s.customerPhone}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 24, color: theme.accent }}>
+              {rupees(s.totals.confirmedTotal)}
+            </Text>
+
+            {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Ionicons name="log-out-outline" size={15} color={theme.rose} />
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.rose }}>
+                  Escaped · unpaid {rupees(s.unpaidTotal || 0)}
+                </Text>
+              </View>
+            ) : null}
+            {s.status === 'CLOSED' && s.paymentMethod && s.paymentMethod !== 'ESCAPED' ? (
+              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.mint }}>
+                Paid {rupees(s.paidTotal)} · {s.paymentMethod.replace('_', ' ').toLowerCase()}
+              </Text>
+            ) : null}
+
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+              {s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}
+            </Text>
+
+            <View style={{ gap: 8, marginTop: 4 }}>
+              {s.status === 'BILLING' ? (
+                <ForestPillButton
+                  title={s.unresolved ? 'Resolve disputes first' : 'Record payment & close'}
+                  icon={s.unresolved ? 'alert-circle-outline' : 'checkmark-outline'}
+                  disabled={s.unresolved > 0}
+                  onPress={() => setPaying(s)}
+                />
+              ) : null}
+              {s.status !== 'CLOSED' ? (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <GhostButton
+                    small
+                    danger
+                    style={{ flex: 1 }}
+                    title="Escaped"
+                    icon="log-out-outline"
+                    onPress={() => {
+                      setEsc(s);
+                      setEscReason('');
+                    }}
+                  />
+                  <GhostButton
+                    small
+                    style={{ flex: 1 }}
+                    title="Reset session"
+                    onPress={() => {
+                      setReset(s);
+                      setReason('');
+                    }}
+                  />
+                </View>
+              ) : null}
+              <GhostButton small title="View bill" icon="receipt-outline" onPress={() => openBill(s)} />
+              <Pressable onPress={() => navigation.navigate('AuditLog', { sessionId: s.id })}>
+                <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted, textAlign: 'center', textDecorationLine: 'underline' }}>
+                  Audit trail
+                </Text>
+              </Pressable>
+            </View>
+          </GlassCard>
+        ))}
+        </View>
+
+        {nextCursor ? (
+          <GhostButton
+            title={loadingMore ? 'Loading…' : 'Load older sessions'}
+            disabled={loadingMore}
+            onPress={() => load(nextCursor)}
+          />
+        ) : null}
+      </AppScrollView>
+
+      <Sheet
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        title={detail ? `Bill · ${detail.session.layout?.length ? layoutLabel(detail.session.layout) : detail.session.table}` : ''}
+      >
+        {detail ? (
+          <View style={{ gap: 12 }}>
+            <PrimaryButton title="Print bill" icon="print-outline" onPress={() => setPrintId(detail.session.id)} />
+
+            <View style={{ borderRadius: 14, backgroundColor: theme.surfaceSoft, padding: 12, gap: 4 }}>
+              {detail.session.customerName || detail.session.customerPhone ? (
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.content }}>
+                  {detail.session.customerName ? `${detail.session.customerName} ` : ''}
+                  {detail.session.customerPhone ? `· ${detail.session.customerPhone}` : ''}
+                </Text>
+              ) : null}
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                Status: {detail.session.status}
+                {detail.session.paymentMethod ? ` · ${detail.session.paymentMethod.toLowerCase()}` : ''} · {detail.session.members.join(', ') || '—'}
+              </Text>
+            </View>
+
+            <View style={{ borderRadius: 14, backgroundColor: theme.surfaceSoft, padding: 12, gap: 8 }}>
+              {(detail.bill.rounds || []).map((round) => (
+                <View key={round.id || round.name} style={{ gap: 4 }}>
+                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>{round.name}</Text>
+                  {round.lines.map((line) => (
+                    <View key={`${line.name}-${line.price}`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+                        {line.qty} × {line.name}
+                      </Text>
+                      <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.content }}>
+                        {rupees(line.amount)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))}
+              <View style={{ borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 8 }}>
+                <BillCharges bill={detail.bill} />
+              </View>
+              <View style={{ borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: FONTS.displayBold, fontSize: 16, color: theme.content }}>
+                  {detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (escaped)' : 'Bill total'}
+                </Text>
+                <Text style={{ fontFamily: FONTS.displayBold, fontSize: 16, color: detail.session.paymentMethod === 'ESCAPED' ? theme.rose : theme.content }}>
+                  {rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : detail.session.paidTotal ?? detail.bill.total)}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ gap: 8 }}>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.contentMuted, textTransform: 'uppercase' }}>
+                Rounds
+              </Text>
+              {detail.batches.map((b) => (
+                <View key={b.n} style={{ borderRadius: 14, backgroundColor: theme.surfaceSoft, padding: 12, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>
+                      Round {b.n} · {timeOf(b.claimedAt)} {b.verifiedAt ? '· ✓ verified' : ''}
+                    </Text>
+                    {!b.verifiedAt && ['OPEN', 'BILLING'].includes(detail.session.status) ? (
+                      <GhostButton
+                        small
+                        title="Override verify"
+                        onPress={() => {
+                          setVerifyBatch(b);
+                          setVerifyReason('');
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                  {b.items.map((i, k) => (
+                    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted, flex: 1 }}>
+                        {i.qty} × {i.name} · {i.by}
+                      </Text>
+                      <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.content }}>
+                        {i.status.replace('_', ' ').toLowerCase()}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </Sheet>
+
+      <PrintBillSheet sessionId={printId} open={!!printId} onClose={() => setPrintId(null)} />
+
+      <Sheet open={!!verifyBatch} onClose={() => setVerifyBatch(null)} title="Override verify round">
+        <View style={{ gap: 12 }}>
+          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
+            Reason (e.g. customer phone lost). Normally the waiter scans the customer code.
+          </Text>
+          <AppInput placeholder="Reason (min 3 chars)" value={verifyReason} onChangeText={setVerifyReason} />
+          <PrimaryButton
+            title="Verify round"
+            disabled={busy || verifyReason.trim().length < 3}
+            onPress={submitOverrideVerify}
+          />
+        </View>
+      </Sheet>
+
+      <Sheet open={!!esc} onClose={() => setEsc(null)} title={esc ? `Customer escaped · ${esc.table}` : ''}>
+        <View style={{ gap: 12 }}>
+          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
+            Closes the tab and frees seats. Confirmed items {esc ? rupees(esc.totals.confirmedTotal) : ''} logged as unpaid.
+          </Text>
+          <AppInput placeholder="Reason (required)" value={escReason} onChangeText={setEscReason} />
+          <GhostButton danger title="Close as unpaid" disabled={busy || escReason.trim().length < 3} onPress={markEscaped} />
+        </View>
+      </Sheet>
+
+      <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying ? `Record payment · ${paying.table}` : ''}>
+        <View style={{ gap: 12 }}>
+          <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 15, color: theme.content }}>
+            Amount due: {paying ? rupees(paying.totals.confirmedTotal) : ''}. How did they pay?
+          </Text>
+          {[
+            ['CASH', 'Cash', 'cash-outline'],
+            ['UPI', 'UPI', 'phone-portrait-outline'],
+            ['CARD', 'Card', 'card-outline'],
+          ].map(([m, label, iconName]) => (
+            <GhostButton key={m} title={label} icon={iconName} disabled={busy} onPress={() => closeSession(m)} />
+          ))}
+        </View>
+      </Sheet>
+
+      <Sheet open={!!reset} onClose={() => setReset(null)} title={reset ? `Reset ${reset.table}` : ''}>
+        <View style={{ gap: 12 }}>
+          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
+            The tab closes and the table becomes free. A reason is required.
+          </Text>
+          <AppInput placeholder="Reason (required)" value={reason} onChangeText={setReason} />
+          <GhostButton danger title="Reset session" disabled={busy || !reason.trim()} onPress={doReset} />
+        </View>
+      </Sheet>
+
+      <Sheet
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        title={deleting ? `Delete ${deleting.table} session?` : ''}
+      >
+        <View style={{ gap: 12 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 10,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: theme.roseBorder,
+              backgroundColor: theme.roseBg,
+              padding: 12,
+            }}
+          >
+            <Ionicons name="warning-outline" size={18} color={theme.rose} style={{ marginTop: 2 }} />
+            <Text style={{ flex: 1, fontFamily: FONTS.sansMedium, fontSize: 13.5, lineHeight: 20, color: theme.rose }}>
+              Warning: This permanently deletes this session, its orders, and its bill record. Only use this to remove test sessions.
+            </Text>
+          </View>
+
+          {deleting ? (
+            <View
+              style={{
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: theme.line,
+                backgroundColor: theme.surfaceSoft,
+                padding: 12,
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 14.5, color: theme.content }}>
+                {deleting.table} · {deleting.status}
+              </Text>
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
+                {deleting.customerName || 'Guest'}
+                {deleting.customerPhone ? ` · ${deleting.customerPhone}` : ''} ·{' '}
+                {rupees(deleting.paidTotal ?? deleting.totals.confirmedTotal)}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <GhostButton style={{ flex: 1 }} title="Cancel" disabled={busy} onPress={() => setDeleting(null)} />
+            <Pressable
+              unstable_pressDelay={0}
+              disabled={busy || !deleting}
+              onPress={async () => {
+                if (!deleting || busy) return;
+                setBusy(true);
+                try {
+                  await staffApi.del(`/admin/sessions/${deleting.id}`);
+                  setDeleting(null);
+                  await load();
+                } catch (e) {
+                  setErr(e.message);
+                }
+                setBusy(false);
+              }}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 48,
+                borderRadius: 999,
+                backgroundColor: '#DC2626',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 14,
+                opacity: busy || !deleting ? 0.45 : 1,
+                transform: [{ scale: pressed && !busy ? 0.98 : 1 }],
+              })}
+            >
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 14.5, color: '#FFFFFF' }}>
+                {busy ? 'Deleting…' : 'Delete permanently'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Sheet>
+
+      <ErrorToast message={err} onDone={() => setErr('')} />
+    </AuroraBg>
+  );
+}
