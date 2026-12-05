@@ -163,6 +163,15 @@ export function useLive(event, loader) {
   }, [loader]);
 
   useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        loaderRef.current?.();
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
     if (!socket || !event) return undefined;
     const handler = () => loaderRef.current?.();
     socket.on(event, handler);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { ActivityIndicator, Animated, Easing, Keyboard, Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
@@ -329,7 +330,7 @@ function SegmentedMenuTabs({ view, onSelect, theme, isCompact = false, isTablet 
             style={{
               position: 'absolute',
               top: 0,
-              bottom: 0,
+              height: activeLayout.height || 46,
               left: slideX,
               width: slideW,
               borderRadius: 16,
@@ -354,11 +355,18 @@ function SegmentedMenuTabs({ view, onSelect, theme, isCompact = false, isTablet 
               unstable_pressDelay={0}
               onPress={() => onSelect(v)}
               onLayout={(e) => {
-                const { x, width } = e.nativeEvent.layout;
+                const { x, width, height } = e.nativeEvent.layout;
                 setLayouts((prev) => {
                   const cur = prev[v];
-                  if (cur && Math.abs(cur.x - x) < 0.5 && Math.abs(cur.width - width) < 0.5) return prev;
-                  return { ...prev, [v]: { x, width } };
+                  if (
+                    cur &&
+                    Math.abs(cur.x - x) < 0.5 &&
+                    Math.abs(cur.width - width) < 0.5 &&
+                    Math.abs((cur.height || 0) - height) < 0.5
+                  ) {
+                    return prev;
+                  }
+                  return { ...prev, [v]: { x, width, height } };
                 });
               }}
               style={({ pressed }) => ({
@@ -400,6 +408,35 @@ function SegmentedMenuTabs({ view, onSelect, theme, isCompact = false, isTablet 
   );
 }
 
+function RevealSection({ show, style, children }) {
+  const anim = useRef(new Animated.Value(show ? 1 : 0)).current;
+  const prevShowRef = useRef(show);
+
+  useEffect(() => {
+    if (show && !prevShowRef.current) {
+      anim.setValue(0);
+      Animated.timing(anim, {
+        toValue: 1,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    } else if (!show) {
+      anim.setValue(0);
+    }
+    prevShowRef.current = show;
+  }, [show, anim]);
+
+  if (!show) return null;
+
+  const translateY = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-10, 0],
+  });
+
+  return <Animated.View style={[{ opacity: anim, transform: [{ translateY }] }, style]}>{children}</Animated.View>;
+}
+
 export default function BookingOrderScreen({ navigation, route }) {
   const { bookingId } = route.params;
   const { theme } = useTheme();
@@ -408,8 +445,20 @@ export default function BookingOrderScreen({ navigation, route }) {
 
   const [menu, setMenu] = useState([]);
   const [data, setData] = useState(null);
+  const [bookingRemoved, setBookingRemoved] = useState(false);
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [searchResults, setSearchResults] = useState(null);
+  const [searchingMenu, setSearchingMenu] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchAll, setSearchAll] = useState(false);
+  const mainScrollRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const searchTimerRef = useRef(null);
+  const searchReqIdRef = useRef(0);
+  const lastFetchedQRef = useRef('');
+  const hasSearchResultsRef = useRef(false);
   const [view, setView] = useState('bar'); // bar | beverages | food | tobacco | order
   const [menuType, setMenuType] = useState('BAR');
   const quantityInFlight = useRef(new Set());
@@ -444,7 +493,16 @@ export default function BookingOrderScreen({ navigation, route }) {
   const [err, setErr] = useState('');
   const [flash, setFlash] = useState('');
 
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      searchInputRef.current?.blur?.();
+      setSearchFocused(false);
+    });
+    return () => sub.remove();
+  }, []);
+
   const loadMenu = useCallback(() => {
+    lastFetchedQRef.current = '';
     staffApi
       .get('/menu')
       .then((r) => setMenu(r.menu || []))
@@ -452,15 +510,90 @@ export default function BookingOrderScreen({ navigation, route }) {
   }, []);
   useLive('menu:update', loadMenu);
 
+  useEffect(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+
+    const term = q.trim();
+    if (term.length < 3) {
+      searchReqIdRef.current += 1;
+      lastFetchedQRef.current = '';
+      hasSearchResultsRef.current = false;
+      setDebouncedQ('');
+      setSearchResults(null);
+      setSearchingMenu(false);
+      return undefined;
+    }
+
+    const lowerTerm = term.toLowerCase();
+    if (online && lastFetchedQRef.current === lowerTerm && hasSearchResultsRef.current) {
+      setDebouncedQ(lowerTerm);
+      setSearchingMenu(false);
+      return undefined;
+    }
+
+    setSearchingMenu(true);
+    const timer = setTimeout(async () => {
+      searchTimerRef.current = null;
+      const reqId = ++searchReqIdRef.current;
+
+      if (!online) {
+        if (reqId === searchReqIdRef.current) {
+          hasSearchResultsRef.current = false;
+          setSearchResults(null);
+          setDebouncedQ(lowerTerm);
+          setSearchingMenu(false);
+        }
+        return;
+      }
+
+      try {
+        const res = await staffApi.get(`/menu?q=${encodeURIComponent(term)}`);
+        if (reqId !== searchReqIdRef.current) return;
+        const list = Array.isArray(res?.menu) ? res.menu : null;
+        lastFetchedQRef.current = list ? lowerTerm : '';
+        hasSearchResultsRef.current = !!list;
+        setSearchResults(list);
+        setDebouncedQ(lowerTerm);
+      } catch {
+        if (reqId !== searchReqIdRef.current) return;
+        hasSearchResultsRef.current = false;
+        setSearchResults(null);
+        setDebouncedQ(lowerTerm);
+      } finally {
+        if (reqId === searchReqIdRef.current) {
+          setSearchingMenu(false);
+        }
+      }
+    }, 350);
+
+    searchTimerRef.current = timer;
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [q, online]);
+
   const load = useCallback(async () => {
     try {
       const next = await staffApi.get(`/staff/bookings/${bookingId}`);
+      setBookingRemoved(false);
       setData(next);
     } catch (e) {
-      setErr(e.message);
+      if (e?.status === 404) {
+        setBookingRemoved(true);
+      } else {
+        setErr(e.message);
+      }
     }
   }, [bookingId]);
   useLive('tables:update', load);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -502,10 +635,10 @@ export default function BookingOrderScreen({ navigation, route }) {
   }, [cats, menu]);
   const activeCat = cats.includes(cat) ? cat : menuType === 'BAR' ? barCategoryGroups.flat()[0] : cats[0];
 
-  const products = useMemo(() => {
+  const groupMenuProducts = useCallback((items) => {
     const groups = new Map();
-    for (const m of filteredMenu) {
-      const key = JSON.stringify([m.category, m.name, m.origin]);
+    for (const m of items) {
+      const key = JSON.stringify([m.type, m.category, m.name, m.origin]);
       if (!groups.has(key)) groups.set(key, { ...m, variants: [] });
       groups.get(key).variants.push(m);
     }
@@ -515,7 +648,24 @@ export default function BookingOrderScreen({ navigation, route }) {
         (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || a.size.localeCompare(b.size)
       ),
     }));
-  }, [filteredMenu]);
+  }, []);
+
+  const products = useMemo(() => groupMenuProducts(filteredMenu), [filteredMenu, groupMenuProducts]);
+  const allProducts = useMemo(() => groupMenuProducts(menu), [menu, groupMenuProducts]);
+  const searchProducts = useMemo(
+    () => (debouncedQ && Array.isArray(searchResults) ? groupMenuProducts(searchResults.filter((m) => m.type === menuType)) : products),
+    [debouncedQ, searchResults, menuType, products, groupMenuProducts]
+  );
+  const searchAllProducts = useMemo(
+    () => (debouncedQ && Array.isArray(searchResults) ? groupMenuProducts(searchResults) : allProducts),
+    [debouncedQ, searchResults, allProducts, groupMenuProducts]
+  );
+
+  const bookingClosed =
+    !!data && (data.booking?.status === 'CLOSED' || data.sessionStatus === 'CLOSED' || tab?.session?.status === 'CLOSED');
+  const bookingCancelled = !!data && data.booking?.status === 'CANCELLED';
+  const bookingEnded = bookingRemoved || bookingClosed || bookingCancelled;
+  const receiptSessionId = data?.closedSessionId || data?.sessionId || tab?.session?.id;
 
   const billing = tab?.session.status === 'BILLING';
   const readyToVerify = useMemo(
@@ -533,19 +683,33 @@ export default function BookingOrderScreen({ navigation, route }) {
   );
 
   useEffect(() => {
+    if (!bookingEnded) return;
+    Keyboard.dismiss();
+    setVerifying(null);
+    setPaying(false);
+    setConfirmKind(null);
+    setActionsOpen(false);
+    setRecoveryOpen(false);
+    setEscaping(false);
+    setVoiding(null);
+    setNoting(null);
+    setQrToken(null);
+  }, [bookingEnded]);
+
+  useEffect(() => {
     if (verifying && !readyToVerify.some((round) => round.id === verifying.id)) {
       setVerifying(null);
       return;
     }
-    if (!online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting) return;
+    if (bookingEnded || !online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting) return;
     const next = readyToVerify.find((round) => !openedVerification.current.has(round.id));
     if (next) {
       openedVerification.current.add(next.id);
       setVerifying(next);
     }
-  }, [readyToVerify, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting]);
+  }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting]);
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
-  const canAdd = online && !billing;
+  const canAdd = online && !billing && !bookingEnded;
   const draft = data?.draft;
   const quantities = (draft?.items || []).reduce(
     (counts, item) => ({ ...counts, [item.menuItemId]: (counts[item.menuItemId] || 0) + item.qty }),
@@ -560,8 +724,14 @@ export default function BookingOrderScreen({ navigation, route }) {
       await fn();
     } catch (e) {
       setErr(e.message);
+      if (e?.status === 404) {
+        setBookingRemoved(true);
+      } else if (online) {
+        await load();
+      }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const changeQuantity = async (serving, delta) => {
@@ -580,7 +750,8 @@ export default function BookingOrderScreen({ navigation, route }) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     } catch (e) {
       setErr(e.message);
-      await load();
+      if (e?.status === 404) setBookingRemoved(true);
+      else await load();
     } finally {
       quantityInFlight.current.delete(lockKey);
       setPendingVariants((prev) => {
@@ -657,25 +828,64 @@ export default function BookingOrderScreen({ navigation, route }) {
     });
   };
 
+  const trimmedQ = q.trim().toLowerCase();
+  const hasSearchQuery = debouncedQ.length >= 3;
+  const isSearching = !bookingEnded && view !== 'order' && searchFocused;
+
+  const resetSearchState = useCallback(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    searchReqIdRef.current += 1;
+    lastFetchedQRef.current = '';
+    hasSearchResultsRef.current = false;
+    setSearchingMenu(false);
+    setSearchResults(null);
+    setDebouncedQ('');
+    setSearchAll(false);
+    setQ('');
+  }, []);
+
+  const closeSearch = useCallback(() => {
+    Keyboard.dismiss();
+    searchInputRef.current?.blur?.();
+    setSearchFocused(false);
+    resetSearchState();
+    requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y: 0, animated: false }));
+  }, [resetSearchState]);
+
   const selectPanel = (next) => {
+    Keyboard.dismiss();
+    searchInputRef.current?.blur?.();
+    setSearchFocused(false);
+    resetSearchState();
+    if (next === view && isSearching) {
+      requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y: 0, animated: false }));
+      return;
+    }
     setView(next);
     if (next !== 'order') {
       const type = next === 'food' ? 'FOOD' : next === 'beverages' ? 'BEVERAGES' : next === 'tobacco' ? 'TOBACCO' : 'BAR';
       if (menuType !== type) {
         setMenuType(type);
         setCat(null);
-        setQ('');
       }
+      requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y: 0, animated: false }));
     }
   };
 
   const qrUrl = qrToken ? `${getApiOrigin()}/r/${qrToken}` : '';
 
-  const visibleProducts = products.filter((m) =>
-    q.trim()
-      ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())
-      : m.category === activeCat
-  );
+  const matchesQuery = (m) =>
+    `${m.name} ${m.category} ${m.type} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(debouncedQ);
+
+  const tabMatches = hasSearchQuery ? searchProducts.filter(matchesQuery) : products.filter((m) => m.category === activeCat);
+  const allMatches = hasSearchQuery ? searchAllProducts.filter(matchesQuery) : allProducts;
+  const showingAllMenus = hasSearchQuery
+    ? searchAll || (tabMatches.length === 0 && allMatches.length > 0)
+    : isSearching && searchAll;
+  const visibleProducts = hasSearchQuery ? (showingAllMenus ? allMatches : tabMatches) : showingAllMenus ? allProducts : tabMatches;
 
 
   const goBack = useGuardedPress(() => navigation.goBack(), false, 500);
@@ -711,12 +921,18 @@ export default function BookingOrderScreen({ navigation, route }) {
       ) : null}
 
       <AppScrollView
+        ref={mainScrollRef}
         keyboardShouldPersistTaps="always"
         fabBottomOffset={readyToVerify.length > 0 && !r.isTablet ? 64 : 0}
-        contentContainerStyle={r.scrollContentStyle({ paddingBottom: Math.max(r.insets.bottom + (readyToVerify.length > 0 ? 96 : 28), readyToVerify.length > 0 ? 110 : 40) })}
+        contentContainerStyle={r.scrollContentStyle({
+          gap: isSearching ? (r.isCompact ? 8 : 10) : r.gap,
+          ...(isSearching ? { paddingTop: r.isCompact ? 8 : 10 } : null),
+          paddingBottom: Math.max(r.insets.bottom + (readyToVerify.length > 0 ? 96 : 28), readyToVerify.length > 0 ? 110 : 40),
+        })}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >
         {/* Booking Header */}
+        <RevealSection show={!isSearching}>
         <GlassCard style={{ gap: 8, padding: 13 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10 }}>
             <Pressable
@@ -772,7 +988,31 @@ export default function BookingOrderScreen({ navigation, route }) {
 
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6 }}>
                 {(() => {
-                  const statusChip = tab
+                  const statusChip = bookingRemoved
+                    ? {
+                        label: 'Removed',
+                        text: 'This booking is no longer active',
+                        bg: theme.roseBg,
+                        dot: theme.rose,
+                        fg: theme.rose,
+                      }
+                    : bookingCancelled
+                      ? {
+                          label: 'Cancelled',
+                          text: 'Booking cancelled · seats are free',
+                          bg: theme.roseBg,
+                          dot: theme.rose,
+                          fg: theme.rose,
+                        }
+                      : bookingClosed
+                        ? {
+                            label: 'Closed',
+                            text: 'Session closed · seats are free',
+                            bg: theme.surfaceSoft,
+                            dot: theme.contentMuted,
+                            fg: theme.contentMuted,
+                          }
+                        : tab
                     ? billing
                       ? {
                           label: 'Billing',
@@ -899,14 +1139,14 @@ export default function BookingOrderScreen({ navigation, route }) {
             </View>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-              {data && !tab && !data.sent.length ? (
+              {!bookingEnded && data && !tab && !data.sent.length ? (
                 <GhostButton small danger title="Cancel booking" disabled={busy || !online} onPress={cancelBooking} />
-              ) : data?.booking.status === 'ACTIVE' ? (
+              ) : !bookingEnded && data?.booking.status === 'ACTIVE' ? (
                 <View style={{ justifyContent: 'center' }}>
                   <BookingTimer startedAt={data.booking.createdAt} />
                 </View>
               ) : null}
-              {tab && tab.session.status !== 'CLOSED' ? (
+              {!bookingEnded && tab && tab.session.status !== 'CLOSED' ? (
                 <Pressable
                   unstable_pressDelay={0} onPress={openActions}
                   accessibilityLabel="More booking actions"
@@ -928,7 +1168,53 @@ export default function BookingOrderScreen({ navigation, route }) {
             </View>
           </View>
         </GlassCard>
+        </RevealSection>
 
+        {bookingEnded ? (
+          <GlassCard style={{ gap: 14, padding: 18, alignItems: 'center' }}>
+            <View
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: bookingClosed ? theme.mintBg : theme.roseBg,
+                borderWidth: 1,
+                borderColor: bookingClosed ? theme.mintBorder : theme.roseBorder,
+              }}
+            >
+              <Ionicons
+                name={bookingClosed ? 'checkmark-circle-outline' : 'close-circle-outline'}
+                size={26}
+                color={bookingClosed ? theme.mint : theme.rose}
+              />
+            </View>
+            <Text style={{ fontFamily: FONTS.displayBold, fontSize: 18, color: theme.content, textAlign: 'center' }}>
+              {bookingClosed ? 'Session already closed' : bookingCancelled ? 'Booking cancelled' : 'Booking no longer active'}
+            </Text>
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, lineHeight: 20, color: theme.contentMuted, textAlign: 'center' }}>
+              {bookingClosed
+                ? 'This table session has already been closed and its seats are now free.'
+                : 'This booking is no longer active and its seats are now free.'}
+            </Text>
+            <View style={{ width: '100%', gap: 10 }}>
+              <PrimaryButton title="Back to Tables" icon="arrow-back-outline" onPress={() => navigation.goBack()} />
+              {receiptSessionId && !bookingRemoved ? (
+                <GhostButton
+                  title="View / Print Receipt"
+                  icon="print-outline"
+                  onPress={() => {
+                    setPaidNote(false);
+                    setPrintId(receiptSessionId);
+                  }}
+                />
+              ) : null}
+            </View>
+          </GlassCard>
+        ) : (
+        <>
+        <RevealSection show={!isSearching} style={{ gap: r.gap }}>
         {billing ? (
           <View style={{ borderRadius: 16, backgroundColor: theme.skyBg, borderWidth: 1, borderColor: theme.skyBorder, padding: 12 }}>
             <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.sky, textAlign: 'center' }}>
@@ -1070,11 +1356,13 @@ export default function BookingOrderScreen({ navigation, route }) {
         ) : null}
 
         {/* Segmented Menu Tabs + Order Button */}
+        </RevealSection>
         <SegmentedMenuTabs view={view} onSelect={selectPanel} theme={theme} isCompact={r.isCompact} isTablet={r.isTablet} />
 
         <PanelMotionView motionKey={view} order={['bar', 'beverages', 'food', 'tobacco', 'order']}>
         {view !== 'order' ? (
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: isSearching ? 8 : 10 }}>
+            <RevealSection show={!isSearching}>
             {(() => {
               const renderCategoryButton = (c) => {
                 const active = c === activeCat;
@@ -1299,17 +1587,31 @@ export default function BookingOrderScreen({ navigation, route }) {
                 </View>
               );
             })()}
+            </RevealSection>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, minWidth: 0, position: 'relative', justifyContent: 'center' }}>
                 <Ionicons
                   name="search-outline"
                   size={18}
-                  color={theme.contentMuted}
+                  color={isSearching ? theme.accentSolid : theme.contentMuted}
                   style={{ position: 'absolute', left: 12, zIndex: 2 }}
                 />
                 <AppInput
-                  style={{ minHeight: 46, paddingLeft: 38, paddingRight: q ? 36 : 14 }}
+                  ref={searchInputRef}
+                  disableAutoScroll
+                  returnKeyType="search"
+                  onFocus={() => {
+                    setSearchFocused(true);
+                    requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y: 0, animated: false }));
+                  }}
+                  onBlur={() => setSearchFocused(false)}
+                  style={{
+                    minHeight: isSearching ? 44 : 46,
+                    paddingLeft: 38,
+                    paddingRight: q ? 36 : 14,
+                    borderColor: isSearching ? theme.accentBorder : theme.inputBorder,
+                  }}
                   placeholder="Search Beer, Chicken 65, Soda…"
                   value={q}
                   onChangeText={setQ}
@@ -1341,10 +1643,10 @@ export default function BookingOrderScreen({ navigation, route }) {
                   style={({ pressed }) => ({
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 8,
+                    gap: !r.isTablet && isSearching ? 6 : 8,
                     borderRadius: 999,
                     backgroundColor: '#14532D',
-                    paddingHorizontal: 14,
+                    paddingHorizontal: !r.isTablet && isSearching ? 11 : 14,
                     paddingVertical: 8,
                     elevation: 4,
                     shadowColor: '#14532D',
@@ -1354,18 +1656,20 @@ export default function BookingOrderScreen({ navigation, route }) {
                     transform: [{ scale: pressed ? 0.97 : 1 }],
                   })}
                 >
-                  <View
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 999,
-                      backgroundColor: 'rgba(255,255,255,0.12)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text style={{ fontSize: 14, color: '#FFFFFF' }}>🍸</Text>
-                  </View>
+                  {r.isTablet || !isSearching ? (
+                    <View
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 999,
+                        backgroundColor: 'rgba(255,255,255,0.12)',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 14, color: '#FFFFFF' }}>🍸</Text>
+                    </View>
+                  ) : null}
                   <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: '#FFFFFF' }}>
                     {r.isTablet ? (draftCount > 0 ? `Place Order · ${rupees(draftTotal)}` : 'Place Order') : 'Order'}
                   </Text>
@@ -1389,8 +1693,95 @@ export default function BookingOrderScreen({ navigation, route }) {
               </View>
             </View>
 
+            {isSearching || trimmedQ.length > 0 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 2 }}>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  {searchingMenu ? <ActivityIndicator size="small" color={theme.accent} /> : null}
+                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONTS.sansSemi, fontSize: 12, color: theme.contentMuted }}>
+                    {trimmedQ.length > 0 && trimmedQ.length < 3
+                      ? `Type ${3 - trimmedQ.length} more character${3 - trimmedQ.length === 1 ? '' : 's'} to search`
+                      : searchingMenu
+                        ? 'Searching menu…'
+                        : hasSearchQuery
+                          ? `${visibleProducts.length} ${visibleProducts.length === 1 ? 'item' : 'items'} · ${
+                              showingAllMenus
+                                ? 'All menus'
+                                : view === 'bar'
+                                  ? 'Bar'
+                                  : view === 'beverages'
+                                    ? 'Beverages'
+                                    : view === 'food'
+                                      ? 'Food'
+                                      : 'Tobacco'
+                            }`
+                          : `${showingAllMenus ? 'All menus' : activeCat || 'Menu'} · ${visibleProducts.length} items`}
+                  </Text>
+                </View>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {hasSearchQuery && (searchAll || (tabMatches.length > 0 && allMatches.length > tabMatches.length)) ? (
+                    <Pressable
+                      unstable_pressDelay={0}
+                      onPress={() => setSearchAll((v) => !v)}
+                      style={({ pressed }) => ({
+                        borderRadius: 999,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderWidth: 1,
+                        borderColor: showingAllMenus ? theme.accentBorder : theme.line,
+                        backgroundColor: showingAllMenus ? theme.accentBg : theme.surfaceSoft,
+                        opacity: pressed ? 0.85 : 1,
+                      })}
+                    >
+                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: showingAllMenus ? theme.accent : theme.contentMuted }}>
+                        {searchAll ? 'Current tab' : `All menus (${allMatches.length})`}
+                      </Text>
+                    </Pressable>
+                  ) : !trimmedQ ? (
+                    <Pressable
+                      unstable_pressDelay={0}
+                      onPress={() => setSearchAll((v) => !v)}
+                      style={({ pressed }) => ({
+                        borderRadius: 999,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderWidth: 1,
+                        borderColor: searchAll ? theme.accentBorder : theme.line,
+                        backgroundColor: searchAll ? theme.accentBg : theme.surfaceSoft,
+                        opacity: pressed ? 0.85 : 1,
+                      })}
+                    >
+                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: searchAll ? theme.accent : theme.contentMuted }}>
+                        {searchAll ? activeCat || 'Category' : 'All menus'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  <Pressable
+                    unstable_pressDelay={0}
+                    onPress={closeSearch}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      borderRadius: 999,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderWidth: 1,
+                      borderColor: theme.line,
+                      backgroundColor: theme.surfaceSoft,
+                      opacity: pressed ? 0.85 : 1,
+                    })}
+                  >
+                    <Ionicons name="close-outline" size={14} color={theme.content} />
+                    <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: theme.content }}>Done</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+
             {/* Menu Products */}
-            <PanelMotionView motionKey={activeCat} order={menuType === 'BAR' ? barCategoryGroups.flat() : cats} style={{ gap: 12 }}>
+            <PanelMotionView motionKey={isSearching ? '__search__' : activeCat} order={menuType === 'BAR' ? barCategoryGroups.flat() : cats} style={{ gap: 12 }}>
             {visibleProducts.length === 0 ? (
               <GlassCard style={{ paddingVertical: 28, alignItems: 'center' }}>
                 <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted, textAlign: 'center' }}>
@@ -1403,8 +1794,8 @@ export default function BookingOrderScreen({ navigation, route }) {
                 const itemTotalQty = m.variants.reduce((sum, v) => sum + (quantities[v.id] || 0), 0);
                 return (
                   <GlassCard
-                    key={`${m.category}-${m.name}-${m.origin}`}
-                    delay={Math.min(idx * 35, 180)}
+                    key={`${m.type}-${m.category}-${m.name}-${m.origin}`}
+                    delay={isSearching ? 0 : Math.min(idx * 35, 180)}
                     borderColor={itemTotalQty > 0 ? theme.accentBorder : undefined}
                     style={{ width: r.colWidth(r.twoColOnTablet), padding: 13, gap: 8 }}
                   >
@@ -1418,6 +1809,7 @@ export default function BookingOrderScreen({ navigation, route }) {
                             tone={m.origin === 'LOCAL' ? 'mint' : 'sky'}
                           />
                         ) : null}
+                        {isSearching && showingAllMenus ? <Chip label={m.category} tone="neutral" /> : null}
                       </View>
                       {itemTotalQty > 0 ? <Chip label={`${itemTotalQty} added`} tone="accent" /> : null}
                     </View>
@@ -1786,10 +2178,12 @@ export default function BookingOrderScreen({ navigation, route }) {
           </View>
         )}
         </PanelMotionView>
+        </>
+        )}
       </AppScrollView>
 
       {/* Floating Verify Customer button */}
-      {readyToVerify.length > 0 ? (
+      {!bookingEnded && readyToVerify.length > 0 ? (
         <VerifyCustomerButton
           roundNumber={readyToVerify[0].n}
           disabled={busy || !online}

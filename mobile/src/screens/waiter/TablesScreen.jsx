@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -55,6 +56,11 @@ export default function TablesScreen({ navigation }) {
   }, []);
 
   useLive('tables:update', load);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -62,7 +68,8 @@ export default function TablesScreen({ navigation }) {
     setRefreshing(false);
   };
 
-  const takenSeats = (t) => (t.bookings || []).flatMap((b) => b.seats || []);
+  const activeBookingsOf = (t) => (t.bookings || []).filter((b) => b.session?.status !== 'CLOSED');
+  const takenSeats = (t) => activeBookingsOf(t).flatMap((b) => b.seats || []);
   const tableOf = (id) => (tables || []).find((x) => x.id === id);
   const freeSeatsOf = (t, mine = []) =>
     Array.from({ length: t.seats }, (_, i) => i + 1).filter((n) => !takenSeats(t).includes(n) || mine.includes(n));
@@ -159,7 +166,7 @@ export default function TablesScreen({ navigation }) {
         {tables?.map((t, tIdx) => {
           const taken = takenSeats(t);
           const free = t.seats - taken.length;
-          const sortedBookings = [...(t.bookings || [])].sort(
+          const sortedBookings = [...activeBookingsOf(t)].sort(
             (a, b) => Number(b.session?.status === 'BILLING') - Number(a.session?.status === 'BILLING')
           );
           const tableCardW = r.cardColumns === 1 ? r.innerWidth : r.colWidth(r.cardColumns);

@@ -111,6 +111,7 @@ function useKeyboardAutoScroll({ scrollRef, scrollYRef, keyboardHeight, keyboard
  * Full-screen ScrollView that automatically keeps focused AppInputs above the soft keyboard.
  */
 export function AppScrollView({
+  ref,
   children,
   contentContainerStyle,
   onScroll,
@@ -124,13 +125,18 @@ export function AppScrollView({
   const { theme } = useTheme();
   const r = useResponsive();
   const scrollRef = useRef(null);
+  const setScrollRef = (node) => {
+    scrollRef.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) ref.current = node;
+  };
   const scrollYRef = useRef(0);
   const contentHeightRef = useRef(0);
   const viewportHeightRef = useRef(0);
   const showUpRef = useRef(false);
   const [showUp, setShowUp] = useState(false);
   const fabAnim = useRef(new Animated.Value(0)).current;
-  const { keyboardHeight, keyboardTopY, windowShrink } = useKeyboardMetrics(true);
+  const { keyboardHeight, keyboardTopY, windowShrink } = useKeyboardMetrics(!props.horizontal);
   const { notifyFocus } = useKeyboardAutoScroll({
     scrollRef,
     scrollYRef,
@@ -174,16 +180,16 @@ export function AppScrollView({
     return (
       <KeyboardScrollContext.Provider value={{ notifyFocus }}>
         <ScrollView
-          ref={scrollRef}
+          ref={setScrollRef}
           keyboardShouldPersistTaps="always"
           scrollEventThrottle={16}
           onScroll={(e) => {
             scrollYRef.current = e.nativeEvent.contentOffset.y;
             onScroll?.(e);
           }}
-          style={style}
+          style={[{ flexGrow: 0 }, style]}
           {...props}
-          contentContainerStyle={[contentContainerStyle, extraPadBottom > 0 ? { paddingBottom: baseBottom + extraPadBottom } : null]}
+          contentContainerStyle={contentContainerStyle}
         >
           {children}
         </ScrollView>
@@ -202,7 +208,7 @@ export function AppScrollView({
     <KeyboardScrollContext.Provider value={{ notifyFocus }}>
       <View style={[{ flex: 1 }, style]}>
         <ScrollView
-          ref={scrollRef}
+          ref={setScrollRef}
           keyboardShouldPersistTaps="always"
           scrollEventThrottle={16}
           onLayout={(e) => {
@@ -762,7 +768,7 @@ export function StatusBadge({ status }) {
   return <Chip label={item.label} icon={item.icon} tone={item.tone} />;
 }
 
-export function AppInput({ style, ref, onFocus, ...props }) {
+export function AppInput({ style, ref, onFocus, disableAutoScroll = false, ...props }) {
   const { theme } = useTheme();
   const localRef = useRef(null);
   const kbScroll = useContext(KeyboardScrollContext);
@@ -780,7 +786,7 @@ export function AppInput({ style, ref, onFocus, ...props }) {
       selectionColor={theme.accentSolid}
       {...props}
       onFocus={(e) => {
-        kbScroll?.notifyFocus(localRef.current);
+        if (!disableAutoScroll) kbScroll?.notifyFocus(localRef.current);
         onFocus?.(e);
       }}
       style={[
