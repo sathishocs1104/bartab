@@ -445,7 +445,15 @@ export default function AddItems() {
 
   const OrderPane = (
     <div className="space-y-5">
-      <button type="button" onClick={() => selectPanel('bar')} className="btn-ghost !w-auto !min-h-[40px] !px-3.5 !text-sm">← Back to Menu</button>
+      <button type="button" onClick={() => selectPanel('bar')} className="btn-primary !justify-start !gap-3 !rounded-2xl !px-4 !py-3 text-left">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7M5 12h14" /></svg>
+        </span>
+        <span>
+          <span className="block font-bold">Back to item menu</span>
+          <span className="block text-xs font-medium tracking-normal text-white/90">Browse drinks & food · Add more items</span>
+        </span>
+      </button>
       <section>
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/70">New order (not sent)</h2>
         {!draft && <div className="glass rounded-3xl p-6 text-center text-content/75">Pick items from the menu</div>}
@@ -548,7 +556,7 @@ export default function AddItems() {
                     {r.ackedAt && (
                       <button
                         type="button"
-                        className="btn min-h-[44px] w-full rounded-xl bg-[#14532D] px-2 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all duration-200 hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500 sm:min-h-[48px] sm:px-3 sm:text-sm"
+                        className="btn-primary !min-h-[44px] w-full !rounded-xl !px-2 !py-2 !text-xs transition-all duration-200 active:scale-[0.98] disabled:opacity-45 disabled:shadow-none sm:!min-h-[48px] sm:!px-3 sm:!text-sm"
                         disabled={!canAdd || busy}
                         onClick={() => { setRepeating(i); setRepeatQty(i.qty); }}
                       >
@@ -559,7 +567,7 @@ export default function AddItems() {
                     {(i.status === 'PENDING' || i.status === 'CONFIRMED') && (
                       <button
                         type="button"
-                        className="btn-ghost !min-h-[44px] !rounded-xl !px-2 !py-2 !text-xs sm:!min-h-[48px] sm:!px-3 sm:!text-sm"
+                        className="btn-danger !min-h-[44px] !rounded-xl !px-2 !py-2 !text-xs sm:!min-h-[48px] sm:!px-3 sm:!text-sm"
                         onClick={() => { setVoiding(i); setVoidReason(''); setText(''); }}
                       >
                         <span className="truncate">Request Void</span>
@@ -1061,14 +1069,13 @@ export default function AddItems() {
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-line/15 bg-tint/[0.04] px-4 py-3">
               <div>
                 <span className="block text-sm font-bold text-content">Quantity</span>
-                <span className="text-xs text-content/65">Max 50 per round</span>
               </div>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   aria-label="Decrease repeat quantity"
                   disabled={busy || repeatQty <= 1}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#15803d] bg-white text-xl font-bold text-[#15803d] transition-all duration-150 hover:bg-emerald-50 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 dark:border-emerald-400/60 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35"
+                  className="btn-ghost !h-11 !min-h-0 !w-11 shrink-0 !rounded-xl !p-0 !text-xl !font-bold focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed"
                   onClick={() => setRepeatQty((qty) => Math.max(1, Number(qty) - 1))}
                 >
                   −
@@ -1083,7 +1090,7 @@ export default function AddItems() {
                   type="button"
                   aria-label="Increase repeat quantity"
                   disabled={busy || repeatQty >= 50}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#15803d] text-xl font-bold text-white shadow-sm transition-all duration-150 hover:bg-[#166534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                  className="btn-primary !h-11 !min-h-0 !w-11 shrink-0 !rounded-xl !p-0 !text-xl !font-bold focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:shadow-none"
                   onClick={() => setRepeatQty((qty) => Math.min(50, Number(qty) + 1))}
                 >
                   +
@@ -1105,17 +1112,22 @@ export default function AddItems() {
       <Sheet open={!!voiding} onClose={() => setVoiding(null)} title="Return / cancel item">
         <p className="mb-2 font-semibold">{voiding?.qty} × {voiding?.name}</p>
         <p className="mb-3 text-sm text-content/80">Cancels this entire item quantity and removes its charge from the bill and invoice.</p>
-        <label className="mb-2 block" htmlFor="void-reason">Reason</label>
-        <select id="void-reason" className="input mb-4" value={voidReason} onChange={(e) => { setVoidReason(e.target.value); setText(''); }}>
-          <option value="" disabled>Select a reason</option>
-          {voidReasonsFor(voiding?.type).map((reason) => <option key={reason} value={reason}>{reason}</option>)}
-          <option value="OTHER">Others</option>
-        </select>
+        <label className="mb-2 block text-sm font-semibold text-content/80" htmlFor="void-reason">Reason for cancellation</label>
+        <div className="relative mb-4">
+          <select id="void-reason" className="void-reason-select min-h-[56px] w-full cursor-pointer appearance-none rounded-2xl border border-line/20 bg-tint/5 py-3 pl-4 pr-14 text-base font-medium text-content shadow-sm transition hover:border-rose-glow/50 focus:border-rose-glow focus:outline-none focus:ring-4 focus:ring-rose-glow/10" value={voidReason} onChange={(e) => { setVoidReason(e.target.value); setText(''); }}>
+            <option value="" disabled>Select a reason</option>
+            {voidReasonsFor(voiding?.type).map((reason) => <option key={reason} value={reason}>{reason}</option>)}
+            <option value="OTHER">Others</option>
+          </select>
+          <span className="pointer-events-none absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-rose-glow/10 text-rose-glow" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+          </span>
+        </div>
         {voidReason === 'OTHER' && <>
           <label className="mb-2 block" htmlFor="void-other">Other reason</label>
           <input id="void-other" className="input mb-4" placeholder="Enter the reason" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
         </>}
-        <button className="btn-primary" disabled={busy || !voidReason || (voidReason === 'OTHER' && !text.trim())} onClick={submitVoid}>Confirm cancellation</button>
+        <button className="btn-danger" disabled={busy || !voidReason || (voidReason === 'OTHER' && !text.trim())} onClick={submitVoid}>Confirm cancellation</button>
       </Sheet>
 
       <Sheet open={!!noting} onClose={() => setNoting(null)} title="Waiter note">
