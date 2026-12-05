@@ -39,8 +39,13 @@ function checkArchive(buffer) {
 export async function exportWorkbook(sample = false) {
   const categories = await listCategories();
   const rows = sample ? [
-    { type: 'BAR', category: categories.find(c => c.type === 'BAR')?.name || 'Rum', name: 'Sample Lime Rum', size: '30 ml', origin: 'LOCAL', price: 21900, description: 'Lime flavoured rum', active: false, sortOrder: 0 },
-    { type: 'FOOD', category: categories.find(c => c.type === 'FOOD')?.name || 'Starters', name: 'Sample Paneer Tikka', size: 'Plate', origin: 'NOT_APPLICABLE', price: 25000, description: 'Grilled paneer with spices', active: false, sortOrder: 1 },
+    { type: 'BAR', category: 'Rum', name: 'Sample Lime Rum', size: '30 ml', origin: 'LOCAL', price: 21900, description: 'Single 30 ml serving', active: false, sortOrder: 0 },
+    { type: 'BAR', category: 'Rum', name: 'Sample Lime Rum', size: '60 ml', origin: 'LOCAL', price: 43800, description: 'Larger serving of the same item; one row per size', active: false, sortOrder: 1 },
+    { type: 'BAR', category: 'Rum', name: 'Sample Lime Rum', size: '750 ml bottle', origin: 'LOCAL', price: 450000, description: 'Full bottle; enter the bottle selling price', active: false, sortOrder: 2 },
+    { type: 'BAR', category: 'Beer', name: 'Sample Lager Beer', size: '330 ml bottle', origin: 'LOCAL', price: 29900, description: 'Beer is listed under BAR with Beer as the subcategory', active: false, sortOrder: 3 },
+    { type: 'FOOD', category: 'Starters', name: 'Sample Paneer Tikka', size: 'Plate', origin: 'NOT_APPLICABLE', price: 25000, description: 'Grilled paneer with spices', active: false, sortOrder: 4 },
+    { type: 'BEVERAGES', category: 'Soft Drinks', name: 'Sample Cola', size: '250 ml', origin: 'NOT_APPLICABLE', price: 6000, description: 'Soft drinks use the BEVERAGES type', active: false, sortOrder: 5 },
+    { type: 'TOBACCO', category: 'Cigarettes', name: 'Sample Cigarettes', size: 'Pack of 10', origin: 'NOT_APPLICABLE', price: 20000, description: 'Price for one pack of 10', active: false, sortOrder: 6 },
   ] : sortMenu(await prisma.menuItem.findMany(), categories);
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Menu');
@@ -69,10 +74,13 @@ export async function exportWorkbook(sample = false) {
     'New valid subcategories are created. Existing subcategory/type mismatches are skipped.',
     'Price (INR) is rupees, positive with at most 2 decimal places; maximum 100000. No currency symbols.',
     'Size examples: 30 ml, 60 ml, 750 ml bottle, Plate, Half, Full. Blank means standard serving.',
+    'Sample includes 30 ml, 60 ml, a full bottle, beer, food, soft drinks and tobacco. Each size needs its own row and selling price.',
+    'Beer and spirits use BAR. Soft drinks use BEVERAGES. Food uses FOOD. Tobacco uses TOBACCO.',
+    'Example prices are illustrative. Replace them with your selling prices and use your subcategories from the Categories sheet.',
     'Description and Price Note are optional. Active must be TRUE or FALSE. Sort Order is 0 to 100000.',
     'FOOD origin must be NOT_APPLICABLE. Blank origin defaults to NOT_APPLICABLE.',
     'Blank description/size/price note clears it. Blank sort order defaults to 0. Missing rows are never deleted.',
-    'Duplicate identities or IDs within the file are all skipped. Invalid rows are skipped with details.',
+    'Matching items update; new items insert. Rows run top to bottom: repeated items update the same record, with the last valid row winning. Invalid or conflicting rows are not imported.',
     'Maximum 2000 non-empty rows, 2 MB XLSX. Formulas, merged cells, and unknown columns are not accepted.',
     'Valid rows commit together. Unexpected database errors roll back the entire import. Existing orders retain original prices.',
     'Sample rows are examples with stock OFF. Replace or remove them before importing.',
@@ -113,7 +121,7 @@ export async function parseWorkbook(buffer) {
     if (row.values.slice(COLUMNS.length + 1).some(v => v != null && v !== '')) issues.push('Unexpected values after the last column');
     const checked = schema.safeParse(candidate);
     if (!checked.success) issues.push(...checked.error.issues.map(i => `${i.path.join('.')}: ${i.message}`));
-    if (issues.length) errors.push({ row: number, name: candidate.name, messages: issues });
+    if (issues.length) errors.push({ row: number, name: candidate.name, size: candidate.size, type: candidate.type, category: candidate.category, messages: issues });
     else parsed.push({ row: number, item: checked.data });
   });
   if (!total) throw new HttpError(400, 'Menu sheet contains no data rows.');
@@ -122,15 +130,19 @@ export async function parseWorkbook(buffer) {
 
 export async function importWorkbook(staff, buffer) {
   const { total, parsed, errors } = await parseWorkbook(buffer);
+  const invalidRows = new Set(errors.map(entry => entry.row));
   return prisma.$transaction(async tx => {
     await lockMenu(tx);
     const categories = await tx.menuCategory.findMany();
     const existing = await tx.menuItem.findMany();
-    const plans = [];
-    const error = (r, message) => errors.push({ row: r.row, name: r.item.name, messages: [message] });
+    let created = 0, updated = 0;
+    const rows = [];
+    const error = (r, message) => errors.push({ row: r.row, name: r.item.name, size: r.item.size, type: r.item.type, category: r.item.category, messages: [message] });
+    // Keep this in workbook order and update the in-memory catalog after each write.
+    // A repeated new row then resolves to the item just inserted, not a second insert.
     for (const r of parsed) {
       const i = r.item;
-      const category = categories.find(c => norm(c.name) === norm(i.category));
+      let category = categories.find(c => norm(c.name) === norm(i.category));
       const legacyTypes = new Set(existing.filter(m => norm(m.category) === norm(i.category)).map(m => m.type));
       if ((category && category.type !== i.type) || [...legacyTypes].some(t => t !== i.type)) { error(r, 'Subcategory belongs to another type. Correct Type or Subcategory.'); continue; }
       if (category) i.category = category.name;
@@ -138,26 +150,24 @@ export async function importWorkbook(staff, buffer) {
       const target = i.id ? existing.find(m => m.id === i.id) : matches[0];
       if (i.id && !target) { error(r, 'Item ID does not exist. Clear it only if this is a new item.'); continue; }
       if (matches.length > 1 || matches.some(m => m.id !== target?.id)) { error(r, 'Ambiguous or conflicting item identity. Check name, subcategory, origin and size.'); continue; }
-      plans.push({ ...r, target });
-    }
-    const accepted = plans.filter(r => {
-      if (plans.some(other => other !== r && (keyOf(other.item) === keyOf(r.item) || (r.target && other.target?.id === r.target.id)))) { error(r, 'Duplicate item identity or Item ID in this file. Keep only one row per serving.'); return false; }
-      if (plans.some(other => norm(other.item.category) === norm(r.item.category) && other.item.type !== r.item.type)) { error(r, 'The file assigns this subcategory to multiple types.'); return false; }
-      return true;
-    });
-    let created = 0, updated = 0;
-    for (const r of accepted) {
-      const { id, ...data } = r.item;
-      let category = categories.find(c => norm(c.name) === norm(data.category));
+      const { id, ...data } = i;
       if (!category) {
         category = await tx.menuCategory.create({ data: { name: data.category, type: data.type } });
         categories.push(category);
       }
       data.category = category.name;
-      const saved = r.target ? await tx.menuItem.update({ where: { id: r.target.id }, data }) : await tx.menuItem.create({ data });
-      r.target ? updated++ : created++;
-      await audit(tx, { actorType: 'MANAGER', actorId: staff.id, action: r.target ? 'MENU_ITEM_UPDATED' : 'MENU_ITEM_CREATED', data: { source: 'XLSX', row: r.row, menuItemId: saved.id, ...(r.target && { from: r.target }), patch: data } });
+      const saved = target ? await tx.menuItem.update({ where: { id: target.id }, data }) : await tx.menuItem.create({ data });
+      target ? updated++ : created++;
+      const changedFields = target ? Object.keys(data).filter(key => data[key] !== target[key]) : [];
+      rows.push({ row: r.row, name: data.name, size: data.size, type: data.type, category: data.category, itemId: saved.id,
+        status: target ? 'UPDATED' : 'CREATED',
+        messages: [target ? (changedFields.length ? `Existing item updated: ${changedFields.join(', ')}.` : 'Existing item matched; values already up to date.') : 'New item inserted.'],
+      });
+      await audit(tx, { actorType: 'MANAGER', actorId: staff.id, action: target ? 'MENU_ITEM_UPDATED' : 'MENU_ITEM_CREATED', data: { source: 'XLSX', row: r.row, menuItemId: saved.id, ...(target && { from: target }), patch: data } });
+      if (target) existing[existing.findIndex(item => item.id === target.id)] = saved;
+      else existing.push(saved);
     }
-    return { total, created, updated, skipped: total - created - updated, errors: errors.sort((a, b) => a.row - b.row) };
+    rows.push(...errors.map(entry => ({ ...entry, status: invalidRows.has(entry.row) ? 'ERROR' : 'SKIPPED' })));
+    return { total, created, updated, skipped: errors.length - invalidRows.size, errorCount: invalidRows.size, notImported: errors.length, errors: errors.sort((a, b) => a.row - b.row), rows: rows.sort((a, b) => a.row - b.row) };
   }, { timeout: 60000, maxWait: 10000 });
 }
