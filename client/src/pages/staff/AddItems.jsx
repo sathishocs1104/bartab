@@ -544,10 +544,37 @@ export default function AddItems() {
                   </div>
                   {i.waiterNote && <div className="mt-2 rounded-xl bg-tint/5 px-3 py-2 text-sm text-content/90">📝 {i.waiterNote}</div>}
                   {i.voidReason && <div className="mt-2 text-sm text-sky-glow">{i.status === 'VOIDED' ? 'Cancelled' : 'Cancellation requested'}: “{i.voidReason}”</div>}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {r.ackedAt && <button type="button" className="btn-ghost !min-h-[48px] !text-base" disabled={!canAdd || busy} onClick={() => { setRepeating(i); setRepeatQty(i.qty); }}>↻ Repeat</button>}
-                    {(i.status === 'PENDING' || i.status === 'CONFIRMED') && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setVoiding(i); setVoidReason(''); setText(''); }}>Request void</button>}
-                    {i.status !== 'VOIDED' && <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}>📝 Note</button>}
+                  <div className="mt-3 grid grid-flow-col auto-cols-fr gap-2">
+                    {r.ackedAt && (
+                      <button
+                        type="button"
+                        className="btn min-h-[44px] w-full rounded-xl bg-[#14532D] px-2 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(20,83,45,0.28)] transition-all duration-200 hover:bg-[#166534] active:scale-[0.98] disabled:opacity-45 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500 sm:min-h-[48px] sm:px-3 sm:text-sm"
+                        disabled={!canAdd || busy}
+                        onClick={() => { setRepeating(i); setRepeatQty(i.qty); }}
+                      >
+                        <span>↻</span>
+                        <span className="truncate">Repeat</span>
+                      </button>
+                    )}
+                    {(i.status === 'PENDING' || i.status === 'CONFIRMED') && (
+                      <button
+                        type="button"
+                        className="btn-ghost !min-h-[44px] !rounded-xl !px-2 !py-2 !text-xs sm:!min-h-[48px] sm:!px-3 sm:!text-sm"
+                        onClick={() => { setVoiding(i); setVoidReason(''); setText(''); }}
+                      >
+                        <span className="truncate">Request Void</span>
+                      </button>
+                    )}
+                    {i.status !== 'VOIDED' && (
+                      <button
+                        type="button"
+                        className="btn-ghost !min-h-[44px] !rounded-xl !px-2 !py-2 !text-xs sm:!min-h-[48px] sm:!px-3 sm:!text-sm"
+                        onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}
+                      >
+                        <span>📝</span>
+                        <span className="truncate">Note</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1014,18 +1041,65 @@ export default function AddItems() {
       />
 
       <Sheet open={!!repeating} onClose={() => { if (!busy) setRepeating(null); }} title="Repeat item">
-        <p className="mb-2 font-semibold">{repeating?.name}</p>
-        <p className="mb-4 text-sm text-content/80">Choose the quantity to add to the new round draft.</p>
-        {repeatServing ? <>
-          <p className="mb-3 text-sm text-content/80">Current price: {rupees(repeatServing.price)} each</p>
-          <label className="mb-2 block" htmlFor="repeat-qty">Quantity</label>
-          <div className="mb-4 flex items-center gap-3">
-            <button type="button" className="btn-ghost" aria-label="Decrease repeat quantity" disabled={busy || repeatQty <= 1} onClick={() => setRepeatQty((qty) => Math.max(1, Number(qty) - 1))}>−</button>
-            <input id="repeat-qty" type="number" min="1" max="50" step="1" className="input w-24 text-center" disabled={busy} value={repeatQty} onChange={(e) => setRepeatQty(e.target.value === '' ? '' : Number(e.target.value))} />
-            <button type="button" className="btn-ghost" aria-label="Increase repeat quantity" disabled={busy || repeatQty >= 50} onClick={() => setRepeatQty((qty) => Math.min(50, Number(qty) + 1))}>+</button>
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 rounded-2xl border border-indigo-300/40 bg-indigo-500/[0.06] p-3.5 dark:border-indigo-400/30 dark:bg-indigo-500/10">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/80 text-2xl shadow-sm dark:bg-white/10">
+              {repeating ? iconFor(repeating.name, repeating.type) : '🍸'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-bold leading-tight text-content">{repeating?.name}</p>
+              {repeatServing ? (
+                <p className="mt-0.5 text-sm text-content/75">
+                  <span className="font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300">{rupees(repeatServing.price)}</span> each · adds to new round draft
+                </p>
+              ) : (
+                <p className="mt-0.5 text-sm text-content/75">Choose the quantity to add to the new round draft.</p>
+              )}
+            </div>
           </div>
-          <button className="btn-primary" disabled={busy || !canAdd || !Number.isInteger(repeatQty) || repeatQty < 1 || repeatQty > 50} onClick={submitRepeat}>Add to round{Number.isInteger(repeatQty) && repeatQty > 0 && repeatQty <= 50 ? ` · ${rupees(repeatServing.price * repeatQty)}` : ''}</button>
-        </> : <p className="text-rose-glow">This serving is currently unavailable. Choose another item from the menu.</p>}
+          {repeatServing ? <>
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-line/15 bg-tint/[0.04] px-4 py-3">
+              <div>
+                <span className="block text-sm font-bold text-content">Quantity</span>
+                <span className="text-xs text-content/65">Max 50 per round</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  aria-label="Decrease repeat quantity"
+                  disabled={busy || repeatQty <= 1}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#15803d] bg-white text-xl font-bold text-[#15803d] transition-all duration-150 hover:bg-emerald-50 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 dark:border-emerald-400/60 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35"
+                  onClick={() => setRepeatQty((qty) => Math.max(1, Number(qty) - 1))}
+                >
+                  −
+                </button>
+                <output
+                  aria-label="Repeat quantity"
+                  className="min-w-[2.25rem] text-center text-xl font-extrabold tabular-nums text-content"
+                >
+                  {repeatQty}
+                </output>
+                <button
+                  type="button"
+                  aria-label="Increase repeat quantity"
+                  disabled={busy || repeatQty >= 50}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#15803d] text-xl font-bold text-white shadow-sm transition-all duration-150 hover:bg-[#166534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                  onClick={() => setRepeatQty((qty) => Math.min(50, Number(qty) + 1))}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy || !canAdd || !Number.isInteger(repeatQty) || repeatQty < 1 || repeatQty > 50}
+              onClick={submitRepeat}
+            >
+              Add to round{Number.isInteger(repeatQty) && repeatQty > 0 && repeatQty <= 50 ? ` · ${rupees(repeatServing.price * repeatQty)}` : ''}
+            </button>
+          </> : <p className="text-rose-glow">This serving is currently unavailable. Choose another item from the menu.</p>}
+        </div>
       </Sheet>
 
       <Sheet open={!!voiding} onClose={() => setVoiding(null)} title="Return / cancel item">
