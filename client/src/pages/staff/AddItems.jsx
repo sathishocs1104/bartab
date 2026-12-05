@@ -189,8 +189,10 @@ export default function AddItems() {
     if (type === 'FOOD') {
       const c = category.toLowerCase();
       if (/noodle|chinese main/.test(c)) return '🍜';
+      if (/non[- ]?veg/.test(c)) return '🍗';
+      if (/starter/.test(c)) return '🍢';
       if (/veg/.test(c)) return '🥦';
-      if (/non veg|tandoori|starter/.test(c)) return '🍗';
+      if (/tandoori/.test(c)) return '🍗';
       if (/snack/.test(c)) return '🍟';
       return '🍽️';
     }
@@ -687,7 +689,7 @@ export default function AddItems() {
           return (
             <span
               aria-hidden="true"
-              className="theme-selected pointer-events-none absolute inset-y-0 left-0 w-[calc((100%-1.5rem)/4)] rounded-2xl transition-transform duration-300 ease-out"
+              className="theme-selected pointer-events-none absolute inset-y-0 left-0 w-[calc((100%-1.5rem)/4)] rounded-2xl transition-transform duration-150 ease-out"
               style={{ transform: `translateX(calc(${idx * 100}% + ${idx * 8}px))` }}
             />
           );
@@ -704,7 +706,7 @@ export default function AddItems() {
               const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % keys.length] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + keys.length - 1) % keys.length] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'tobacco' : null;
               if (next) { e.preventDefault(); selectPanel(next); document.getElementById(`waiter-tab-${next}`)?.focus(); }
             }}
-            className={`relative z-10 inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-2xl px-2 text-sm font-bold transition-all duration-200 active:scale-95 sm:text-base ${
+            className={`relative z-10 inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-2xl px-2 text-sm font-bold transition-transform duration-150 active:scale-95 sm:text-base ${
               view === v
                 ? 'border border-transparent text-white'
                 : 'border border-[#DDD6F5] bg-white text-[#25213A] shadow-[0_2px_8px_rgba(15,23,42,0.04)] hover:border-[#702CF5]/60 hover:text-[#4920D8] dark:border-white/15 dark:bg-white/[0.06] dark:text-content/90 dark:hover:border-white/25 dark:hover:bg-white/10'
