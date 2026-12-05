@@ -177,26 +177,46 @@ export default function AddItems() {
     return <svg aria-hidden="true" className={`${cls} shrink-0`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M12 11v11" /><path d="M19 3l-7 8-7-8Z" /></svg>;
   };
 
-  const subCategorySvg = (category = '', type = 'BAR') => {
-    if (type === 'BEVERAGES') return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8h12l-1.5 13h-9L6 8Z" /><path d="M5 8h14" /><path d="m14 8 2-5h3" /></svg>;
-    if (type === 'FOOD') return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg>;
-    if (type === 'TOBACCO') return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 12H2v4h16" /><path d="M22 12v4" /><path d="M18 8c0-2.5-2-2.5-2-5" /><path d="M22 8c0-2.5-2-2.5-2-5" /></svg>;
+  const subCategoryEmoji = (category = '', type = 'BAR') => {
+    if (type === 'BEVERAGES') {
+      const c = category.toLowerCase();
+      if (/water/.test(c)) return '💧';
+      if (/fresh/.test(c)) return '🍊';
+      if (/juice/.test(c)) return '🧃';
+      if (/energy/.test(c)) return '⚡';
+      return '🥤';
+    }
+    if (type === 'FOOD') {
+      const c = category.toLowerCase();
+      if (/noodle|chinese main/.test(c)) return '🍜';
+      if (/veg/.test(c)) return '🥦';
+      if (/non veg|tandoori|starter/.test(c)) return '🍗';
+      if (/snack/.test(c)) return '🍟';
+      return '🍽️';
+    }
+    if (type === 'TOBACCO') return '🚬';
     const c = category.toLowerCase();
-    if (/beer/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 11h1a3 3 0 0 1 0 6h-1" /><path d="M9 12v6" /><path d="M13 12v6" /><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 3 11 3s2 .5 3 .5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z" /><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /></svg>;
-    if (/wine/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M7 10h10" /><path d="M12 15v7" /><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z" /></svg>;
-    if (/whisk|bourbon|brandy|rum/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 5h12l-1.5 14h-9L6 5Z" /><path d="M7.2 14h9.6" /></svg>;
-    if (/cocktail|shooter/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M12 11v11" /><path d="M19 3l-7 8-7-8Z" /></svg>;
-    return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M12 12v10" /><path d="M17 4H7l1 8a4 4 0 0 0 8 0l1-8Z" /></svg>;
+    if (/beer/.test(c)) return '🍺';
+    if (/wine/.test(c)) return '🍷';
+    if (/whisk|bourbon|brandy|rum/.test(c)) return '🥃';
+    if (/shooter/.test(c)) return '🥂';
+    if (/cocktail/.test(c)) return '🍹';
+    return '🍸';
   };
 
   const renderCategoryButton = (category) => {
     const active = category === activeCat;
     return (
       <button key={category} type="button" aria-pressed={active} onClick={() => setCat(category)} className="bar-category-button">
-        <span className="bar-category-icon" aria-hidden="true">
-          {subCategorySvg(category, menuType)}
-        </span>
+        <span aria-hidden="true" className="text-base leading-none">{subCategoryEmoji(category, menuType)}</span>
         <span>{category}</span>
+        {active && (
+          <span aria-hidden="true" className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-white text-[#5b21b6]">
+            <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </span>
+        )}
       </button>
     );
   };
@@ -661,14 +681,14 @@ export default function AddItems() {
       )}
 
       <div className={`waiter-menu-controls ${menuType === 'BAR' ? 'bar-multirow-controls' : ''}`}>
-      <div className="relative mb-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-line/15 bg-tint/[0.06] p-1 dark:bg-white/[0.04]" role="tablist" aria-label="Waiter menu types">
+      <div className="relative mb-3 grid grid-cols-4 gap-2" role="tablist" aria-label="Waiter menu types">
         {view !== 'order' && (() => {
           const idx = Math.max(0, ['bar', 'beverages', 'food', 'tobacco'].indexOf(view));
           return (
             <span
               aria-hidden="true"
-              className="theme-selected pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-1.625rem)/4)] rounded-xl transition-transform duration-300 ease-out"
-              style={{ transform: `translateX(calc(${idx * 100}% + ${idx * 6}px))` }}
+              className="theme-selected pointer-events-none absolute inset-y-0 left-0 w-[calc((100%-1.5rem)/4)] rounded-2xl transition-transform duration-300 ease-out"
+              style={{ transform: `translateX(calc(${idx * 100}% + ${idx * 8}px))` }}
             />
           );
         })()}
@@ -684,10 +704,10 @@ export default function AddItems() {
               const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % keys.length] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + keys.length - 1) % keys.length] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'tobacco' : null;
               if (next) { e.preventDefault(); selectPanel(next); document.getElementById(`waiter-tab-${next}`)?.focus(); }
             }}
-            className={`relative z-10 inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold transition-all duration-200 active:scale-95 sm:text-base ${
+            className={`relative z-10 inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-2xl px-2 text-sm font-bold transition-all duration-200 active:scale-95 sm:text-base ${
               view === v
                 ? 'border border-transparent text-white'
-                : 'border border-slate-300/80 bg-white/90 text-content/85 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-slate-400 hover:bg-white hover:text-content dark:border-white/15 dark:bg-white/[0.06] dark:hover:border-white/25 dark:hover:bg-white/10'
+                : 'border border-[#DDD6F5] bg-white text-[#25213A] shadow-[0_2px_8px_rgba(15,23,42,0.04)] hover:border-[#702CF5]/60 hover:text-[#4920D8] dark:border-white/15 dark:bg-white/[0.06] dark:text-content/90 dark:hover:border-white/25 dark:hover:bg-white/10'
             }`}
           >
             {menuTypeSvg(type, 'h-5 w-5')}
