@@ -29,43 +29,50 @@ export function triggerUnauthorized() {
   if (currentToken) unauthorizedHandler?.();
 }
 
-async function request(method, path, body, binaryContentType) {
+async function request(method, path, body, binaryContentType, options = {}) {
   const headers = { Accept: 'application/json' };
   if (binaryContentType) headers['Content-Type'] = binaryContentType;
   else if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
 
-  const res = await fetch(`${currentOrigin}/api${path}`, {
-    method,
-    headers,
-    ...(body !== undefined ? { body: binaryContentType ? body : JSON.stringify(body) } : {}),
-  });
-
-  const text = await res.text();
-  let data = null;
+  const controller = options.timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), options.timeoutMs) : null;
   try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
+    const res = await fetch(`${currentOrigin}/api${path}`, {
+      method,
+      headers,
+      ...(controller ? { signal: controller.signal } : {}),
+      ...(body !== undefined ? { body: binaryContentType ? body : JSON.stringify(body) } : {}),
+    });
 
-  if (!res.ok) {
-    if (res.status === 401 && currentToken && path !== '/staff/login') {
-      unauthorizedHandler?.();
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
     }
-    const err = new Error(data?.error || data?.message || `Request failed (${res.status})`);
-    err.status = res.status;
-    err.data = data;
-    throw err;
-  }
 
-  return data;
+    if (!res.ok) {
+      if (res.status === 401 && currentToken && path !== '/staff/login') {
+        unauthorizedHandler?.();
+      }
+      const err = new Error(data?.error || data?.message || `Request failed (${res.status}). Please try again.`);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+
+    return data;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export const staffApi = {
   get: (path) => request('GET', path),
   post: (path, body) => request('POST', path, body),
-  postBinary: (path, contentType, body) => request('POST', path, body, contentType),
+  postBinary: (path, contentType, body, options) => request('POST', path, body, contentType, options),
   patch: (path, body) => request('PATCH', path, body),
   del: (path) => request('DELETE', path),
 };

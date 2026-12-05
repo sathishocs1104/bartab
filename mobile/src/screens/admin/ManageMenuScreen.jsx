@@ -41,15 +41,15 @@ export default function ManageMenuScreen({ navigation }) {
   const [typeFilter, setTypeFilter] = useState('');
   const [originFilter, setOriginFilter] = useState('');
 
-  const load = useCallback(() => {
-    return staffApi
-      .get('/admin/menu')
-      .then((r) => {
+  const refreshMenu = useCallback(
+    () =>
+      staffApi.get('/admin/menu').then((r) => {
         setMenu(r.menu || []);
         setCategories(r.categories || []);
-      })
-      .catch((e) => setErr(e.message));
-  }, []);
+      }),
+    []
+  );
+  const load = useCallback(() => refreshMenu().catch((e) => setErr(e.message)), [refreshMenu]);
 
   useLive('menu:update', load);
 
@@ -161,7 +161,7 @@ export default function ManageMenuScreen({ navigation }) {
           }
         />
 
-        <MenuWorkbook onImported={load} />
+        <MenuWorkbook onImported={refreshMenu} />
 
         <GlassCard style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
