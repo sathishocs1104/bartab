@@ -177,23 +177,52 @@ export default function AddItems() {
     return <svg aria-hidden="true" className={`${cls} shrink-0`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M12 11v11" /><path d="M19 3l-7 8-7-8Z" /></svg>;
   };
 
-  const renderCategoryButton = (category) => (
-    <button key={category} type="button" aria-pressed={category === activeCat} onClick={() => setCat(category)} className="bar-category-button">
-      <span className="flex min-w-0 items-center gap-1.5">{menuTypeSvg(menuType)}<span>{category}</span></span>
-    </button>
-  );
+  const subCategorySvg = (category = '', type = 'BAR') => {
+    if (type === 'BEVERAGES') return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8h12l-1.5 13h-9L6 8Z" /><path d="M5 8h14" /><path d="m14 8 2-5h3" /></svg>;
+    if (type === 'FOOD') return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg>;
+    if (type === 'TOBACCO') return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 12H2v4h16" /><path d="M22 12v4" /><path d="M18 8c0-2.5-2-2.5-2-5" /><path d="M22 8c0-2.5-2-2.5-2-5" /></svg>;
+    const c = category.toLowerCase();
+    if (/beer/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 11h1a3 3 0 0 1 0 6h-1" /><path d="M9 12v6" /><path d="M13 12v6" /><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 3 11 3s2 .5 3 .5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z" /><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /></svg>;
+    if (/wine/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M7 10h10" /><path d="M12 15v7" /><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z" /></svg>;
+    if (/whisk|bourbon|brandy|rum/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 5h12l-1.5 14h-9L6 5Z" /><path d="M7.2 14h9.6" /></svg>;
+    if (/cocktail|shooter/.test(c)) return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M12 11v11" /><path d="M19 3l-7 8-7-8Z" /></svg>;
+    return <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M12 12v10" /><path d="M17 4H7l1 8a4 4 0 0 0 8 0l1-8Z" /></svg>;
+  };
+
+  const renderCategoryButton = (category) => {
+    const active = category === activeCat;
+    return (
+      <button key={category} type="button" aria-pressed={active} onClick={() => setCat(category)} className="bar-category-button">
+        <span className="bar-category-icon" aria-hidden="true">
+          {subCategorySvg(category, menuType)}
+        </span>
+        <span>{category}</span>
+      </button>
+    );
+  };
 
   const MenuControls = (
     <div>
-      {menuType === 'BAR' ? <div className="bar-category-panel" aria-label="Bar categories">
+      {menuType === 'BAR' ? <div className="bar-category-panel" aria-label="Bar category filters">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line/10 pb-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-content/70">
+            <svg aria-hidden="true" className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="4" x2="4" y1="21" y2="14" /><line x1="4" x2="4" y1="10" y2="3" />
+              <line x1="12" x2="12" y1="21" y2="12" /><line x1="12" x2="12" y1="8" y2="3" />
+              <line x1="20" x2="20" y1="21" y2="16" /><line x1="20" x2="20" y1="12" y2="3" />
+              <line x1="2" x2="6" y1="14" y2="14" /><line x1="10" x2="14" y1="8" y2="8" /><line x1="18" x2="22" y1="16" y2="16" />
+            </svg>
+            Filter by category
+          </span>
+          {activeCat && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
+              Active: {activeCat}
+            </span>
+          )}
+        </div>
         {barCategoryGroups.map((categories, index) => categories.length > 0 && (
           <div key={index} role="group" aria-label={index ? 'Imported categories' : 'Domestic and other bar categories'} className="bar-category-group">
             <p className="bar-category-heading">
-              {index === 0 && (
-                <svg aria-hidden="true" className="h-3 w-3 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-                </svg>
-              )}
               {index ? 'Imported' : 'Local'}<span>{categories.length}</span>
             </p>
             <div className="bar-category-grid" role="region" aria-label={index ? 'Imported categories' : 'Local categories'}>
@@ -778,10 +807,10 @@ export default function AddItems() {
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-line/20 bg-white/80 p-1.5 pl-4 transition-colors focus-within:border-indigo-500 dark:border-white/15 dark:bg-white/[0.05]">
+          <div className="flex items-center gap-2 rounded-full border border-line/20 bg-white/80 p-1.5 pl-4 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 dark:border-white/15 dark:bg-white/[0.05] dark:focus-within:border-indigo-400">
             <input
               id="bill-discount-input"
-              className="min-w-0 flex-1 bg-transparent text-sm text-content outline-none placeholder:text-content/50"
+              className="min-w-0 flex-1 bg-transparent text-sm text-content !outline-none focus-visible:!outline-none placeholder:text-content/50"
               type="text"
               inputMode="decimal"
               placeholder="Enter %"
@@ -807,9 +836,10 @@ export default function AddItems() {
                 type="button"
                 disabled={busy}
                 onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: 0 }); setPayBill(bill); setDiscount(''); setShowQr(false); })}
-                className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300"
+                className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98] disabled:opacity-45 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25"
               >
-                Remove discount ({payBill.discountPercent}%)
+                <span aria-hidden="true">✕</span>
+                Remove {payBill.discountPercent}% discount
               </button>
             )}
           </div>
