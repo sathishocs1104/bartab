@@ -1,0 +1,37 @@
+🪑
+Tables
+🚪
+Logout
+🍸
+Unwind
+☾
+Ravi
+WAITER
+←
+Table T1
+Seats 1, 2
+QR sent
+Waiting for customer scan
+Arun
+••••••3210
+👥 2 guests
+Bar
+Soft Drinks
+Food
+Tobacco
+Back to item menu
+Browse drinks & food · Add more items
+NEW ORDER (NOT SENT)
+Pick items from the menu
+WAITING FOR CUSTOMER TO SCAN
+📲
+1× Antiquity · 30 ml, 1× Jameson · 30 ml, 1× Green Salad · Plate, 1× Peri Peri Fruits · Plate
+Show QR
+LIVE TAB
+No tab yet — it opens when the customer scans the first QR.
+Welcome Arun! Scan to view your order
+Close ✕
+Arun
+Waiting for scan…
+
+http://bar-easy.demo.test:4187/r/demo-first-scan-not-valid

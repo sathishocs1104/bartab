@@ -1,0 +1,79 @@
+🪑
+Tables
+🚪
+Logout
+🍸
+Unwind
+☾
+Ravi
+WAITER
+Tables
+
+Seat guests and take their order.
+
+T1
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T2
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T3
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T4
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T5
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+T6
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+Seat guests · T1
+Close ✕
+Customer name · optional
+Mobile number · required
+✓ 10 digits
++91
+
+One contact number for this group.
+
+Auto-pick
+T1Seats 1, 2
+1
+2
+3
+4
+＋ Add another table
+▾
+Start order · 2 guests
