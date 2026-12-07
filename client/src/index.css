@@ -307,7 +307,7 @@ h1 { font-weight: 700; }
 
 /* Short keyboard viewports retain a scrollable form and reachable dialog actions. */
 .login-page { min-height: var(--visible-height, 100dvh); padding-block: 4.5rem 1.5rem; }
-.sheet-content { flex: 1 1 auto; scroll-padding-block: 12px; touch-action: pan-y; }
+.sheet-content { flex: 1 1 auto; scroll-padding-block: 12px; touch-action: pan-y pinch-zoom; }
 .sheet-content input, .sheet-content textarea, .sheet-content select { scroll-margin-block: 12px; }
 .sheet-short .sheet-dialog { height: 100%; }
 .sheet-short .sheet-heading { padding-block: 4px; }
@@ -349,6 +349,7 @@ h1 { font-weight: 700; }
 /* Share the document scroll with booking details; only menu controls stick. */
 .waiter-menu-controls {
   position: sticky;
+  scroll-margin-top: calc(4.5rem + var(--safe-t));
   top: calc(4.25rem + var(--safe-t));
   z-index: 20;
   margin-inline: -1rem;
@@ -357,15 +358,16 @@ h1 { font-weight: 700; }
   border-bottom: 1px solid rgb(var(--line-rgb) / .12);
   margin-bottom: 1rem;
 }
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .waiter-menu-controls {
     top: 0;
+    scroll-margin-top: 0;
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
   }
 }
 /* Keep all controls reachable without covering short landscape screens. */
-@media (max-width: 767px) {
+@media (max-width: 1279px) {
   /* Wrapped bar categories scroll with the page so products stay reachable on phones. */
   .waiter-menu-controls.bar-multirow-controls { position: static; }
 }
@@ -387,7 +389,7 @@ h1 { font-weight: 700; }
 [data-theme="dark"] .bar-category-heading span { background: rgb(255 255 255 / .14); color: #ffffff; }
 .bar-category-grid { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 1px; }
 .bar-category-grid:focus-visible { outline: 2px solid #0284c7; outline-offset: 3px; border-radius: 8px; }
-.bar-category-button { flex: 0 0 auto; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; max-width: 100%; padding: 5px 13px; border: 1.5px solid #DDD6F5; border-radius: 999px; background: #FFFFFF; color: #25213A; box-shadow: 0 1px 2px rgb(15 23 42 / .04); text-align: left; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; transition: border-color 120ms, box-shadow 150ms, transform 120ms; }
+.bar-category-button { flex: 0 0 auto; white-space: normal; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; max-width: 100%; padding: 5px 13px; border: 1.5px solid #DDD6F5; border-radius: 999px; background: #FFFFFF; color: #25213A; box-shadow: 0 1px 2px rgb(15 23 42 / .04); text-align: left; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; transition: border-color 120ms, box-shadow 150ms, transform 120ms; }
 .bar-category-button:active { transform: scale(.97); }
 [data-theme="dark"] .bar-category-button { background: rgb(var(--tint-rgb) / .06); border-color: rgb(167 139 250 / .4); color: rgb(var(--content-rgb) / .9); box-shadow: none; }
 .bar-category-button:not([aria-pressed="true"]):hover { border-color: #702CF5; background: #f5f3ff; color: #4920D8; }
@@ -447,4 +449,79 @@ h1 { font-weight: 700; }
   letter-spacing: .01em;
   text-shadow: none;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .65), 0 4px 12px rgb(16 185 129 / .18);
+}
+
+/* Waiter workspaces: content reflows instead of shrinking the mobile viewport. */
+.staff-page { overflow-wrap: anywhere; }
+.staff-mobile-header { gap: .75rem; }
+.waiter-search-order { flex-wrap: wrap; }
+.waiter-search-order > :first-child { flex: 1 1 240px; }
+.waiter-search-order > button { flex: 1 1 240px; min-width: 0; }
+.waiter-search-order > button > span { white-space: normal; }
+.waiter-serving > :first-child { flex-basis: 100%; }
+.waiter-serving-actions { width: 100%; justify-content: space-between; }
+.waiter-booking-heading > :nth-child(2) { flex-basis: calc(100% - 4rem); }
+.waiter-booking-heading > :last-child { margin-left: auto; }
+.waiter-booking-heading span { max-width: 100%; }
+.staff-shell { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+@media (max-width: 1279px) {
+  .staff-bottom-nav { left: max(.75rem, env(safe-area-inset-left, 0px)); right: max(.75rem, env(safe-area-inset-right, 0px)); }
+  :root[data-keyboard-open] .staff-bottom-nav,
+  :root[data-keyboard-open] .verify-customer-button { visibility: hidden; pointer-events: none; }
+}
+@media (max-height: 500px) {
+  .waiter-menu-controls { position: static; max-height: none; overflow: visible; }
+  .staff-mobile-header { height: 48px; }
+}
+@media (pointer: coarse) {
+  :root[data-portal="waiter"] .sheet-content button { min-height: 44px; }
+  :root[data-portal="waiter"] .sheet-content input,
+  :root[data-portal="waiter"] .sheet-content textarea { font-size: max(16px, 1em); }
+}
+
+@media (max-width: 639px) {
+  .waiter-draft-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 48px; gap: .5rem; padding-block: .5rem; }
+  .waiter-draft-row > :first-child { align-self: start; }
+  .waiter-draft-row > :nth-child(2) { grid-column: 2 / 4; }
+  .waiter-draft-row > :nth-child(3) { grid-column: 2; text-align: left; }
+  .waiter-draft-row > :last-child { grid-column: 3; }
+}
+
+/* Phone-only density: four swipeable category rows and compact servings. */
+@media (max-width: 639px) {
+  .waiter-booking .bar-category-panel { padding: 8px; margin-bottom: 8px; }
+  .waiter-booking .bar-category-grid,
+  .waiter-category-strip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(4, minmax(44px, auto));
+    grid-auto-columns: max-content;
+    justify-content: start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--accent-rgb) / .3) transparent;
+    padding: 2px 2px 6px;
+    gap: 6px;
+  }
+  /* Small groups use only the rows they need. */
+  .waiter-booking .bar-category-grid:not(:has(> :nth-child(4))),
+  .waiter-category-strip:not(:has(> :nth-child(4))) { grid-template-rows: repeat(3, minmax(44px, auto)); }
+  .waiter-booking .bar-category-grid:not(:has(> :nth-child(3))),
+  .waiter-category-strip:not(:has(> :nth-child(3))) { grid-template-rows: repeat(2, minmax(44px, auto)); }
+  .waiter-booking .bar-category-grid:not(:has(> :nth-child(2))),
+  .waiter-category-strip:not(:has(> :nth-child(2))) { grid-template-rows: minmax(44px, auto); }
+  .waiter-booking .bar-category-button { white-space: nowrap; max-width: none; padding: 5px 10px; font-size: 12px; box-shadow: none; }
+  .waiter-booking .bar-category-heading { margin-bottom: 3px; }
+  .waiter-booking .bar-category-group + .bar-category-group { margin-top: 4px; padding-top: 5px; }
+  .waiter-product-grid { gap: 8px; }
+  .waiter-product-card { padding: 10px; }
+  .waiter-product-heading { margin-bottom: 6px; }
+  .waiter-product-heading .menu-product-icon { height: 32px; width: 32px; }
+  .waiter-variants { gap: 5px; }
+  .waiter-serving { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 8px; }
+  .waiter-serving > :first-child { grid-column: 1; grid-row: 1; }
+  .waiter-serving-actions { display: contents; }
+  .waiter-serving-actions > p { grid-column: 1; grid-row: 2; overflow-wrap: anywhere; font-size: 14px; }
+  .waiter-serving-actions > div { grid-column: 2; grid-row: 1 / span 2; gap: 6px; }
 }

@@ -190,6 +190,7 @@ export default function AddItems() {
       const type = next === 'food' ? 'FOOD' : next === 'beverages' ? 'BEVERAGES' : next === 'tobacco' ? 'TOBACCO' : 'BAR';
       if (menuType !== type) { setMenuType(type); setCat(null); setQ(''); }
     }
+    requestAnimationFrame(() => document.querySelector('.waiter-menu-controls')?.scrollIntoView({ block: 'start' }));
   };
 
   const menuTypeSvg = (type, cls = 'h-4 w-4') => {
@@ -262,6 +263,7 @@ export default function AddItems() {
             </svg>
             Filter by category
           </span>
+          <span className="text-[10px] font-medium text-content/55 sm:hidden">Swipe categories ↔</span>
           {activeCat && (
             <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
               Active: {activeCat}
@@ -273,15 +275,15 @@ export default function AddItems() {
             <p className="bar-category-heading">
               {index ? 'Imported' : 'Local'}<span>{categories.length}</span>
             </p>
-            <div className="bar-category-grid" role="region" aria-label={index ? 'Imported categories' : 'Local categories'}>
+            <div className="bar-category-grid" tabIndex={0} role="region" aria-label={index ? 'Imported categories' : 'Local categories'}>
               {categories.map(renderCategoryButton)}
             </div>
           </div>
         ))}
-      </div> : <div className="mb-3 flex flex-wrap gap-1.5">
+      </div> : <div className="waiter-category-strip mb-3 flex flex-wrap gap-1.5" tabIndex={0} role="region" aria-label="Menu categories">
         {cats.map(renderCategoryButton)}
       </div>}
-      <div className="mb-3 flex items-center gap-2.5">
+      <div className="waiter-search-order mb-3 flex items-center gap-2.5">
         <div className="relative min-w-0 flex-1">
           <svg
             aria-hidden="true"
@@ -299,7 +301,7 @@ export default function AddItems() {
           <input
             type="text"
             aria-label="Search menu"
-            className="input min-w-0 w-full !min-h-[48px] !pl-10 !pr-9 !text-base"
+            className="input min-w-0 w-full !min-h-[48px] !pl-10 !pr-12 !text-base"
             placeholder="Search Beer, Chicken 65, Soda…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -309,7 +311,7 @@ export default function AddItems() {
               type="button"
               aria-label="Clear search"
               onClick={() => setQ('')}
-              className="absolute right-2.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-content/55 transition-colors hover:bg-tint/15 hover:text-content"
+              className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-content/55 transition-colors hover:bg-tint/15 hover:text-content"
             >
               <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                 <path d="M18 6 6 18M6 6l12 12" />
@@ -343,18 +345,18 @@ export default function AddItems() {
 
   const MenuPane = (
     <div>
-      <div ref={menuMotion} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+      <div ref={menuMotion} className="waiter-product-grid grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
         {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => {
           const itemTotalQty = m.variants.reduce((sum, v) => sum + (quantities[v.id] || 0), 0);
           return (
             <section
               key={m.id}
-              className={`glass group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-3 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg ${
+              className={`waiter-product-card glass group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-3 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg ${
                 itemTotalQty > 0 ? 'ring-2 ring-indigo-400/65 shadow-[0_6px_20px_-4px_rgba(99,102,241,0.22)]' : ''
               }`}
             >
               <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="waiter-product-heading mb-2 flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="menu-product-icon relative grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
                       <span className={itemTotalQty > 0 && menuType === 'BAR' ? 'inline-block animate-beer-fizz' : 'inline-block'}>
@@ -390,14 +392,14 @@ export default function AddItems() {
                 </div>
                 {m.description && <p className="mb-2 text-xs leading-snug text-content/75 line-clamp-2">{m.description}</p>}
               </div>
-              <div className="mt-auto grid grid-cols-1 gap-2">
+              <div className="waiter-variants mt-auto grid grid-cols-1 gap-2">
                 {m.variants.map((v) => {
                   const qty = quantities[v.id] || 0;
                   const isPending = !!pendingVariants[v.id];
                   return (
                     <div
                       key={v.id}
-                      className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 transition-all duration-200 ${
+                      className={`waiter-serving flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2 transition-all duration-200 ${
                         qty > 0
                           ? 'border-indigo-300/60 bg-indigo-500/[0.07] shadow-sm dark:border-indigo-400/40 dark:bg-indigo-500/15'
                           : 'border-line/15 bg-tint/[0.04] hover:border-line/30'
@@ -411,14 +413,14 @@ export default function AddItems() {
                           </span>
                         )}
                       </div>
-                      <div className="flex shrink-0 items-center gap-3">
+                      <div className="waiter-serving-actions flex shrink-0 items-center gap-3">
                         <p className="shrink-0 text-[15px] font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300">{rupees(v.price)}</p>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             aria-label={`Decrease ${m.name} ${v.size}`}
                             disabled={busy || isPending || !canAdd || !qty}
-                            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#15803d] bg-white text-base font-bold text-[#15803d] transition-all duration-150 hover:bg-emerald-50 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 dark:border-emerald-400/60 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35"
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#15803d] bg-white text-base font-bold text-[#15803d] transition-all duration-150 hover:bg-emerald-50 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 dark:border-emerald-400/60 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:border-line/15 disabled:bg-tint/10 disabled:text-content/35"
                             onClick={() => changeQuantity(v, -1)}
                           >
                             −
@@ -435,7 +437,7 @@ export default function AddItems() {
                             type="button"
                             aria-label={`Increase ${m.name} ${v.size}`}
                             disabled={busy || isPending || !canAdd || qty >= 50}
-                            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#15803d] text-base font-bold text-white shadow-sm transition-all duration-150 hover:bg-[#166534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#15803d] text-base font-bold text-white shadow-sm transition-all duration-150 hover:bg-[#166534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803d] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500"
                             onClick={() => changeQuantity(v, 1)}
                           >
                             +
@@ -457,7 +459,7 @@ export default function AddItems() {
   const OrderPane = (
     <div className="space-y-5">
       <button type="button" onClick={() => selectPanel('bar')} className="btn-primary !justify-start !gap-3 !rounded-2xl !px-4 !py-3 text-left">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20" aria-hidden="true">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7M5 12h14" /></svg>
         </span>
         <span>
@@ -473,7 +475,7 @@ export default function AddItems() {
             {draft.items.map((i) => {
               const lineTotal = i.amount ?? i.price * i.qty;
               return (
-                <div key={i.id} className="flex items-center gap-3">
+                <div key={i.id} className="waiter-draft-row flex flex-wrap items-center gap-3">
                   <div className="text-2xl">{iconFor(i.name, i.type)}</div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 font-bold leading-tight">
@@ -490,7 +492,7 @@ export default function AddItems() {
                     <div>{rupees(lineTotal)}</div>
                     {i.discount > 0 && <div className="text-xs font-normal text-content/50 line-through">{rupees(i.price * i.qty)}</div>}
                   </div>
-                  <button className="grid h-12 w-12 place-items-center rounded-xl bg-tint/10" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }} aria-label="Note">📝</button>
+                  <button className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-tint/10" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }} aria-label="Note">📝</button>
                 </div>
               );
             })}
@@ -528,7 +530,7 @@ export default function AddItems() {
           {data.sent.map((r) => (
             <button key={r.id} onClick={() => { setQrJoin(false); setQrToken(r.token); }} className="glass flex w-full items-center gap-3 rounded-3xl border border-violet-400/40 p-4 text-left">
               <span className="text-3xl">📲</span>
-              <span className="flex-1 font-bold">{r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</span>
+              <span className="min-w-0 flex-1 break-words font-bold">{r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</span>
               <span className="chip border-violet-400/40 text-accent">Show QR</span>
             </button>
           ))}
@@ -636,10 +638,10 @@ export default function AddItems() {
   const localOnly = /localhost|127\.0\.0\.1/.test(window.location.hostname);
 
   return (
-    <div>
+    <div className="waiter-booking">
       <section aria-label="Booking details" className="mb-3 rounded-2xl border border-line/10 bg-ink/80 p-3 shadow-sm sm:p-3.5">
-        <div className="flex flex-wrap items-start gap-2.5 sm:gap-3">
-          <Link to="/staff" aria-label="Back to tables" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/10 bg-tint/5 text-xl transition-colors hover:bg-tint/10">←</Link>
+        <div className="waiter-booking-heading flex flex-wrap items-start gap-2.5 sm:gap-3">
+          <Link to="/staff" aria-label="Back to tables" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line/10 bg-tint/5 text-xl transition-colors hover:bg-tint/10">←</Link>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {data?.booking.layout?.length === 1 && data.booking.layout[0].seats?.length ? (
@@ -724,7 +726,7 @@ export default function AddItems() {
                 type="button"
                 disabled={busy || !online}
                 onClick={cancelBooking}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
               >
                 <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <circle cx="12" cy="12" r="9" />
@@ -742,7 +744,7 @@ export default function AddItems() {
                 aria-label="More booking actions"
                 aria-haspopup="dialog"
                 aria-expanded={actionsOpen}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/15 bg-tint/[0.06] text-content/80 transition-colors hover:bg-tint/15 hover:text-content active:scale-95"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line/15 bg-tint/[0.06] text-content/80 transition-colors hover:bg-tint/15 hover:text-content active:scale-95"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <circle cx="5" cy="12" r="1.75" />
@@ -839,7 +841,7 @@ export default function AddItems() {
               const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % keys.length] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + keys.length - 1) % keys.length] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'tobacco' : null;
               if (next) { e.preventDefault(); selectPanel(next); document.getElementById(`waiter-tab-${next}`)?.focus(); }
             }}
-            className={`relative z-10 inline-flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-2xl px-2 text-sm font-bold transition-transform duration-150 active:scale-95 sm:text-base ${
+            className={`relative z-10 inline-flex min-h-[56px] min-w-0 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl px-1 text-xs font-bold transition-transform duration-150 active:scale-95 sm:text-base ${
               view === v
                 ? 'border border-transparent text-white'
                 : 'border border-[#DDD6F5] bg-white text-[#25213A] shadow-[0_2px_8px_rgba(15,23,42,0.04)] hover:border-[#702CF5]/60 hover:text-[#4920D8] dark:border-white/15 dark:bg-white/[0.06] dark:text-content/90 dark:hover:border-white/25 dark:hover:bg-white/10'
@@ -854,7 +856,7 @@ export default function AddItems() {
       {view !== 'order' && MenuControls}
       </div>
 
-      <div ref={viewMotion} id={`waiter-panel-${view}`} role="tabpanel" aria-labelledby={`waiter-tab-${view}`} className="min-w-0">
+      <div ref={viewMotion} id={`waiter-panel-${view}`} role={view === 'order' ? 'region' : 'tabpanel'} aria-label={view === 'order' ? 'Current order' : undefined} aria-labelledby={view === 'order' ? undefined : `waiter-tab-${view}`} className="min-w-0">
         {view === 'order' ? OrderPane : MenuPane}
       </div>
 
@@ -863,7 +865,7 @@ export default function AddItems() {
           type="button"
           disabled={busy || !online}
           onClick={() => setVerifying(readyToVerify[0])}
-          className="verify-customer-button fixed bottom-[calc(var(--safe-b)+6.25rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border-[1.5px] border-[#FB923C] bg-[linear-gradient(135deg,#FFF7ED_0%,#FFEDD5_100%)] px-7 py-3.5 text-[#7C2D12] shadow-[0_8px_20px_rgba(234,88,12,0.16)] transition-all duration-200 hover:brightness-95 active:scale-95 disabled:opacity-50 lg:bottom-10 lg:left-[calc(50%+125px)]"
+          className="verify-customer-button max-w-[calc(100%-2rem)] fixed bottom-[calc(var(--safe-b)+6.25rem)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border-[1.5px] border-[#FB923C] bg-[linear-gradient(135deg,#FFF7ED_0%,#FFEDD5_100%)] px-4 py-3.5 text-[#7C2D12] shadow-[0_8px_20px_rgba(234,88,12,0.16)] transition-all duration-200 hover:brightness-95 active:scale-95 disabled:opacity-50 xl:bottom-10 xl:left-[calc(50%+125px)]"
           aria-label={`Verify Customer Round ${readyToVerify[0].n}`}
         >
           <svg className="h-5 w-5 shrink-0 text-[#7C2D12]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -906,7 +908,7 @@ export default function AddItems() {
       </Sheet>
       <Sheet open={!!qrToken} onClose={() => setQrToken(null)} title={qrJoin ? 'Re-join this tab' : (data?.booking?.customerName?.trim() ? `Welcome ${data.booking.customerName.trim()}! Scan to view your order` : 'Welcome! Scan to view your order')}>
         <div className="text-center">
-          <div className="mx-auto inline-block rounded-3xl bg-gradient-to-br from-indigo-500/25 via-purple-500/20 to-cyan-400/25 p-1.5 shadow-lg shadow-indigo-500/10">
+          <div className="mx-auto inline-block max-w-full rounded-3xl bg-gradient-to-br from-indigo-500/25 via-purple-500/20 to-cyan-400/25 p-1.5 shadow-lg shadow-indigo-500/10">
             <div className="qr-frame !m-0 !rounded-[20px] !bg-white !p-3">
               <div className="relative">
                 <QRCodeSVG value={qrUrl} size={280} fgColor="#312E81" bgColor="#FFFFFF" level="H" minVersion={6} marginSize={4}
@@ -951,7 +953,7 @@ export default function AddItems() {
                   key={pct}
                   type="button"
                   onClick={() => setDiscount(pct)}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
                     discount === pct
                       ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200'
                       : 'border-line/20 bg-white/80 text-content/80 hover:border-line/40 dark:bg-white/[0.06] dark:border-white/15'
@@ -965,7 +967,7 @@ export default function AddItems() {
           <div className="flex items-center gap-2 rounded-full border border-line/20 bg-white/80 p-1.5 pl-4 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 dark:border-white/15 dark:bg-white/[0.05] dark:focus-within:border-indigo-400">
             <input
               id="bill-discount-input"
-              className="min-w-0 flex-1 bg-transparent text-sm text-content !outline-none focus-visible:!outline-none placeholder:text-content/50"
+              className="min-h-[44px] min-w-0 flex-1 bg-transparent text-base text-content !outline-none focus-visible:!outline-none placeholder:text-content/50"
               type="text"
               inputMode="decimal"
               placeholder="Enter %"
@@ -979,7 +981,7 @@ export default function AddItems() {
               type="button"
               disabled={busy || !payBill || discount === '' || !Number.isFinite(Number(discount)) || Number(discount) < 1 || Number(discount) > 100}
               onClick={() => run(async () => { const bill = await staffApi.patch(`/staff/sessions/${tab.session.id}/discount`, { percent: Number(discount) }); setPayBill(bill); setDiscount(''); setShowQr(false); })}
-              className="shrink-0 rounded-full bg-indigo-600 px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+              className="min-h-[44px] shrink-0 rounded-full bg-indigo-600 px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
             >
               Apply
             </button>

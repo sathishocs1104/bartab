@@ -87,8 +87,8 @@ export default function Tables() {
           const free = t.seats - taken.length;
           return (
             <div key={t.id} className="glass rounded-4xl p-5 animate-rise">
-              <div className="flex items-start justify-between">
-                <div className="text-4xl font-black">{t.name}</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 break-words text-3xl font-black sm:text-4xl">{t.name}</div>
                 <span className={`chip ${free ? 'border-mint/40 bg-mint/10 text-mint' : 'border-amber-glow/50 bg-amber-glow/10 text-amber-glow'}`}>{free ? `${free} free` : 'Full'}</span>
               </div>
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-content/60">
@@ -114,8 +114,8 @@ export default function Tables() {
               <div className="mt-4 space-y-2">
                 {[...t.bookings].sort((a, b) => (b.session?.status === 'BILLING') - (a.session?.status === 'BILLING')).map((b) => (
                   <Link key={b.id} to={`/staff/booking/${b.id}`} className={`block rounded-2xl p-3 transition active:scale-[.98] ${b.session?.status === 'BILLING' ? 'border border-amber-glow/70 bg-amber-glow/10 animate-pulseGlow' : 'bg-tint/[0.06]'}`}>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-accent">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 break-words font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-accent">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
                       <span className="chip border-line/15 text-content/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : 'Not scanned'}</span>
                     </div>
                     <div className="mt-2"><BookingTimer startedAt={b.createdAt} /></div>

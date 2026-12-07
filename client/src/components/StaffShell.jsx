@@ -45,14 +45,14 @@ export default function StaffShell() {
   const mobileMain = new Set(['/admin/dashboard', '/admin/tables', '/admin/menu', '/admin/sessions']);
   const items = NAV[staff.role];
   const link = ({ isActive }) =>
-    `flex min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3 rounded-2xl px-2 py-2 lg:px-4 lg:py-3 text-xs lg:text-base font-bold transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+    `flex min-w-0 flex-1 xl:flex-none flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 rounded-2xl px-2 py-2 xl:px-4 xl:py-3 text-xs xl:text-base font-bold transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
       isActive
         ? 'bg-accent/10 text-accent border border-accent/35 shadow-sm'
         : 'text-content/80 hover:bg-tint/10 hover:text-content border border-transparent'
     }`;
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
+    <div className="staff-shell min-h-screen xl:grid xl:grid-cols-[250px_1fr]">
       <Aurora />
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
         <div className="space-y-3">
@@ -63,8 +63,8 @@ export default function StaffShell() {
         </div>
       </Sheet>
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
-      <aside className="glass-strong fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-3xl p-2 lg:static lg:m-4 lg:flex-col lg:gap-1 lg:rounded-4xl lg:p-4 lg:h-[calc(100vh-2rem)] lg:sticky lg:top-4">
-        <div className="hidden lg:flex items-center gap-3 px-2 pb-6">
+      <aside className="staff-bottom-nav glass-strong fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-3xl p-2 xl:static xl:m-4 xl:flex-col xl:gap-1 xl:rounded-4xl xl:p-4 xl:h-[calc(100vh-2rem)] xl:sticky xl:top-4">
+        <div className="hidden xl:flex items-center gap-3 px-2 pb-6">
           <Brand />
           <div className="min-w-0">
             <div className="truncate font-semibold leading-tight">{staff.name}</div>
@@ -72,22 +72,22 @@ export default function StaffShell() {
           </div>
         </div>
         {items.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className={(state) => `${link(state)} ${staff.role === 'MANAGER' && !mobileMain.has(n.to) ? 'hidden lg:flex' : ''}`}>
-            <span className="text-xl lg:text-2xl">{n.icon}</span><span className="max-w-full truncate"><span className="lg:hidden">{n.label === 'Dashboard' ? 'Home' : n.label}</span><span className="hidden lg:inline">{n.label}</span></span>
+          <NavLink key={n.to} to={n.to} end={n.end} className={(state) => `${link(state)} ${staff.role === 'MANAGER' && !mobileMain.has(n.to) ? 'hidden xl:flex' : ''}`}>
+            <span className="text-xl xl:text-2xl">{n.icon}</span><span className="max-w-full truncate"><span className="xl:hidden">{n.label === 'Dashboard' ? 'Home' : n.label}</span><span className="hidden xl:inline">{n.label}</span></span>
           </NavLink>
         ))}
-        {staff.role === 'MANAGER' && <button onClick={() => setMoreOpen(true)} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-semibold text-content/75 lg:hidden"><span className="text-xl">☰</span><span>More</span></button>}
-        <div className="mt-auto hidden lg:block"><ThemeToggle /></div>
-        <button onClick={() => setPinOpen(true)} className="hidden lg:flex items-center gap-3 rounded-2xl px-4 py-3 text-base font-semibold text-content/75 hover:text-content"><span className="text-2xl">🔑</span>Change PIN</button>
+        {staff.role === 'MANAGER' && <button onClick={() => setMoreOpen(true)} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 text-[11px] font-semibold text-content/75 xl:hidden"><span className="text-xl">☰</span><span>More</span></button>}
+        <div className="mt-auto hidden xl:block"><ThemeToggle /></div>
+        <button onClick={() => setPinOpen(true)} className="hidden xl:flex items-center gap-3 rounded-2xl px-4 py-3 text-base font-semibold text-content/75 hover:text-content"><span className="text-2xl">🔑</span>Change PIN</button>
         <button
           onClick={logout}
-          className={`${staff.role === 'MANAGER' ? 'hidden lg:flex' : 'flex'} min-w-0 flex-1 lg:flex-none flex-col lg:flex-row items-center justify-center lg:justify-start gap-1 lg:gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-2 py-2 lg:px-4 lg:py-3 text-xs lg:text-base font-bold text-rose-600 dark:text-rose-300 transition-all duration-200 hover:bg-rose-500/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500`}
+          className={`${staff.role === 'MANAGER' ? 'hidden xl:flex' : 'flex'} min-w-0 flex-1 xl:flex-none flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-2 py-2 xl:px-4 xl:py-3 text-xs xl:text-base font-bold text-rose-600 dark:text-rose-300 transition-all duration-200 hover:bg-rose-500/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500`}
         >
-          <span className="text-xl lg:text-2xl">🚪</span><span className="max-w-full truncate">Logout</span>
+          <span className="text-xl xl:text-2xl">🚪</span><span className="max-w-full truncate">Logout</span>
         </button>
       </aside>
 
-      <div className="min-w-0 pb-[calc(var(--safe-b)+8rem)] lg:pb-8">
+      <div className="min-w-0 pb-[calc(var(--safe-b)+8rem)] xl:pb-8">
         <div className="fixed inset-x-0 top-0 z-[90] mx-auto flex max-w-xl flex-col gap-2 px-3 pt-safe">
           {billAlerts.map((ev) => (
             <div key={ev.sessionId} className="glass-strong flex items-center gap-3 rounded-3xl border border-amber-glow/70 p-3 animate-rise animate-pulseGlow" role="alert">
@@ -102,22 +102,22 @@ export default function StaffShell() {
           ))}
         </div>
         <OfflineBanner show={!online} text="Offline — reconnecting. Adding items is disabled." />
-        <header className="sticky top-0 z-30 border-b border-line/10 bg-ink/80 backdrop-blur-xl pt-safe lg:hidden">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-            <div className="flex items-center gap-2.5">
+        <header className="sticky top-0 z-30 border-b border-line/10 bg-ink/80 backdrop-blur-xl pt-safe xl:hidden">
+          <div className="staff-mobile-header mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+            <div className="flex shrink-0 items-center gap-2.5">
               <Brand small />
               <span className="font-display text-lg font-bold tracking-tight">Unwind</span>
             </div>
-            <div className="flex items-center gap-2"><ThemeIconToggle /><button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex items-center gap-2.5 rounded-full py-1 pl-2 active:scale-95">
-              <div className="text-right leading-tight">
+            <div className="flex min-w-0 items-center gap-2"><ThemeIconToggle /><button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex min-w-0 items-center gap-2 rounded-full py-1 pl-2 active:scale-95">
+              <div className="min-w-0 text-right leading-tight">
                 <div className="max-w-[35vw] truncate text-sm font-semibold">{staff.name}</div>
                 <div className="text-[11px] uppercase tracking-wider text-content/70">{staff.role.toLowerCase()}</div>
               </div>
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-sm font-bold">{staff.name[0]?.toUpperCase()}</div>
+              <div className="hidden h-9 w-9 shrink-0 place-items-center rounded-full sm:grid bg-gradient-to-br from-violet-500 to-cyan-400 text-sm font-bold">{staff.name[0]?.toUpperCase()}</div>
             </button></div>
           </div>
         </header>
-        <div className="mx-auto max-w-6xl px-4 pt-5 lg:px-6 lg:pt-8">
+        <div className="staff-page mx-auto max-w-6xl px-4 pt-5 xl:px-6 xl:pt-8">
           <Outlet />
         </div>
       </div>
