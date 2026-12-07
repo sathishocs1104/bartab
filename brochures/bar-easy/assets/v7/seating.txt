@@ -1,6 +1,5 @@
 Tables
 Logout
-🍸
 Unwind
 ☾
 Ravi
@@ -10,7 +9,9 @@ Tables
 
 Seat guests and take their order.
 
-1
+Free
+Occupied
+T1
 T1
 4 free
 SEATS
@@ -19,7 +20,8 @@ SEATS
 3
 4
 ＋ Seat guests
-2
+No active sessions · Ready for guests
+T2
 T2
 4 free
 SEATS
@@ -28,7 +30,8 @@ SEATS
 3
 4
 ＋ Seat guests
-3
+No active sessions · Ready for guests
+T3
 T3
 4 free
 SEATS
@@ -37,7 +40,8 @@ SEATS
 3
 4
 ＋ Seat guests
-4
+No active sessions · Ready for guests
+T4
 T4
 4 free
 SEATS
@@ -46,7 +50,8 @@ SEATS
 3
 4
 ＋ Seat guests
-5
+No active sessions · Ready for guests
+T5
 T5
 4 free
 SEATS
@@ -55,7 +60,8 @@ SEATS
 3
 4
 ＋ Seat guests
-6
+No active sessions · Ready for guests
+T6
 T6
 4 free
 SEATS
@@ -64,6 +70,7 @@ SEATS
 3
 4
 ＋ Seat guests
+No active sessions · Ready for guests
 Seat guests · T1
 Close ✕
 Customer name · optional

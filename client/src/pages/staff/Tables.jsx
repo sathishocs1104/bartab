@@ -157,6 +157,7 @@ export default function Tables() {
                 </div>
               </div>
 
+              {t.bookings.length === 0 && <div className="table-session-empty">No active sessions · Ready for guests</div>}
               {t.bookings.length > 0 && (
                 <SessionPages table={t}>
                   {[...t.bookings].sort((a, b) => (b.session?.status === 'BILLING') - (a.session?.status === 'BILLING')).map((b) => (
