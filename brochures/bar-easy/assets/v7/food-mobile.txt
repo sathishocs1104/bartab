@@ -1,12 +1,11 @@
-🪑
 Tables
-🚪
 Logout
 🍸
 Unwind
 ☾
 Ravi
 WAITER
+R
 ←
 Table T1
 Seats 1, 2
@@ -40,7 +39,6 @@ Wok Tossed
 Unwind Desi Combos
 🍨
 Desserts
-🍸
 Place Order · ₹1,216
 4
 🍽️
@@ -81,3 +79,6 @@ Plate
 −
 0
 +
+4 items
+₹1,216
+Place Order

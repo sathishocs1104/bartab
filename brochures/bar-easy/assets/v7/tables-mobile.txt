@@ -1,0 +1,76 @@
+Tables
+Logout
+🍸
+Unwind
+☾
+Ravi
+WAITER
+R
+Tables
+
+Seat guests and take their order.
+
+1
+T1
+2 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+Seat 1, 2 · Arun
+● Open
+◷
+Live · 0h 12m
+4 delivered
+2
+T2
+2 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+Seat 1, 2 · Priya
+🧾 Bill requested
+◷
+Live · 0h 12m
+4 delivered
+3
+T3
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+4
+T4
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+5
+T5
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests
+6
+T6
+4 free
+SEATS
+1
+2
+3
+4
+＋ Seat guests

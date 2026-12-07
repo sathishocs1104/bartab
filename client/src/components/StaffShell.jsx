@@ -5,8 +5,22 @@ import ChangePin from './ChangePin.jsx';
 import { useStaff } from './StaffContext.jsx';
 import { Aurora, OfflineBanner, Sheet } from './ui.jsx';
 
+const ChairSvg = ({ className = 'h-5 w-5' }) => (
+  <svg viewBox="0 0 24 24" className={`${className} fill-current`} aria-hidden="true">
+    <path d="M7 11V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6h1a1 1 0 0 1 1 1v3h-2v5h-2v-5H9v5H7v-5H5v-3a1 1 0 0 1 1-1h1zm2-6v6h6V5H9z" />
+  </svg>
+);
+
+const LogoutSvg = ({ className = 'h-5 w-5' }) => (
+  <svg viewBox="0 0 24 24" className={`${className} fill-none stroke-current`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <polyline points="16 17 21 12 16 7" />
+    <line x1="21" y1="12" x2="9" y2="12" />
+  </svg>
+);
+
 const NAV = {
-  WAITER: [{ to: '/staff', end: true, icon: '🪑', label: 'Tables' }],
+  WAITER: [{ to: '/staff', icon: <ChairSvg className="h-5 w-5 xl:h-6 xl:w-6" />, label: 'Tables' }],
   MANAGER: [
     { to: '/admin/dashboard', icon: '📊', label: 'Dashboard' },
     { to: '/admin/waiters', icon: '🧑‍🍳', label: 'Waiters' },
@@ -20,7 +34,7 @@ const NAV = {
 };
 
 const Brand = ({ small }) => (
-  <div className={`grid shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 ${small ? 'h-9 w-9 text-lg' : 'h-11 w-11 text-2xl'}`}>🍸</div>
+  <div className={`grid shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-500/25 ${small ? 'h-9 w-9 text-lg' : 'h-11 w-11 text-2xl'}`}>🍸</div>
 );
 
 // App-like shell: bottom tab bar on phones/tablets, glass sidebar on desktop.
@@ -45,10 +59,10 @@ export default function StaffShell() {
   const mobileMain = new Set(['/admin/dashboard', '/admin/tables', '/admin/menu', '/admin/sessions']);
   const items = NAV[staff.role];
   const link = ({ isActive }) =>
-    `flex min-w-0 flex-1 xl:flex-none flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 rounded-2xl px-2 py-2 xl:px-4 xl:py-3 text-xs xl:text-base font-bold transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+    `flex min-w-0 flex-1 xl:flex-none flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 rounded-[26px] xl:rounded-2xl px-2 py-2.5 xl:px-4 xl:py-3 text-xs xl:text-base font-bold transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
       isActive
-        ? 'bg-accent/10 text-accent border border-accent/35 shadow-sm'
-        : 'text-content/80 hover:bg-tint/10 hover:text-content border border-transparent'
+        ? 'bg-[#f3efff] dark:bg-violet-500/15 text-[#6d28d9] dark:text-accent border-[1.5px] border-[#7c3aed] shadow-sm'
+        : 'text-[#64748b] dark:text-content/75 hover:bg-tint/10 hover:text-content border border-transparent'
     }`;
 
   return (
@@ -63,7 +77,7 @@ export default function StaffShell() {
         </div>
       </Sheet>
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
-      <aside className="staff-bottom-nav glass-strong fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-3xl p-2 xl:static xl:m-4 xl:flex-col xl:gap-1 xl:rounded-4xl xl:p-4 xl:h-[calc(100vh-2rem)] xl:sticky xl:top-4">
+      <aside className="staff-bottom-nav fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-[32px] border border-white/80 dark:border-line/10 bg-white/95 dark:bg-ink/95 p-1.5 shadow-[0_10px_30px_rgba(20,20,50,0.10)] backdrop-blur-xl xl:static xl:m-4 xl:flex-col xl:gap-1 xl:rounded-4xl xl:p-4 xl:h-[calc(100vh-2rem)] xl:sticky xl:top-4">
         <div className="hidden xl:flex items-center gap-3 px-2 pb-6">
           <Brand />
           <div className="min-w-0">
@@ -81,9 +95,9 @@ export default function StaffShell() {
         <button onClick={() => setPinOpen(true)} className="hidden xl:flex items-center gap-3 rounded-2xl px-4 py-3 text-base font-semibold text-content/75 hover:text-content"><span className="text-2xl">🔑</span>Change PIN</button>
         <button
           onClick={logout}
-          className={`${staff.role === 'MANAGER' ? 'hidden xl:flex' : 'flex'} min-w-0 flex-1 xl:flex-none flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-2 py-2 xl:px-4 xl:py-3 text-xs xl:text-base font-bold text-rose-600 dark:text-rose-300 transition-all duration-200 hover:bg-rose-500/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500`}
+          className={`${staff.role === 'MANAGER' ? 'hidden xl:flex' : 'flex'} min-w-0 flex-1 xl:flex-none flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 rounded-[26px] xl:rounded-2xl border border-slate-200/70 dark:border-line/15 xl:border-rose-500/25 bg-[#f8f7fc] dark:bg-tint/[0.05] xl:bg-rose-500/10 px-2 py-2.5 xl:px-4 xl:py-3 text-xs xl:text-base font-bold text-[#64748b] dark:text-content/75 xl:text-rose-600 dark:xl:text-rose-300 transition-all duration-200 hover:bg-tint/10 xl:hover:bg-rose-500/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500`}
         >
-          <span className="text-xl xl:text-2xl">🚪</span><span className="max-w-full truncate">Logout</span>
+          <LogoutSvg className="h-5 w-5 xl:h-6 xl:w-6" /><span className="max-w-full truncate">Logout</span>
         </button>
       </aside>
 
@@ -102,19 +116,23 @@ export default function StaffShell() {
           ))}
         </div>
         <OfflineBanner show={!online} text="Offline — reconnecting. Adding items is disabled." />
-        <header className="sticky top-0 z-30 border-b border-line/10 bg-ink/80 backdrop-blur-xl pt-safe xl:hidden">
-          <div className="staff-mobile-header mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-            <div className="flex shrink-0 items-center gap-2.5">
+        <header className="sticky top-0 z-30 pt-safe xl:hidden">
+          <div className="staff-mobile-header mx-auto flex max-w-6xl items-center justify-between pr-4">
+            <div className="flex shrink-0 items-center gap-2.5 rounded-br-[28px] bg-white/95 dark:bg-ink/90 px-5 py-2.5 shadow-[0_4px_18px_rgba(20,20,50,0.06)]">
               <Brand small />
-              <span className="font-display text-lg font-bold tracking-tight">Unwind</span>
+              <span className="font-display text-lg font-extrabold tracking-tight">Unwind</span>
             </div>
-            <div className="flex min-w-0 items-center gap-2"><ThemeIconToggle /><button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex min-w-0 items-center gap-2 rounded-full py-1 pl-2 active:scale-95">
-              <div className="min-w-0 text-right leading-tight">
-                <div className="max-w-[35vw] truncate text-sm font-semibold">{staff.name}</div>
-                <div className="text-[11px] uppercase tracking-wider text-content/70">{staff.role.toLowerCase()}</div>
-              </div>
-              <div className="hidden h-9 w-9 shrink-0 place-items-center rounded-full sm:grid bg-gradient-to-br from-violet-500 to-cyan-400 text-sm font-bold">{staff.name[0]?.toUpperCase()}</div>
-            </button></div>
+            <div className="flex min-w-0 items-center gap-2.5 py-2">
+              <ThemeIconToggle />
+              <span className="h-7 w-px bg-line/15" aria-hidden="true" />
+              <button onClick={() => setPinOpen(true)} aria-label="Account: change PIN" className="flex min-w-0 items-center gap-2.5 rounded-full py-0.5 pl-1 active:scale-95">
+                <div className="min-w-0 text-right leading-tight">
+                  <div className="max-w-[30vw] truncate text-sm font-bold">{staff.name}</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-content/60">{staff.role.toLowerCase()}</div>
+                </div>
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-sm font-bold text-white shadow-md shadow-violet-500/25">{staff.name[0]?.toUpperCase()}</div>
+              </button>
+            </div>
           </div>
         </header>
         <div className="staff-page mx-auto max-w-6xl px-4 pt-5 xl:px-6 xl:pt-8">

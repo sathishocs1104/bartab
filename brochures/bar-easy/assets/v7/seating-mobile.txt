@@ -1,16 +1,16 @@
-🪑
 Tables
-🚪
 Logout
 🍸
 Unwind
 ☾
 Ravi
 WAITER
+R
 Tables
 
 Seat guests and take their order.
 
+1
 T1
 4 free
 SEATS
@@ -19,6 +19,7 @@ SEATS
 3
 4
 ＋ Seat guests
+2
 T2
 4 free
 SEATS
@@ -27,6 +28,7 @@ SEATS
 3
 4
 ＋ Seat guests
+3
 T3
 4 free
 SEATS
@@ -35,6 +37,7 @@ SEATS
 3
 4
 ＋ Seat guests
+4
 T4
 4 free
 SEATS
@@ -43,6 +46,7 @@ SEATS
 3
 4
 ＋ Seat guests
+5
 T5
 4 free
 SEATS
@@ -51,6 +55,7 @@ SEATS
 3
 4
 ＋ Seat guests
+6
 T6
 4 free
 SEATS
