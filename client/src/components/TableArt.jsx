@@ -1,12 +1,15 @@
+import { useId } from 'react';
+
 // Crisp isometric 3D-style table illustrations matching the Waiter Tables view.
 export function TableIllustration({ number = '1', seats = 4, round = true, ring = 'mint' }) {
+  const id = useId().replace(/:/g, '');
   const ringColors = {
     mint: { stroke: '#6ee7b7', glow: 'rgba(110, 231, 183, 0.30)' },
     amber: { stroke: '#fcd34d', glow: 'rgba(252, 211, 77, 0.30)' },
     coral: { stroke: '#fda4af', glow: 'rgba(253, 164, 175, 0.30)' },
   }[ring] || { stroke: '#6ee7b7', glow: 'rgba(110, 231, 183, 0.30)' };
 
-  const count = Math.max(1, Math.min(Number(seats) || 4, 12));
+  const count = Math.max(1, Math.floor(Number(seats) || 4));
   const presetAngles = {
     1: [180],
     2: [180, 0],
@@ -25,7 +28,7 @@ export function TableIllustration({ number = '1', seats = 4, round = true, ring 
     const cy = 62 + Math.sin(rad) * ry;
     const isBack = Math.sin(rad) < 0;
     return (
-      <g key={idx} transform={`translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`} opacity={isBack ? 0.92 : 1}>
+      <g key={idx} data-table-chair="" transform={`translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`} opacity={isBack ? 0.92 : 1}>
         {/* Chair legs */}
         <line x1="-8" y1="8" x2="-8" y2="20" stroke="#3b261d" strokeWidth="2.4" strokeLinecap="round" />
         <line x1="8" y1="8" x2="8" y2="20" stroke="#3b261d" strokeWidth="2.4" strokeLinecap="round" />
@@ -34,7 +37,7 @@ export function TableIllustration({ number = '1', seats = 4, round = true, ring 
         {/* Backrest */}
         <path
           d={isBack ? 'M-10,3 Q-11,-12 0,-13 Q11,-12 10,3 Z' : 'M-9,5 Q-10,-8 0,-9 Q10,-8 9,5 Z'}
-          fill="url(#chairGrad)"
+          fill={`url(#${id}-chairGrad)`}
           stroke="#4c2d7a"
           strokeWidth="1"
         />
@@ -48,16 +51,16 @@ export function TableIllustration({ number = '1', seats = 4, round = true, ring 
   return (
     <svg viewBox="0 0 140 120" className="h-auto w-full select-none drop-shadow-sm" aria-hidden="true">
       <defs>
-        <linearGradient id="woodTop" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`${id}-woodTop`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#eab377" />
           <stop offset="55%" stopColor="#d49254" />
           <stop offset="100%" stopColor="#b87339" />
         </linearGradient>
-        <linearGradient id="woodEdge" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`${id}-woodEdge`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#b87339" />
           <stop offset="100%" stopColor="#854d22" />
         </linearGradient>
-        <linearGradient id="chairGrad" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`${id}-chairGrad`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#8b5cf6" />
           <stop offset="100%" stopColor="#5b3596" />
         </linearGradient>
@@ -76,13 +79,13 @@ export function TableIllustration({ number = '1', seats = 4, round = true, ring 
       {/* Tabletop */}
       {round ? (
         <>
-          <ellipse cx="70" cy="56" rx="36" ry="21" fill="url(#woodEdge)" />
-          <ellipse cx="70" cy="52" rx="36" ry="20" fill="url(#woodTop)" stroke="#f6cda0" strokeWidth="1" />
+          <ellipse cx="70" cy="56" rx="36" ry="21" fill={`url(#${id}-woodEdge)`} />
+          <ellipse cx="70" cy="52" rx="36" ry="20" fill={`url(#${id}-woodTop)`} stroke="#f6cda0" strokeWidth="1" />
         </>
       ) : (
         <>
-          <path d="M32,53 L70,34 L108,53 L108,58 L70,77 L32,58 Z" fill="url(#woodEdge)" />
-          <path d="M32,52 L70,33 L108,52 L70,71 Z" fill="url(#woodTop)" stroke="#f6cda0" strokeWidth="1" />
+          <path d="M32,53 L70,34 L108,53 L108,58 L70,77 L32,58 Z" fill={`url(#${id}-woodEdge)`} />
+          <path d="M32,52 L70,33 L108,52 L70,71 Z" fill={`url(#${id}-woodTop)`} stroke="#f6cda0" strokeWidth="1" />
         </>
       )}
 
@@ -96,9 +99,10 @@ export function TableIllustration({ number = '1', seats = 4, round = true, ring 
       </g>
 
       {/* Numbered table tent card */}
-      <g transform="translate(59, 45)">
-        <polygon points="0,14 7,0 22,2 15,16" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.9" />
-        <text x="11" y="11.5" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#1e1b4b">{number}</text>
+      <g transform="translate(52, 45)">
+        <path d="M0 18 5 0h29l3 18Z" fill="#fff" stroke="#cbd5e1" strokeWidth=".9" />
+        <path d="m34 0 6 15-3 3Z" fill="#e2e8f0" />
+        <text x="18" y="13" textAnchor="middle" fontSize="11" fontWeight="900" fill="#1e1b4b" textLength={String(number).length > 4 ? 29 : undefined} lengthAdjust="spacingAndGlyphs">{number}</text>
       </g>
 
       {/* Front chairs */}

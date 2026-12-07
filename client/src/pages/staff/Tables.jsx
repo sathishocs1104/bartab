@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { useLive } from '../../components/StaffContext.jsx';
-import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
-import { HeroCornerArt, TableIllustration } from '../../components/TableArt.jsx';
+import { ErrorToast, Sheet } from '../../components/ui.jsx';
+import { TableIllustration } from '../../components/TableArt.jsx';
 import BookingTimer from '../../components/BookingTimer.jsx';
 import Select from '../../components/Select.jsx';
 import { occupiedSeats, freeSeats, pickGuestSeats, normalizeGuestPhone } from '../../lib/seating.js';
@@ -25,7 +25,7 @@ export default function Tables() {
   const phoneInput = useRef(null);
   const inFlight = useRef(false);
   const [err, setErr] = useState('');
-  useLive('tables:update', () => staffApi.get('/staff/tables').then((r) => setTables(r.tables)).catch(() => {}));
+  useLive('tables:update', () => staffApi.get('/staff/tables').then((r) => setTables(r.tables)).catch(e => setErr(e.message)));
 
   const openSeating = (t) => {
     setSeating(t); setGroups([{ tableId: t.id, seats: [] }]); setPartySize('');
@@ -77,51 +77,45 @@ export default function Tables() {
   };
 
   return (
-    <div>
-      <div className="relative mb-5 flex items-end justify-between gap-4">
-        <div className="min-w-0 pb-1">
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tables</h1>
-          <p className="mt-1 text-sm text-content/70 sm:text-base">Seat guests and take their order.</p>
-        </div>
-        <div className="-mb-5 hidden shrink-0 sm:block"><HeroCornerArt /></div>
-      </div>
+    <div className="tables-dashboard">
+      <header className="tables-hero"><div><h1>Tables</h1><p>Seat guests and take their order.</p></div><div className="tables-legend" aria-label="Seat status"><span><i />Free</span><span><i className="is-taken" />Occupied</span></div></header>
+      {!tables && <p role="status" className="p-5 text-content/65">Loading tables…</p>}
 
       {tables?.length === 0 && <div className="glass rounded-4xl p-10 text-center text-content/80">No tables yet. Ask the manager to add tables.</div>}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {tables?.map((t, idx) => {
+      <div className="tables-grid">
+        {tables?.map((t) => {
           const taken = takenSeats(t);
           const free = t.seats - taken.length;
           const availPct = t.seats > 0 ? (free / t.seats) * 100 : 0;
-          const ring = availPct >= 60 ? 'mint' : availPct >= 30 ? 'amber' : 'coral';
-          const pillCls = availPct < 30
+          const ring = availPct >= 70 ? 'mint' : availPct > 30 ? 'amber' : 'coral';
+          const pillCls = availPct <= 30
             ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-rose-300'
-            : availPct < 60
+            : availPct < 70
               ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-300'
               : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300';
-          const dotCls = availPct < 30 ? 'bg-rose-500' : availPct < 60 ? 'bg-amber-500' : 'bg-emerald-600';
-          const tableNum = t.name.replace(/\D/g, '') || String(idx + 1);
+          const dotCls = availPct <= 30 ? 'bg-rose-500' : availPct < 70 ? 'bg-amber-500' : 'bg-emerald-600';
           return (
-            <div key={t.id} className="rounded-[24px] border border-white/80 bg-white/95 p-3 shadow-[0_8px_24px_rgba(20,20,50,0.06)] dark:border-line/15 dark:bg-tint/[0.07] sm:p-3.5 animate-rise">
-              <div className="flex items-center gap-3">
-                <div className="w-[94px] shrink-0 sm:w-[110px]">
-                  <TableIllustration number={tableNum} seats={t.seats} round={idx % 2 === 0} ring={ring} />
+            <div key={t.id} className="restaurant-table-card rounded-[24px] border border-white/80 bg-white/95 p-3 shadow-[0_8px_24px_rgba(20,20,50,0.06)] dark:border-line/15 dark:bg-tint/[0.07] sm:p-3.5 animate-rise">
+              <div className="restaurant-table-overview flex items-center gap-3">
+                <div className={`restaurant-table-art ring-${ring}`} aria-hidden="true">
+                  <TableIllustration number={t.name} seats={t.seats} round={t.seats <= 4} ring={ring} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 break-words text-xl font-black tracking-tight sm:text-2xl">{t.name}</div>
-                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold ${pillCls}`}>
+                  <div className="restaurant-table-title flex flex-wrap items-center justify-between gap-2">
+                    <div className="table-name min-w-0 break-words text-xl font-black tracking-tight sm:text-2xl">{t.name}</div>
+                    <span className={`table-availability inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold ${pillCls}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${dotCls}`} aria-hidden="true" />
                       {free ? `${free} free` : 'Full'}
                     </span>
                   </div>
-                  <div className="mt-1">
+                  <div className="restaurant-table-seats mt-1">
                     <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-content/50">Seats</div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="table-seat-list flex flex-wrap gap-1.5" style={{ '--seat-columns': Math.max(1, Math.min(8, t.seats)) }}>
                       {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
                         const isTaken = taken.includes(n);
                         return (
-                          <div key={n} className="flex flex-col items-center gap-0.5">
+                          <div key={n} aria-label={`Seat ${n}: ${isTaken ? 'occupied' : 'free'}`} className="table-seat flex flex-col items-center gap-0.5">
                             <span className={`grid ${t.seats > 5 ? 'h-3.5 w-5' : 'h-4 w-6'} place-items-center rounded-full border bg-gradient-to-b from-white to-slate-100/90 shadow-[0_1px_2px_rgba(15,23,42,0.08)] dark:from-ink/90 dark:to-ink/70 ${isTaken ? 'border-violet-300/80' : 'border-emerald-200/80'}`}>
                               <span className={`h-2 w-2 rounded-full ${isTaken ? 'bg-violet-600' : 'bg-emerald-700'}`} aria-hidden="true" />
                             </span>
@@ -132,12 +126,13 @@ export default function Tables() {
                     </div>
                   </div>
                   <button
-                    className="btn-primary mt-2 !min-h-[36px] !rounded-full !bg-gradient-to-r !from-violet-600 !to-indigo-600 !py-1.5 !text-xs !font-bold !shadow-md !shadow-violet-500/25 sm:!text-sm"
+                    className="btn-primary table-seat-action mt-2 !min-h-[44px] !rounded-full !bg-gradient-to-r !from-violet-600 !to-indigo-600 !py-1.5 !text-xs !font-bold !shadow-md !shadow-violet-500/25 sm:!text-sm"
                     disabled={!free}
                     onClick={() => openSeating(t)}
+                    aria-label={`Seat guests at ${t.name}`}
                   >
                     <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-                    <span>＋ Seat guests</span>
+                    <span>{free ? '＋ Seat guests' : 'Table full'}</span>
                   </button>
                 </div>
               </div>

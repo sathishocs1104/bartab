@@ -8,6 +8,7 @@ import { menuTypeIcon, iconFor, layoutLabel, rupees, timeOf } from '../../lib/fo
 import { useLive, useStaff } from '../../components/StaffContext.jsx';
 import { ErrorToast, Sheet, StatusBadge } from '../../components/ui.jsx';
 import { TableIllustration } from '../../components/TableArt.jsx';
+import MenuProductCard from '../../components/MenuProductCard.jsx';
 import BookingTimer from '../../components/BookingTimer.jsx';
 import CodeScanner from '../../components/CodeScanner.jsx';
 import BillCharges from '../../components/BillCharges.jsx';
@@ -83,7 +84,7 @@ export default function AddItems() {
       if (!groups.has(key)) groups.set(key, { ...m, variants: [] });
       groups.get(key).variants.push(m);
     }
-    return [...groups.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || a.size.localeCompare(b.size)) }));
+    return [...groups.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || (a.size || '').localeCompare(b.size || '')) }));
   }, [filteredMenu]);
 
   const tab = data?.tab;
@@ -338,7 +339,7 @@ export default function AddItems() {
         <button
           type="button"
           onClick={() => selectPanel('order')}
-          className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#16A34A] to-[#15803D] px-4 py-2 text-sm font-bold text-white shadow-[0_4px_14px_rgba(21,128,61,0.28)] transition-all duration-200 hover:from-[#15803D] hover:to-[#166534] active:scale-[0.97] disabled:cursor-not-allowed disabled:from-[#D1D5DB] disabled:to-[#D1D5DB] disabled:text-slate-500 disabled:shadow-none"
+          className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-4 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
         >
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
@@ -362,112 +363,10 @@ export default function AddItems() {
 
   const MenuPane = (
     <div>
-      <div ref={menuMotion} className="waiter-product-grid grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-        {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map((m) => {
-          const itemTotalQty = m.variants.reduce((sum, v) => sum + (quantities[v.id] || 0), 0);
-          return (
-            <section
-              key={m.id}
-              className={`waiter-product-card glass group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-3 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg ${
-                itemTotalQty > 0 ? 'ring-2 ring-indigo-400/65 shadow-[0_6px_20px_-4px_rgba(99,102,241,0.22)]' : ''
-              }`}
-            >
-              <div>
-                <div className="waiter-product-heading mb-2 flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="menu-product-icon relative grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg shadow-inner transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
-                      <span className={itemTotalQty > 0 && menuType === 'BAR' ? 'inline-block animate-beer-fizz' : 'inline-block'}>
-                        {menuTypeIcon(m.type)}
-                      </span>
-                      {itemTotalQty > 0 && menuType === 'BAR' && (
-                        <>
-                          <span className="animate-bubble-1 pointer-events-none absolute -top-0.5 left-2 h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_4px_rgba(252,211,77,0.9)]" />
-                          <span className="animate-bubble-2 pointer-events-none absolute top-0 right-2 h-1 w-1 rounded-full bg-white/90" />
-                        </>
-                      )}
-                      {itemTotalQty > 0 && menuType === 'FOOD' && (
-                        <>
-                          <span className="animate-steam-1 pointer-events-none absolute -top-0.5 left-2.5 h-2 w-1 rounded-full bg-white/75 blur-[1px]" />
-                          <span className="animate-steam-2 pointer-events-none absolute -top-0.5 right-2.5 h-2 w-1 rounded-full bg-white/75 blur-[1px]" />
-                        </>
-                      )}
-                    </span>
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <h3 className="break-words text-[15px] font-extrabold tracking-tight text-content leading-tight">{m.name}</h3>
-                      {m.origin !== 'NOT_APPLICABLE' && (
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${m.origin === 'LOCAL' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-sky-500/15 text-sky-600 dark:text-sky-300'}`}>
-                          {m.origin === 'LOCAL' ? 'Local' : 'Imported'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {itemTotalQty > 0 && (
-                    <span className="shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-cyan-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm transition-all duration-200">
-                      {itemTotalQty} added
-                    </span>
-                  )}
-                </div>
-                {m.description && <p className="mb-2 text-xs leading-snug text-content/75 line-clamp-2">{m.description}</p>}
-              </div>
-              <div className="waiter-variants mt-auto grid grid-cols-1 gap-2">
-                {m.variants.map((v) => {
-                  const qty = quantities[v.id] || 0;
-                  const isPending = !!pendingVariants[v.id];
-                  return (
-                    <div
-                      key={v.id}
-                      className={`waiter-serving flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2 transition-all duration-200 ${
-                        qty > 0
-                          ? 'border-indigo-300/60 bg-indigo-500/[0.07] shadow-sm dark:border-indigo-400/40 dark:bg-indigo-500/15'
-                          : 'border-line/15 bg-tint/[0.04] hover:border-line/30'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words text-[13px] font-bold text-content leading-snug">{v.size || 'Standard serving'}</p>
-                        {v.offer && (
-                          <span className="mt-1 inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                            {v.offer.label}
-                          </span>
-                        )}
-                      </div>
-                      <div className="waiter-serving-actions flex shrink-0 items-center gap-3">
-                        <p className="shrink-0 text-[15px] font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300">{rupees(v.price)}</p>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            aria-label={`Decrease ${m.name} ${v.size}`}
-                            disabled={busy || isPending || !canAdd || !qty}
-                            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#15803D] bg-[#E8F5EC] text-base font-bold text-[#15803D] shadow-sm transition-all duration-150 hover:border-[#166534] hover:bg-[#d5ecd9] hover:text-[#166534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 dark:border-emerald-400/60 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:border-[#D1D5DB] disabled:bg-[#D1D5DB]/40 disabled:text-slate-400 disabled:shadow-none"
-                            onClick={() => changeQuantity(v, -1)}
-                          >
-                            −
-                          </button>
-                          <output
-                            className={`min-w-[1.25rem] text-center text-sm font-extrabold tabular-nums transition-transform duration-150 ${
-                              isPending ? 'scale-90 opacity-60' : qty > 0 ? 'scale-110 text-content dark:text-white' : 'text-content/80'
-                            }`}
-                            aria-label={`${m.name} ${v.size} quantity`}
-                          >
-                            {qty}
-                          </output>
-                          <button
-                            type="button"
-                            aria-label={`Increase ${m.name} ${v.size}`}
-                            disabled={busy || isPending || !canAdd || qty >= 50}
-                            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[#16A34A] text-base font-bold text-white shadow-sm transition-all duration-150 hover:bg-[#166534] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-[#D1D5DB] disabled:text-slate-500 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                            onClick={() => changeQuantity(v, 1)}
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+      <div ref={menuMotion} className="waiter-product-grid grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+        {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size || '').join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map(m =>
+          <MenuProductCard key={m.id} product={m} icon={subCategoryEmoji(m.category, m.type)} quantities={quantities} pendingVariants={pendingVariants} busy={busy} canAdd={canAdd} onQuantityChange={changeQuantity} />
+        )}
         {filteredMenu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">No available items in this selection. Ask the manager to add items or update stock.</div>}
       </div>
     </div>
@@ -478,17 +377,14 @@ export default function AddItems() {
       <button
         type="button"
         onClick={() => selectPanel('bar')}
-        className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#7c3aed] via-[#6d28d9] to-[#4f46e5] px-4 py-3 text-left text-white shadow-[0_6px_20px_rgba(109,40,217,0.28)] transition-all duration-150 hover:brightness-105 active:scale-[0.99]"
+        className="flex min-h-[68px] w-full items-center gap-3 rounded-[14px] border border-[#C7D2FE] bg-[#EEF2FF] px-[16px] py-[10px] text-left text-[#1E1B4B] shadow-sm transition-all duration-[180ms] ease-out hover:bg-[#E0E7FF] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-1 dark:border-indigo-400/35 dark:bg-indigo-500/20 dark:text-white dark:hover:bg-indigo-500/30"
       >
-        <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-20" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M320 80 C410 15 490 60 600 5 L600 80 Z" fill="white" />
-        </svg>
-        <span className="relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20" aria-hidden="true">
+        <span className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[10px] border border-[#C7D2FE] bg-white/90 text-[#4338CA] shadow-sm dark:border-indigo-400/30 dark:bg-white/15 dark:text-white" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7M5 12h14" /></svg>
         </span>
-        <span className="relative z-10">
-          <span className="block text-base font-extrabold leading-tight">Back to menu</span>
-          <span className="block text-xs font-medium tracking-normal text-white/90">Browse drinks &amp; food · Add more items</span>
+        <span className="min-w-0">
+          <span className="block text-[16px] font-semibold leading-tight">Back to menu</span>
+          <span className="mt-0.5 block text-[13px] font-medium leading-snug text-[#4338CA]/85 dark:text-indigo-200">Browse drinks &amp; food · Add more items</span>
         </span>
       </button>
       <section>
@@ -617,15 +513,15 @@ export default function AddItems() {
                   </div>
                   {i.waiterNote && <div className="mt-2 rounded-xl bg-tint/5 px-3 py-2 text-sm text-content/90">📝 {i.waiterNote}</div>}
                   {i.voidReason && <div className="mt-2 text-sm text-sky-glow">{i.status === 'VOIDED' ? 'Cancelled' : 'Cancellation requested'}: “{i.voidReason}”</div>}
-                  <div className="mt-3 grid grid-flow-col auto-cols-fr gap-2.5">
+                  <div className="mt-3 grid grid-flow-col auto-cols-fr gap-[10px]">
                     {r.ackedAt && (
                       <button
                         type="button"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#5b21b6] px-2.5 py-2 text-xs font-bold text-white shadow-sm shadow-violet-500/25 transition-all duration-150 hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none sm:min-h-[46px] sm:px-3 sm:text-sm"
+                        className="inline-flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[12px] bg-[#7C3AED] px-2.5 text-[13px] font-semibold text-white shadow-sm transition-all duration-[180ms] ease-out hover:bg-[#6D28D9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none sm:px-3 sm:text-[15px]"
                         disabled={!canAdd || busy}
                         onClick={() => { setRepeating(i); setRepeatQty(i.qty); }}
                       >
-                        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
                           <path d="M21 3v5h-5" />
                         </svg>
@@ -635,10 +531,10 @@ export default function AddItems() {
                     {(i.status === 'PENDING' || i.status === 'CONFIRMED') && (
                       <button
                         type="button"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-rose-300/90 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700 transition-all duration-150 hover:bg-rose-100 active:scale-[0.98] dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25 sm:min-h-[46px] sm:px-3 sm:text-sm"
+                        className="inline-flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#FDA4AF] bg-[#FFF1F2] px-2.5 text-[13px] font-semibold text-[#BE123C] shadow-sm transition-all duration-[180ms] ease-out hover:bg-[#FFE4E6] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25 sm:px-3 sm:text-[15px]"
                         onClick={() => { setVoiding(i); setVoidReason(''); setText(''); }}
                       >
-                        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M3 6h18" />
                           <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
                           <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
@@ -651,10 +547,10 @@ export default function AddItems() {
                     {i.status !== 'VOIDED' && (
                       <button
                         type="button"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 shadow-sm transition-all duration-150 hover:bg-slate-50 active:scale-[0.98] dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 sm:min-h-[46px] sm:px-3 sm:text-sm"
+                        className="inline-flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] font-semibold text-[#1E293B] shadow-sm transition-all duration-[180ms] ease-out hover:bg-[#F1F5F9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 sm:px-3 sm:text-[15px]"
                         onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}
                       >
-                        <svg className="h-4 w-4 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg className="h-[18px] w-[18px] shrink-0 text-amber-600 dark:text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M12 20h9" />
                           <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
                         </svg>
@@ -918,7 +814,7 @@ export default function AddItems() {
           <button
             type="button"
             onClick={() => selectPanel('order')}
-            className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_14px_rgba(21,128,61,0.28)] transition-all duration-200 hover:from-[#15803D] hover:to-[#166534] active:scale-[0.97] disabled:cursor-not-allowed disabled:from-[#D1D5DB] disabled:to-[#D1D5DB] disabled:text-slate-500 disabled:shadow-none"
+            className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
           >
             <span>Place Order</span>
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -944,7 +840,7 @@ export default function AddItems() {
           <button
             type="button"
             onClick={() => selectPanel('order')}
-            className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_14px_rgba(21,128,61,0.28)] transition-all duration-200 hover:from-[#15803D] hover:to-[#166534] active:scale-[0.97] disabled:cursor-not-allowed disabled:from-[#D1D5DB] disabled:to-[#D1D5DB] disabled:text-slate-500 disabled:shadow-none"
+            className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
           >
             <span>Place Order</span>
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

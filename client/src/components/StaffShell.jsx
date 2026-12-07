@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle, ThemeIconToggle } from './ThemeContext.jsx';
+import UnwindMark from './UnwindMark.jsx';
 import ChangePin from './ChangePin.jsx';
 import { useStaff } from './StaffContext.jsx';
 import { Aurora, OfflineBanner, Sheet } from './ui.jsx';
@@ -41,6 +42,7 @@ const Brand = ({ small }) => (
 export default function StaffShell() {
   const { staff, online, logout, socket } = useStaff();
   const nav = useNavigate();
+  const tableHome = useLocation().pathname === '/staff';
   const [billAlerts, setBillAlerts] = useState([]);
 
   // A customer asked for the bill -> vibration + a banner that stays until handled.
@@ -66,7 +68,7 @@ export default function StaffShell() {
     }`;
 
   return (
-    <div className="staff-shell min-h-screen xl:grid xl:grid-cols-[250px_1fr]">
+    <div className={`staff-shell min-h-screen xl:grid xl:grid-cols-[250px_1fr] ${tableHome ? 'table-dashboard-shell' : ''}`}>
       <Aurora />
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
         <div className="space-y-3">
@@ -119,7 +121,7 @@ export default function StaffShell() {
         <header className="sticky top-0 z-30 pt-safe xl:hidden">
           <div className="staff-mobile-header mx-auto flex max-w-6xl items-center justify-between pr-4">
             <div className="flex shrink-0 items-center gap-2.5 rounded-br-[28px] bg-white/95 dark:bg-ink/90 px-5 py-2.5 shadow-[0_4px_18px_rgba(20,20,50,0.06)]">
-              <Brand small />
+              {tableHome ? <UnwindMark /> : <Brand small />}
               <span className="font-display text-lg font-extrabold tracking-tight">Unwind</span>
             </div>
             <div className="flex min-w-0 items-center gap-2.5 py-2">
