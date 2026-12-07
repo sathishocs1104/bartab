@@ -1,7 +1,7 @@
 import { rupees } from '../lib/format.js';
 export default function BillCharges({ bill, card = false, subtotalHint }) {
   if (!bill) return null;
-  const rows = [['Subtotal', bill.subtotal ?? bill.total], ...(bill.discountPercent ? [[`Discount ${bill.discountPercent}%`, -bill.discountAmount]] : []), ...(bill.gstRate ? [[`CGST (${bill.gstRate / 2}%)`, bill.cgst], [`SGST (${bill.gstRate / 2}%)`, bill.sgst]] : []), ...(bill.vatRate ? [[`VAT (${bill.vatRate}%)`, bill.vat]] : []), ['Round off', bill.roundOff || 0]];
+  const rows = [['Subtotal', bill.subtotal ?? bill.total], ...(bill.offerDiscount > 0 ? [['Offer discount', -bill.offerDiscount]] : []), ...(bill.discountPercent ? [[`Discount ${bill.discountPercent}%`, -bill.discountAmount]] : []), ...(bill.gstRate ? [[`CGST (${bill.gstRate / 2}%)`, bill.cgst], [`SGST (${bill.gstRate / 2}%)`, bill.sgst]] : []), ...(bill.vatRate ? [[`VAT (${bill.vatRate}%)`, bill.vat]] : []), ['Round off', bill.roundOff || 0]];
   if (card) {
     return (
       <div className="mb-4 rounded-2xl border border-line/15 bg-tint/[0.04] p-3.5 dark:border-white/10 dark:bg-white/[0.04]">

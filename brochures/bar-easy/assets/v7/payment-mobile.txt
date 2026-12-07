@@ -1,0 +1,173 @@
+Tables
+Logout
+🍸
+Unwind
+☾
+Ravi
+WAITER
+R
+←
+Table T1
+Seats 1, 2
+Billing
+0 pending · ₹1,216 confirmed
+Arun
+••••••3210
+👥 2 guests
+Bill requested — adding items is locked.
+✓
+Collect payment & close
+Bar
+Soft Drinks
+Food
+Tobacco
+FILTER BY CATEGORY
+Swipe categories ↔
+Active: Domestic Whisky
+
+LOCAL
+15
+
+🥃
+Domestic Whisky
+🥃
+Single Malt Whisky
+🥃
+Irish Whisky
+🥃
+Premium Whisky
+🥃
+Bourbon Whisky
+🥃
+Domestic Brandy
+🥃
+Domestic Rum
+🍸
+Domestic Vodka
+🍸
+Gin
+🍸
+Tequila
+🍷
+Wine
+🍹
+Classic Cocktail
+🍹
+Signature Cocktail
+🥂
+Shooters
+🍹
+Pitcher - Cocktail
+
+IMPORTED
+2
+
+🥃
+Imported Brandy
+🍸
+Imported Vodka
+🍸
+Place Order
+🍲
+🍸
+Antiquity
+Local
+
+30 ml
+
+₹249
+
+−
+0
++
+
+750 ml
+
+₹4,980
+
+−
+0
++
+🍸
+Royal Challenge
+Local
+
+30 ml
+
+₹219
+
+−
+0
++
+
+750 ml
+
+₹4,380
+
+−
+0
++
+🍸
+Signature
+Local
+
+30 ml
+
+₹219
+
+−
+0
++
+
+750 ml
+
+₹4,380
+
+−
+0
++
+Collect payment
+Close ✕
+Subtotal
+₹1,216
+Discount 5%
+₹-60.80
+CGST (9%)
+₹52.84
+SGST (9%)
+₹52.84
+VAT (14.5%)
+₹82.37
+Round off
+₹-0.25
+Grand Total
+₹1,343
+Discount (%)
+5%
+10%
+15%
+Apply
+
+Applied before tax
+
+✕
+Remove 5% discount
+
+Amount due
+
+₹1,343
+
+Confirmed items only
+
+Show QR
+
+Select payment method
+
+💵
+Cash
+✓
+📱
+UPI
+💳
+Card
+Confirm Payment · ₹1,343

@@ -4,29 +4,38 @@
       "name": "Jameson · 30 ml",
       "price": 34900,
       "qty": 1,
-      "amount": 34900
+      "amount": 34900,
+      "discount": 0,
+      "offer": null
     },
     {
       "name": "Peri Peri Fruits · Plate",
       "price": 32900,
       "qty": 1,
-      "amount": 32900
+      "amount": 32900,
+      "discount": 0,
+      "offer": null
     },
     {
       "name": "Green Salad · Plate",
       "price": 28900,
       "qty": 1,
-      "amount": 28900
+      "amount": 28900,
+      "discount": 0,
+      "offer": null
     },
     {
       "name": "Antiquity · 30 ml",
       "price": 24900,
       "qty": 1,
-      "amount": 24900
+      "amount": 24900,
+      "discount": 0,
+      "offer": null
     }
   ],
   "total": 134300,
   "subtotal": 121600,
+  "offerDiscount": 0,
   "discountPercent": 5,
   "discountAmount": 6080,
   "cgst": 5284,
@@ -50,7 +59,7 @@
     {
       "id": "r1",
       "n": 1,
-      "confirmedAt": "2026-12-04T11:29:51.724Z",
+      "confirmedAt": "2026-12-07T06:11:49.786Z",
       "lines": [
         {
           "name": "Antiquity · 30 ml",

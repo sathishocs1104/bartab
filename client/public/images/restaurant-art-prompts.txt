@@ -1,0 +1,7 @@
+Generated with the built-in image_gen tool; WebP files converted locally for delivery.
+
+restaurant-table.webp
+Use case: stylized-concept. Create one polished 3D miniature restaurant table illustration for a responsive waiter dashboard. Isolated transparent background. A warm honey oak round dining table with four plush deep-purple upholstered chairs, dark walnut legs, a small white ceramic pot with fresh green plant at center, and a small blank white tent card. Friendly premium miniature diorama, elevated three-quarter view, softly rounded forms, realistic wood grain, soft studio lighting and subtle contact shadow. Full object visible, centered and tightly framed with small breathing room. No letters, no numbers, no UI, no floor platform, no backdrop. Purple and warm oak palette to suit a pale lavender dashboard. Output a square asset.
+
+restaurant-lounge.webp
+Use case: stylized-concept. Asset type: decorative background image for a restaurant staff login screen and table dashboard hero. A softly rendered premium 3D restaurant lounge corner in pale lavender and cream, warm oak round table, two plush purple chairs, small potted green plant, hanging brass pendant light, subtle bottles on a wall shelf. Dreamy soft focus, pastel lavender monochromatic atmosphere with warm light. Wide landscape composition, all furniture in rightmost third of image, left two thirds nearly empty pale lavender wall fading toward ivory for UI text overlay. No people, no lettering, no logos, no UI. Premium friendly miniature realism, gentle shadows, no harsh contrast.

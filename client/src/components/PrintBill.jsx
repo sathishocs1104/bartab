@@ -36,10 +36,11 @@ export function Receipt({ bill, format }) {
       <div><b>Round No.: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</b></div>
       <div className="rule" />
       <table className="receipt-items"><thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>
-        <tbody>{(bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap(r => r.lines) : bill.lines)).map((line,i) => <tr key={i}><td>{line.name}</td><td>{line.qty}</td><td>{(line.price/100).toFixed(2)}</td><td>{(line.amount/100).toFixed(2)}</td></tr>)}</tbody>
+        <tbody>{(bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap(r => r.lines) : bill.lines)).map((line,i) => <tr key={i}><td>{line.name}{line.offer?.label ? ` (${line.offer.label})` : ''}</td><td>{line.qty}</td><td>{(line.price/100).toFixed(2)}</td><td>{(line.amount/100).toFixed(2)}</td></tr>)}</tbody>
       </table>
       <div className="rule" />
       <div className="row"><span>Total Qty: {bill.itemCount}</span><span>Sub Total <b>{((bill.subtotal ?? bill.total)/100).toFixed(2)}</b></span></div>
+      {bill.offerDiscount > 0 && <div className="row"><span>Offer Discount</span><span>-{(bill.offerDiscount/100).toFixed(2)}</span></div>}
       {bill.discountPercent > 0 && <div className="row"><span>Discount</span><span>{bill.discountPercent}% ({(bill.discountAmount/100).toFixed(2)})</span></div>}
       {bill.gstRate > 0 && <><div className="row"><span>CGST {bill.gstRate/2}%</span><span>{(bill.cgst/100).toFixed(2)}</span></div><div className="row"><span>SGST {bill.gstRate/2}%</span><span>{(bill.sgst/100).toFixed(2)}</span></div></>}
       {bill.vatRate > 0 && <div className="row"><span>VAT {bill.vatRate}%</span><span>{(bill.vat/100).toFixed(2)}</span></div>}

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
 import { audit } from './audit.js';
+import { quoteDraft, freezeDraft } from './offerService.js';
 
 import { lockMenu, menuLabel } from './menuService.js';
 
@@ -97,7 +98,7 @@ async function newAckCode(tx) {
  *  - an open tab receives later batches directly, pending customer confirmation and waiter verification.
  *  - no tab yet        -> freezes the draft and mints the one-time QR; only the customer's scan can start the session (rule 1).
  */
-export function sendRound(staff, bookingId) {
+export function sendRound(staff, bookingId, pricingQuote) {
   return prisma.$transaction(async (tx) => {
     await lockKey(tx, bookingId);
     await loadBooking(tx, bookingId);
@@ -106,6 +107,16 @@ export function sendRound(staff, bookingId) {
     const session = await bookingSession(tx, bookingId);
     if (session?.status === 'BILLING') throw new HttpError(409, 'Cannot add items to a BILLING session');
 
+    await lockMenu(tx);
+    const now = new Date();
+    const pricing = await quoteDraft(round.items, tx, now);
+    if ((pricingQuote && pricingQuote !== pricing.quote) || (pricing.hasOffers && !pricingQuote)) {
+      throw new HttpError(409, 'Offer or order changed. Review the refreshed total and send again.');
+    }
+    await freezeDraft(tx, pricing, staff, round.id, now);
+
+    // Non-offer batches retain the existing append behavior. Offers get a separate,
+    // immutable sent batch so later items never change previously quoted BOGO pairs.
     // Keep additions in the current round until the customer finishes reviewing it.
     const pending = await tx.round.findFirst({
       where: { bookingId, ackedAt: null, OR: [
@@ -114,7 +125,8 @@ export function sendRound(staff, bookingId) {
       ] },
       orderBy: { createdAt: 'desc' },
     });
-    if (pending) {
+    const pendingHasOffers = pending && (await tx.orderItem.findMany({ where: { roundId: pending.id } })).some(item => item.offerSnapshot);
+    if (pending && !pricing.hasOffers && !pendingHasOffers) {
       await tx.orderItem.updateMany({ where: { roundId: round.id, status: 'PENDING' }, data: { sessionId: pending.sessionId } });
       await tx.orderItem.updateMany({ where: { roundId: round.id }, data: { roundId: pending.id } });
       // Only the now-empty staging container is removed; every order item is preserved.

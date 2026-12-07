@@ -8,9 +8,16 @@ export default function RoundBill({ rounds = [] }) {
       <h3 className="text-lg font-bold">{round.n ? `${t('round')} ${round.n}` : t('otherItems')}</h3>
       <p className="mt-1 text-sm text-content/75">{t('confirmedTime')}: {round.confirmedAt ? timeOf(round.confirmedAt) : '—'}</p>
       <ul className="mt-2 divide-y divide-line/10">
-        {round.lines.map((line) => <li key={`${line.name}-${line.price}`} className="py-3">
-          <div className="font-semibold">{line.name}</div>
-          <div className="mt-1 text-content/85">{line.qty} × {rupees(line.price)} = <strong className="text-content">{rupees(line.amount)}</strong></div>
+        {round.lines.map((line) => <li key={`${line.name}-${line.price}-${line.offer?.id || ''}`} className="py-3">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">
+            <span>{line.name}</span>
+            {line.offer && <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">{line.offer.label}</span>}
+          </div>
+          <div className="mt-1 text-content/85">
+            {line.qty} × {rupees(line.price)}
+            {line.discount > 0 && <span className="text-emerald-700 dark:text-emerald-300"> − {rupees(line.discount)}</span>}
+            {' '}= <strong className="text-content">{rupees(line.amount)}</strong>
+          </div>
         </li>)}
       </ul>
       <div className="mt-2 flex justify-between gap-3 font-bold"><span>{t('roundTotal')}</span><span>{rupees(round.total)}</span></div>

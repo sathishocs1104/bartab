@@ -310,15 +310,26 @@ export default function TabPage() {
 
       <Sheet open={review} onClose={() => setReview(false)} title={t('reviewTitle')}>
         <ul className="mb-4 divide-y divide-line/10">
-          {pending.map((i) => (
-            <li key={i.id} className={`flex items-center gap-3 py-3 ${i.qty >= 6 || i.price * i.qty >= 200000 ? '-mx-2 rounded-2xl border border-amber-glow/60 bg-amber-glow/10 px-2' : ''}`}>
-              <span className="grid h-10 min-w-[2.5rem] place-items-center rounded-xl bg-tint/10 px-2 text-lg font-extrabold">{i.qty}</span>
-              <span className="min-w-0 flex-1 font-semibold leading-tight">{i.name}{(i.qty >= 6 || i.price * i.qty >= 200000) && <span className="chip ml-2 border-amber-glow/60 bg-amber-glow/20 text-amber-glow">⚠ {t('checkQty')}</span>}{tab.rounds.length > 1 && i.roundId === newestRound && <span className="chip ml-2 border-amber-glow/50 bg-amber-glow/15 text-amber-glow">{t('reviewNew')}</span>}</span>
-              <span className="font-bold">{rupees(i.price * i.qty)}</span>
-            </li>
-          ))}
+          {pending.map((i) => {
+            const lineTotal = i.amount ?? i.price * i.qty;
+            return (
+              <li key={i.id} className={`flex items-center gap-3 py-3 ${i.qty >= 6 || lineTotal >= 200000 ? '-mx-2 rounded-2xl border border-amber-glow/60 bg-amber-glow/10 px-2' : ''}`}>
+                <span className="grid h-10 min-w-[2.5rem] place-items-center rounded-xl bg-tint/10 px-2 text-lg font-extrabold">{i.qty}</span>
+                <span className="min-w-0 flex-1 font-semibold leading-tight">
+                  {i.name}
+                  {i.offer && <span className="ml-2 inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">{i.offer.label}</span>}
+                  {(i.qty >= 6 || lineTotal >= 200000) && <span className="chip ml-2 border-amber-glow/60 bg-amber-glow/20 text-amber-glow">⚠ {t('checkQty')}</span>}
+                  {tab.rounds.length > 1 && i.roundId === newestRound && <span className="chip ml-2 border-amber-glow/50 bg-amber-glow/15 text-amber-glow">{t('reviewNew')}</span>}
+                </span>
+                <span className="text-right font-bold tabular-nums">
+                  <span>{rupees(lineTotal)}</span>
+                  {i.discount > 0 && <span className="block text-xs font-normal text-content/50 line-through">{rupees(i.price * i.qty)}</span>}
+                </span>
+              </li>
+            );
+          })}
         </ul>
-        <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + i.price * i.qty, 0))}</span></div>
+        <div className="mb-4 flex items-center justify-between text-xl font-extrabold"><span>{t('subtotal')}</span><span>{rupees(pending.reduce((n, i) => n + (i.amount ?? i.price * i.qty), 0))}</span></div>
         <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t('subtotalHint')}</p>
         <p className="mb-3 rounded-2xl bg-tint/[0.07] px-3 py-2 text-center text-sm text-content/90">🔒 {t('trustLine')}</p>
         <button
@@ -328,7 +339,7 @@ export default function TabPage() {
           onClick={() => { setReview(false); confirmAll(); }}
         >
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-sm font-bold" aria-hidden="true">✓</span>
-          <span>{pending.some((i) => i.qty >= 6 || i.price * i.qty >= 200000) ? t('yesChecked') : t('yesConfirm')}</span>
+          <span>{pending.some((i) => i.qty >= 6 || (i.amount ?? i.price * i.qty) >= 200000) ? t('yesChecked') : t('yesConfirm')}</span>
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m9 18 6-6-6-6" />
           </svg>

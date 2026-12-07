@@ -1,3 +1,4 @@
+import { saveOffer, lineAmount, publicPricing } from '../services/offerService.js';
 import { getBillingSettings } from '../services/billingSettings.js';
 import { Router, raw } from 'express';
 import { exportWorkbook, importWorkbook } from '../services/menuWorkbook.js';
@@ -21,6 +22,18 @@ import { lockMenu, listCategories, requireCategory, checkDuplicate, sortMenu } f
 import { buildDashboard } from '../services/dashboardService.js';
 
 const router = Router();
+router.get('/admin/offers', ...requireManager, asyncHandler(async (_req, res) => {
+  res.json({ offers: await prisma.offer.findMany({ orderBy: { createdAt: 'desc' } }), timezone: 'Asia/Kolkata' });
+}));
+router.post('/admin/offers', ...requireManager, asyncHandler(async (req, res) => {
+  const offer = await saveOffer(req.staff, req.body);
+  publishMenu(); publishStaff(); res.status(201).json({ offer });
+}));
+router.patch('/admin/offers/:id', ...requireManager, asyncHandler(async (req, res) => {
+  const { version, ...input } = z.object({ version: z.number().int().positive() }).passthrough().parse(req.body);
+  const offer = await saveOffer(req.staff, input, req.params.id, version);
+  publishMenu(); publishStaff(); res.json({ offer });
+}));
 const taxSettingsBody = z.object({
   gstEnabled: z.boolean(),
   gstRate: z.number().min(0).max(100),
@@ -97,7 +110,7 @@ router.get('/admin/disputes', ...requireManager, asyncHandler(async (_req, res) 
   });
   res.json({
     disputes: rows.map((i) => ({
-      id: i.id, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, type: i.typeSnapshot, waiterNote: i.waiterNote,
+      id: i.id, name: i.nameSnapshot, price: i.priceSnapshot, ...publicPricing(i), qty: i.qty, type: i.typeSnapshot, waiterNote: i.waiterNote,
       createdAt: i.createdAt, sessionId: i.sessionId, table: i.session.table.name, sessionStatus: i.session.status,
     })),
   });
@@ -216,8 +229,8 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
       members: s.members.filter((m) => m.approved).map((m) => m.name),
     },
     bill: { ...bill, upiUri: undefined, rounds: bill.rounds || await buildBillRounds(s.id, s.items) },
-    notBilled: s.items.filter((i) => i.status !== 'CONFIRMED').map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status })),
-    batches: s.rounds.map((r, n) => ({ id: r.id, n: n + 1, claimedAt: r.claimedAt, verifiedAt: r.ackedAt, items: s.items.filter((i) => i.roundId === r.id).map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, status: i.status, by: who[i.addedByStaffId] || '—', note: i.waiterNote })) })),
+    notBilled: s.items.filter((i) => i.status !== 'CONFIRMED').map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, ...publicPricing(i), status: i.status })),
+    batches: s.rounds.map((r, n) => ({ id: r.id, n: n + 1, claimedAt: r.claimedAt, verifiedAt: r.ackedAt, items: s.items.filter((i) => i.roundId === r.id).map((i) => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, ...publicPricing(i), status: i.status, by: who[i.addedByStaffId] || '—', note: i.waiterNote })) })),
   });
 }));
 
@@ -227,7 +240,7 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
   const since = new Date(Date.now() - q.days * 86_400_000);
   const [staff, items, logs] = await Promise.all([
     prisma.staff.findMany({ where: { role: 'WAITER' }, select: { id: true, name: true } }),
-    prisma.orderItem.findMany({ where: { createdAt: { gte: since }, NOT: { sessionId: null } }, select: { id: true, sessionId: true, addedByStaffId: true, qty: true, priceSnapshot: true, status: true } }),
+    prisma.orderItem.findMany({ where: { createdAt: { gte: since }, NOT: { sessionId: null } }, select: { id: true, sessionId: true, addedByStaffId: true, qty: true, priceSnapshot: true, discountSnapshot: true, status: true } }),
     prisma.auditLog.findMany({ where: { createdAt: { gte: since }, action: { in: ['ITEM_DISPUTED', 'ITEM_REJECTED', 'ITEM_VOID_REQUESTED', 'SESSION_ESCAPED', 'ROUND_ACKNOWLEDGED'] } }, select: { action: true, actorId: true, data: true } }),
   ]);
   const sessionIds = [...new Set(items.map((i) => i.sessionId))];
@@ -240,7 +253,7 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
     const rejectRate = mine.length ? disputed / mine.length : 0;
     const escaped = logs.filter((l) => l.action === 'SESSION_ESCAPED' && l.actorId === w.id).length;
     const row = {
-      id: w.id, name: w.name, itemsAdded: mine.length, billed: mine.filter((i) => i.status === 'CONFIRMED').reduce((n, i) => n + i.priceSnapshot * i.qty, 0),
+      id: w.id, name: w.name, itemsAdded: mine.length, billed: mine.filter((i) => i.status === 'CONFIRMED').reduce((n, i) => n + lineAmount(i), 0),
       rejectedByCustomers: disputed, rejectRate: Math.round(rejectRate * 100),
       voidRequests: logs.filter((l) => l.action === 'ITEM_VOID_REQUESTED' && l.actorId === w.id).length,
       escapedTabs: escaped, manualVerifies: logs.filter((l) => l.action === 'ROUND_ACKNOWLEDGED' && l.actorId === w.id && l.data?.manual).length,

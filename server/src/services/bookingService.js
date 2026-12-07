@@ -1,3 +1,4 @@
+import { quoteDraft, publicPricing } from './offerService.js';
 import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
 import { audit } from './audit.js';
@@ -114,11 +115,14 @@ export async function bookingOverview(bookingId) {
   // Re-show-QR for a customer who lost the page / cleared the browser: the claimed round's QR keeps working as a
   // JOIN link while the tab is open (a new phone becomes a pending member and the owner approves it).
   const joinRound = active ? await prisma.round.findFirst({ where: { bookingId, status: 'CLAIMED', token: { not: null } }, orderBy: { claimedAt: 'desc' }, select: { token: true } }) : null;
+  const draftRound = b.rounds.find(r => r.status === 'DRAFT');
+  const pricing = draftRound ? await quoteDraft(draftRound.items) : null;
   const shape = (r) => ({
     id: r.id,
     status: r.status,
     token: r.status === 'SENT' ? r.token : undefined,
-    items: r.items.filter((i) => i.status === 'PENDING' || (r.status !== 'DRAFT' && i.sessionId)).map((i) => ({ id: i.id, menuItemId: i.menuItemId, name: i.nameSnapshot, price: i.priceSnapshot, qty: i.qty, type: i.typeSnapshot, waiterNote: i.waiterNote })),
+    ...(r.status === 'DRAFT' && pricing ? { pricingQuote: pricing.quote, offerDiscount: pricing.discount } : {}),
+    items: (r.status === 'DRAFT' && pricing ? pricing.lines : r.items).filter((i) => i.status === 'PENDING' || (r.status !== 'DRAFT' && i.sessionId)).map((i) => ({ id: i.id, menuItemId: i.menuItemId, name: i.nameSnapshot, price: i.priceSnapshot, ...publicPricing(i), qty: i.qty, type: i.typeSnapshot, waiterNote: i.waiterNote })),
   });
   return {
     booking: { id: b.id, createdAt: b.createdAt, status: b.status, seats: b.seats, layout: layoutOf(b, names), partySize: b.partySize, sponsorPays: b.sponsorPays, customerName: b.customerName, customerPhone: b.customerPhone, table: b.table },

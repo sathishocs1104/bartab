@@ -1,6 +1,6 @@
-# 🍸 Easy Bar
+# 🍸 Unwind
 
-**Easy Bar** is a bar order-verification system. The waiter adds items to a party's tab; the customer sees **every item live on their own phone** (a web page: no app, no login) and confirms or rejects it. The bill contains **only what the customer confirmed**, and the system is built so that staff cannot cheat and a drunk customer cannot be tricked.
+**Unwind** is a bar order-verification system. The waiter adds items to a party's tab; the customer sees **every item live on their own phone** (a web page: no app, no login) and confirms or rejects it. The bill contains **only what the customer confirmed**, and the system is built so that staff cannot cheat and a drunk customer cannot be tricked.
 
 > Stack: React + Vite + Tailwind · Node.js + Express + Socket.io · PostgreSQL + Prisma · zod · JWT. Dark, mobile-first UI (phone / tablet / desktop). English + Tamil.
 

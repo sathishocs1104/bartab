@@ -572,11 +572,11 @@ describe('consolidated bill & bill history', () => {
     await verifyAll(owner);
     await owner.post('/api/session/request-bill').send({}).expect(200);
     const bill = (await owner.get('/api/session/bill').expect(200)).body;
-    expect(bill.lines).toEqual([{ name: 'Beer', price: 25000, qty: 2, amount: 50000 }]);
+    expect(bill.lines).toEqual([{ name: 'Beer', price: 25000, qty: 2, amount: 50000, discount: 0, offer: null }]);
     expect(bill.rounds).toHaveLength(2);
     expect(bill.rounds.map((r) => r.name)).toEqual(['Round 1', 'Round 2']);
     for (const round of bill.rounds) {
-      expect(round.lines).toEqual([{ name: 'Beer', price: 25000, qty: 1, amount: 25000 }]);
+      expect(round.lines).toEqual([{ name: 'Beer', price: 25000, qty: 1, amount: 25000, discount: 0, offer: null }]);
       expect(round.total).toBe(25000);
     }
     const confirmations = await prisma.auditLog.findMany({ where: { sessionId: session.id, action: 'ITEM_CONFIRMED' }, orderBy: { createdAt: 'asc' } });
@@ -892,7 +892,7 @@ describe('bill for the waiter (print) - customers get no payment link', () => {
 
     const get = (tok) => request(app).get(`/api/staff/sessions/${session.id}/bill`).set(auth(tok));
     const b = (await get(waiterToken).expect(200)).body;
-    expect(b.lines).toEqual([{ name: 'Beer', price: 25000, qty: 1, amount: 25000 }]);
+    expect(b.lines).toEqual([{ name: 'Beer', price: 25000, qty: 1, amount: 25000, discount: 0, offer: null }]);
     expect(b.total).toBe(25000);
     expect(b.billNo).toMatch(/^EB-\d{6}-[A-Z0-9]{6}$/);
     expect(b.business.name).toBeTruthy();
@@ -1626,5 +1626,70 @@ describe('bill discount and tax snapshots', () => {
     await request(app).patch(url).set(auth(waiterToken)).send({ percent: 1 }).expect(200).then(r => expect(r.body.total).toBe(24800));
     await request(app).patch(url).set(auth(waiterToken)).send({ percent: 100 }).expect(200).then(r => expect(r.body.total).toBe(0));
     await request(app).patch(url).set(auth(waiterToken)).send({ percent: 0 }).expect(200).then(r => expect(r.body.total).toBe(25000));
+  });
+});
+
+describe('scheduled offers (PERCENT & BOGO)', () => {
+  it('picks best offer, groups BOGO into one line, locks pricing on send, and preserves confirmed prices on pause', async () => {
+    const { isOfferActive } = await import('../src/services/offerService.js');
+    // Overnight IST window 22:00 -> 02:00 on 2026-12-05 (Sat, weekday 6) covers 2026-12-06 01:30 IST (2026-12-05T20:00Z)
+    const overnight = {
+      active: true, startDate: '2026-12-05', endDate: '2026-12-05', weekdays: [6],
+      allDay: false, startTime: '22:00', endTime: '02:00',
+    };
+    expect(isOfferActive(overnight, new Date('2026-12-05T17:00:00Z'))).toBe(true); // 22:30 IST Sat
+    expect(isOfferActive(overnight, new Date('2026-12-05T20:00:00Z'))).toBe(true); // 01:30 IST Sun (belongs to Sat startDate)
+    expect(isOfferActive(overnight, new Date('2026-12-05T20:30:00Z'))).toBe(false); // 02:00 IST Sun (end exclusive)
+
+    await prisma.menuCategory.upsert({ where: { name: menu.category }, update: {}, create: { name: menu.category, type: menu.type } });
+    const istToday = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const pctOffer = (await post(managerToken, '/api/admin/offers', {
+      name: '20% Beer', kind: 'PERCENT', percent: 20, active: true,
+      startDate: istToday, endDate: istToday, weekdays: [0, 1, 2, 3, 4, 5, 6],
+      allDay: true, startTime: '00:00', endTime: '23:59',
+      scope: 'CATEGORIES', menuItemIds: [], categories: [menu.category],
+    }).expect(201)).body.offer;
+
+    const bogoOffer = (await post(managerToken, '/api/admin/offers', {
+      name: 'BOGO Beer', kind: 'BOGO', percent: 0, active: true,
+      startDate: istToday, endDate: istToday, weekdays: [0, 1, 2, 3, 4, 5, 6],
+      allDay: true, startTime: '00:00', endTime: '23:59',
+      scope: 'ITEMS', menuItemIds: [menu.id], categories: [],
+    }).expect(201)).body.offer;
+
+    // Add two separate 1-qty draft rows for the same item/size -> BOGO (50% off 2) beats 20%
+    const offerBooking = (await seat(table.id, [3]).expect(201)).body.id;
+    await post(waiterToken, `/api/staff/bookings/${offerBooking}/items`, { menuItemId: menu.id, qty: 1 }).expect(201);
+    await post(waiterToken, `/api/staff/bookings/${offerBooking}/items`, { menuItemId: menu.id, qty: 1 }).expect(201);
+
+    const overview = (await request(app).get(`/api/staff/bookings/${offerBooking}`).set(auth(waiterToken)).expect(200)).body;
+    expect(overview.draft.offerDiscount).toBe(25000);
+    expect(overview.draft.items).toHaveLength(1); // BOGO grouped into 1 line
+    expect(overview.draft.items[0]).toMatchObject({ qty: 2, price: 25000, discount: 25000, amount: 25000 });
+    expect(overview.draft.items[0].offer).toMatchObject({ id: bogoOffer.id, kind: 'BOGO' });
+
+    // Stale or missing pricingQuote is rejected with 409
+    await post(waiterToken, `/api/staff/bookings/${offerBooking}/send`, {}).expect(409);
+    const sent = (await post(waiterToken, `/api/staff/bookings/${offerBooking}/send`, { pricingQuote: overview.draft.pricingQuote }).expect(200)).body;
+
+    // Customer scans, confirms, and waiter verifies
+    const owner = device();
+    await owner.post(`/api/r/${sent.token}/scan`).send({}).expect(200);
+    const tab = (await owner.get('/api/session/current').expect(200)).body.tab;
+    expect(tab.items[0]).toMatchObject({ qty: 2, discount: 25000, amount: 25000 });
+    await verifyAll(owner);
+
+    // Pausing both offers later does NOT alter already-confirmed item pricing
+    await request(app).patch(`/api/admin/offers/${bogoOffer.id}`).set(auth(managerToken)).send({ active: false, version: bogoOffer.version }).expect(200);
+    await request(app).patch(`/api/admin/offers/${pctOffer.id}`).set(auth(managerToken)).send({ active: false, version: pctOffer.version }).expect(200);
+
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    const custBill = (await owner.get('/api/session/bill').expect(200)).body;
+    expect(custBill).toMatchObject({ subtotal: 50000, offerDiscount: 25000, total: 25000 });
+    const staffBill = (await request(app).get(`/api/staff/sessions/${tab.session.id}/bill`).set(auth(waiterToken)).expect(200)).body;
+    expect(staffBill).toMatchObject({ subtotal: 50000, offerDiscount: 25000, total: 25000 });
+    // Manual bill discount excludes already-discounted offer items
+    const afterManual = (await request(app).patch(`/api/staff/sessions/${tab.session.id}/discount`).set(auth(waiterToken)).send({ percent: 10 }).expect(200)).body;
+    expect(afterManual).toMatchObject({ subtotal: 50000, offerDiscount: 25000, discountAmount: 0, total: 25000 });
   });
 });
