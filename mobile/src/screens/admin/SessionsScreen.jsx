@@ -411,10 +411,11 @@ export default function SessionsScreen({ navigation, route }) {
               {(detail.bill.rounds || []).map((round) => (
                 <View key={round.id || round.name} style={{ gap: 4 }}>
                   <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>{round.name}</Text>
-                  {round.lines.map((line) => (
-                    <View key={`${line.name}-${line.price}`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+                  {round.lines.map((line, lineIdx) => (
+                    <View key={`${line.name}-${line.price}-${line.offer?.id || lineIdx}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted, flex: 1 }}>
                         {line.qty} × {line.name}
+                        {line.offer?.label ? ` · ${line.offer.label}` : ''}
                       </Text>
                       <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.content }}>
                         {rupees(line.amount)}

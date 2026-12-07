@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ImageBackground, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -18,7 +18,6 @@ import {
   ErrorToast,
   GhostButton,
   GlassCard,
-  PageHeader,
   PrimaryButton,
   PulseGlowView,
   SelectSheet,
@@ -27,7 +26,9 @@ import {
   AppScrollView,
 } from '../../components/ui';
 import StaffShellHeader from '../../components/StaffShellHeader';
+import { TableIllustration } from '../../components/TableArt';
 
+const LOUNGE_BG = require('../../../assets/restaurant-lounge.webp');
 const CountChip = ({ n, label, tone }) => (n > 0 ? <Chip label={`${n} ${label}`} tone={tone} /> : null);
 
 export default function TablesScreen({ navigation }) {
@@ -188,7 +189,57 @@ export default function TablesScreen({ navigation }) {
         contentContainerStyle={r.scrollContentStyle()}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >
-        <PageHeader title="Tables" subtitle={isWaiter ? 'Seat guests and take their order.' : 'Live floor view.'} />
+        <View
+          style={{
+            position: 'relative',
+            borderRadius: 24,
+            overflow: 'hidden',
+            minHeight: 132,
+            paddingHorizontal: 16,
+            paddingVertical: 16,
+            justifyContent: 'center',
+            backgroundColor: theme.isDark ? 'rgba(33, 19, 69, 0.45)' : 'rgba(238, 234, 255, 0.7)',
+            borderWidth: 1,
+            borderColor: theme.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.85)',
+          }}
+        >
+          <ImageBackground
+            source={LOUNGE_BG}
+            resizeMode="cover"
+            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: '28%' }}
+            imageStyle={{ opacity: theme.isDark ? 0.22 : 0.65 }}
+          >
+            <LinearGradient
+              colors={
+                theme.isDark
+                  ? ['#131026', 'rgba(19, 16, 38, 0.45)', 'rgba(19, 16, 38, 0.05)']
+                  : ['#F4F2FC', 'rgba(244, 242, 252, 0.45)', 'rgba(244, 242, 252, 0.05)']
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ flex: 1 }}
+            />
+          </ImageBackground>
+
+          <View style={{ maxWidth: '82%' }}>
+            <Text style={{ fontFamily: FONTS.displayExtra, fontSize: r.isTablet ? 36 : 30, letterSpacing: -0.8, color: theme.content }}>
+              Tables
+            </Text>
+            <Text style={{ marginTop: 4, fontFamily: FONTS.sansMedium, fontSize: 14, color: theme.contentMuted }}>
+              {isWaiter ? 'Seat guests and take their order.' : 'Live floor view.'}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: '#059669' }} />
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.contentSubtle }}>Free</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: '#7C3AED' }} />
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.contentSubtle }}>Occupied</Text>
+              </View>
+            </View>
+          </View>
+        </View>
 
         {tables?.length === 0 ? (
           <GlassCard style={{ paddingVertical: 32, alignItems: 'center' }}>
@@ -202,6 +253,15 @@ export default function TablesScreen({ navigation }) {
         {tables?.map((t, tIdx) => {
           const taken = takenSeats(t);
           const free = t.seats - taken.length;
+          const availPct = t.seats > 0 ? (free / t.seats) * 100 : 0;
+          const ring = availPct >= 70 ? 'mint' : availPct > 30 ? 'amber' : 'coral';
+          const pillTone =
+            availPct <= 30
+              ? { bg: theme.roseBg, border: theme.roseBorder, text: theme.rose, dot: '#F43F5E' }
+              : availPct < 70
+                ? { bg: theme.amberBg, border: theme.amberBorder, text: theme.amber, dot: '#F59E0B' }
+                : { bg: theme.mintBg, border: theme.mintBorder, text: theme.mint, dot: '#059669' };
+
           const sortedBookings = [...activeBookingsOf(t)].sort(
             (a, b) => Number(b.session?.status === 'BILLING') - Number(a.session?.status === 'BILLING')
           );
@@ -211,70 +271,159 @@ export default function TablesScreen({ navigation }) {
           const sessionCardW = multiBookings ? Math.max(185, Math.round(cardInnerW * 0.83)) : cardInnerW;
 
           return (
-            <GlassCard key={t.id} delay={Math.min(tIdx * 45, 220)} style={{ width: r.colWidth(r.cardColumns), gap: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 30, color: theme.content }}>{t.name}</Text>
-                <Chip label={free ? `${free} free` : 'Full'} tone={free ? 'mint' : 'amber'} />
-              </View>
+            <GlassCard key={t.id} delay={Math.min(tIdx * 45, 220)} style={{ width: r.colWidth(r.cardColumns), gap: 12, padding: 14, borderRadius: 24 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <TableIllustration
+                  number={t.name}
+                  seats={t.seats}
+                  round={t.seats <= 4}
+                  ring={ring}
+                  width={r.isCompact ? 90 : 104}
+                  height={r.isCompact ? 78 : 90}
+                />
 
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                <Text
-                  style={{
-                    fontFamily: FONTS.sansBold,
-                    fontSize: 10.5,
-                    letterSpacing: 0.8,
-                    textTransform: 'uppercase',
-                    color: theme.contentSubtle,
-                    marginRight: 4,
-                  }}
-                >
-                  Seats
-                </Text>
-                {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
-                  const isTaken = taken.includes(n);
-                  const seatBooking = isTaken ? sortedBookings.find((b) => (b.seats || []).includes(n)) : null;
-                  const SeatTag = isWaiter && seatBooking ? Pressable : View;
-                  return (
-                    <SeatTag
-                      key={n}
-                      unstable_pressDelay={isWaiter && seatBooking ? 0 : undefined}
-                      onPress={isWaiter && seatBooking ? () => openBooking(seatBooking.id) : undefined}
+                <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <Text style={{ fontFamily: FONTS.displayExtra, fontSize: r.isCompact ? 20 : 22, color: theme.content }}>
+                      {t.name}
+                    </Text>
+                    <View
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: 5,
                         borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: pillTone.border,
+                        backgroundColor: pillTone.bg,
                         paddingHorizontal: 8,
                         paddingVertical: 3,
-                        backgroundColor: isTaken ? theme.accentBg : theme.isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
-                        borderWidth: 1,
-                        borderColor: isTaken ? theme.accentBorder : theme.line,
                       }}
                     >
-                      <View
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: 999,
-                          backgroundColor: isTaken ? theme.accent : theme.mint,
-                        }}
+                      <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: pillTone.dot }} />
+                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11, color: pillTone.text }}>
+                        {free ? `${free} free` : 'Full'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={{ gap: 4 }}>
+                    <Text
+                      style={{
+                        fontFamily: FONTS.sansBold,
+                        fontSize: 10,
+                        letterSpacing: 0.8,
+                        textTransform: 'uppercase',
+                        color: theme.contentSubtle,
+                      }}
+                    >
+                      Seats
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
+                        const isTaken = taken.includes(n);
+                        const seatBooking = isTaken ? sortedBookings.find((b) => (b.seats || []).includes(n)) : null;
+                        const SeatTag = isWaiter && seatBooking ? Pressable : View;
+                        return (
+                          <SeatTag
+                            key={n}
+                            unstable_pressDelay={isWaiter && seatBooking ? 0 : undefined}
+                            onPress={isWaiter && seatBooking ? () => openBooking(seatBooking.id) : undefined}
+                            style={{ alignItems: 'center', gap: 2 }}
+                          >
+                            <View
+                              style={{
+                                width: t.seats > 5 ? 20 : 22,
+                                height: 17,
+                                borderRadius: 999,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderWidth: 1,
+                                borderColor: isTaken
+                                  ? theme.isDark
+                                    ? 'rgba(167,139,250,0.65)'
+                                    : '#C4B5FD'
+                                  : theme.isDark
+                                    ? 'rgba(110,231,183,0.4)'
+                                    : '#A7F3D0',
+                                backgroundColor: theme.isDark ? 'rgba(9,11,24,0.85)' : '#FFFFFF',
+                              }}
+                            >
+                              <View
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: 999,
+                                  backgroundColor: isTaken ? '#7C3AED' : '#047857',
+                                }}
+                              />
+                            </View>
+                            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 10, color: theme.contentMuted }}>{n}</Text>
+                          </SeatTag>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {isWaiter ? (
+                    <Pressable
+                      disabled={!free}
+                      unstable_pressDelay={0}
+                      onPress={() => openSeating(t)}
+                      style={({ pressed }) => ({
+                        marginTop: 4,
+                        minHeight: 42,
+                        borderRadius: 999,
+                        overflow: 'hidden',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        paddingHorizontal: 10,
+                        borderWidth: 1,
+                        borderColor: free
+                          ? '#7D3BED'
+                          : theme.isDark
+                            ? '#534366'
+                            : '#DED4EE',
+                        backgroundColor: free
+                          ? '#6B25ED'
+                          : theme.isDark
+                            ? '#352B48'
+                            : '#EEE9F7',
+                        transform: [{ scale: pressed && free ? 0.97 : 1 }],
+                      })}
+                    >
+                      {free ? (
+                        <LinearGradient
+                          colors={['#9A58FF', '#6B25ED', '#4F15CF']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 0, y: 1 }}
+                          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                        />
+                      ) : null}
+                      <Ionicons
+                        name="people"
+                        size={15}
+                        color={free ? '#FFFFFF' : theme.isDark ? '#B8ACCB' : '#746785'}
                       />
                       <Text
+                        numberOfLines={1}
                         style={{
-                          fontFamily: FONTS.sansSemi,
-                          fontSize: 11.5,
-                          color: isTaken ? theme.accent : theme.contentMuted,
+                          fontFamily: FONTS.sansBold,
+                          fontSize: 13,
+                          color: free ? '#FFFFFF' : theme.isDark ? '#B8ACCB' : '#746785',
                         }}
                       >
-                        {n}
+                        {free ? '＋ Seat guests' : 'Table full'}
                       </Text>
-                    </SeatTag>
-                  );
-                })}
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
 
               {sortedBookings.length > 0 ? (
-                <View style={{ gap: 6 }}>
+                <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 10 }}>
                   {multiBookings ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -368,10 +517,6 @@ export default function TablesScreen({ navigation }) {
                     })}
                   </ScrollView>
                 </View>
-              ) : null}
-
-              {isWaiter ? (
-                <PrimaryButton title="Seat guests" icon="add-outline" disabled={!free} style={{ width: '100%', maxWidth: '100%' }} onPress={() => openSeating(t)} />
               ) : null}
             </GlassCard>
           );

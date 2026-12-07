@@ -18,6 +18,7 @@ import ManageCategoriesScreen from '../screens/admin/ManageCategoriesScreen';
 import ManageWaitersScreen from '../screens/admin/ManageWaitersScreen';
 import SessionsScreen from '../screens/admin/SessionsScreen';
 import DisputesScreen from '../screens/admin/DisputesScreen';
+import OffersScreen from '../screens/admin/OffersScreen';
 import AuditLogScreen from '../screens/admin/AuditLogScreen';
 import BillingSettingsScreen from '../screens/admin/BillingSettingsScreen';
 import AdminMoreScreen from '../screens/admin/AdminMoreScreen';
@@ -123,6 +124,7 @@ export default function AppNavigator() {
             <Stack.Screen name="ManagerTabs" component={ManagerTabs} />
             <Stack.Screen name="ManageWaiters" component={ManageWaitersScreen} />
             <Stack.Screen name="ManageCategories" component={ManageCategoriesScreen} />
+            <Stack.Screen name="Offers" component={OffersScreen} />
             <Stack.Screen name="Disputes" component={DisputesScreen} />
             <Stack.Screen name="BillingSettings" component={BillingSettingsScreen} />
             <Stack.Screen name="AuditLog" component={AuditLogScreen} />

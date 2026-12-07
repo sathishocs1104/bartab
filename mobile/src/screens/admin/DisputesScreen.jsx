@@ -91,10 +91,11 @@ export default function DisputesScreen({ navigation }) {
                 </Text>
                 <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
                   Table {d.table} · {timeOf(d.createdAt)}
+                  {d.offer?.label ? ` · ${d.offer.label}` : ''}
                 </Text>
               </View>
               <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>
-                {rupees(d.price * d.qty)}
+                {rupees(d.amount ?? d.price * d.qty)}
               </Text>
             </View>
 

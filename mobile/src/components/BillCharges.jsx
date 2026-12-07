@@ -9,6 +9,7 @@ export default function BillCharges({ bill, card = false, subtotalHint }) {
 
   const rows = [
     ['Subtotal', bill.subtotal ?? bill.total],
+    ...(bill.offerDiscount > 0 ? [['Offer discount', -bill.offerDiscount]] : []),
     ...(bill.discountPercent ? [[`Discount ${bill.discountPercent}%`, -bill.discountAmount]] : []),
     ...(bill.gstRate
       ? [

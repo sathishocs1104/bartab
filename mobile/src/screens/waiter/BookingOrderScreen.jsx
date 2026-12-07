@@ -35,6 +35,8 @@ import StaffShellHeader from '../../components/StaffShellHeader';
 import CodeScanner from '../../components/CodeScanner';
 import BillCharges from '../../components/BillCharges';
 import PrintBillSheet, { UpiQr } from '../../components/PrintBillSheet';
+import MenuProductCard from '../../components/MenuProductCard';
+import { TableIllustration } from '../../components/TableArt';
 
 function AnimatedProductIcon({ type, name, category, active, theme }) {
   const fizz = useRef(new Animated.Value(0)).current;
@@ -448,13 +450,21 @@ export default function BookingOrderScreen({ navigation, route }) {
   const [data, setData] = useState(null);
   const [bookingRemoved, setBookingRemoved] = useState(false);
   const [cat, setCat] = useState(null);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
+  const toggleGroup = (idx) => setCollapsedGroups((prev) => ({ ...prev, [idx]: !prev[idx] }));
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [searchResults, setSearchResults] = useState(null);
   const [searchingMenu, setSearchingMenu] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchAll, setSearchAll] = useState(false);
+  const [topOrderHidden, setTopOrderHidden] = useState(false);
   const mainScrollRef = useRef(null);
+  const scrollYRef = useRef(0);
+  const menuAreaYRef = useRef(0);
+  const searchRowBottomOffsetRef = useRef(0);
+  const topOrderHiddenRef = useRef(false);
+  const floatingBarAnim = useRef(new Animated.Value(0)).current;
   const searchInputRef = useRef(null);
   const searchTimerRef = useRef(null);
   const searchReqIdRef = useRef(0);
@@ -651,7 +661,7 @@ export default function BookingOrderScreen({ navigation, route }) {
     return [...groups.values()].map((product) => ({
       ...product,
       variants: product.variants.sort(
-        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || a.size.localeCompare(b.size)
+        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || (a.size || '').localeCompare(b.size || '')
       ),
     }));
   }, []);
@@ -725,7 +735,7 @@ export default function BookingOrderScreen({ navigation, route }) {
     (counts, item) => ({ ...counts, [item.menuItemId]: (counts[item.menuItemId] || 0) + item.qty }),
     {}
   );
-  const draftTotal = draft ? draft.items.reduce((n, i) => n + i.price * i.qty, 0) : 0;
+  const draftTotal = draft ? draft.items.reduce((n, i) => n + (i.amount ?? i.price * i.qty), 0) : 0;
   const draftCount = draft ? draft.items.reduce((n, i) => n + i.qty, 0) : 0;
 
   const run = async (fn) => {
@@ -902,6 +912,9 @@ export default function BookingOrderScreen({ navigation, route }) {
         setMenuType(type);
         setCat(null);
       }
+      scrollYRef.current = 0;
+      topOrderHiddenRef.current = false;
+      setTopOrderHidden(false);
       requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y: 0, animated: false }));
     }
   };
@@ -928,6 +941,28 @@ export default function BookingOrderScreen({ navigation, route }) {
     setPrintId(tab.session.id);
   }, false, 500);
   const guardedRequestBill = useGuardedPress(requestBill, busy || !online || needsVerification, 550);
+  const syncFloatingOrderBar = useCallback((y = scrollYRef.current) => {
+    const threshold = menuAreaYRef.current + searchRowBottomOffsetRef.current;
+    const nextHidden = threshold > 0 && y >= threshold - 12;
+    if (nextHidden !== topOrderHiddenRef.current) {
+      topOrderHiddenRef.current = nextHidden;
+      setTopOrderHidden(nextHidden);
+    }
+  }, []);
+
+  const canFloatDraftBar = !bookingEnded && view !== 'order' && draftCount > 0 && !readyToVerify.length && !isSearching;
+  const showFloatingDraftBar = canFloatDraftBar && topOrderHidden;
+  const floatingBarOffset = readyToVerify.length > 0 && !r.isTablet ? 64 : showFloatingDraftBar ? 78 : 0;
+  const floatingPadActive = readyToVerify.length > 0 || canFloatDraftBar;
+
+  useEffect(() => {
+    Animated.timing(floatingBarAnim, {
+      toValue: showFloatingDraftBar ? 1 : 0,
+      duration: showFloatingDraftBar ? 230 : 160,
+      easing: showFloatingDraftBar ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [showFloatingDraftBar, floatingBarAnim]);
 
   return (
     <AuroraBg>
@@ -954,11 +989,16 @@ export default function BookingOrderScreen({ navigation, route }) {
       <AppScrollView
         ref={mainScrollRef}
         keyboardShouldPersistTaps="always"
-        fabBottomOffset={readyToVerify.length > 0 && !r.isTablet ? 64 : 0}
+        fabBottomOffset={floatingBarOffset}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          scrollYRef.current = y;
+          syncFloatingOrderBar(y);
+        }}
         contentContainerStyle={r.scrollContentStyle({
           gap: isSearching ? (r.isCompact ? 8 : 10) : r.gap,
           ...(isSearching ? { paddingTop: r.isCompact ? 8 : 10 } : null),
-          paddingBottom: Math.max(r.insets.bottom + (readyToVerify.length > 0 ? 96 : 28), readyToVerify.length > 0 ? 110 : 40),
+          paddingBottom: Math.max(r.insets.bottom + (floatingPadActive ? 96 : 28), floatingPadActive ? 110 : 40),
         })}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >
@@ -982,6 +1022,17 @@ export default function BookingOrderScreen({ navigation, route }) {
             >
               <Ionicons name="arrow-back-outline" size={20} color={theme.content} />
             </Pressable>
+
+            {r.width >= 380 && data?.booking.layout?.[0]?.table ? (
+              <TableIllustration
+                number={data.booking.layout[0].table}
+                seats={4}
+                round
+                ring="mint"
+                width={r.isTablet ? 74 : 58}
+                height={r.isTablet ? 64 : 50}
+              />
+            ) : null}
 
             <View style={{ flex: 1, minWidth: 150, paddingVertical: 1 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -1390,6 +1441,12 @@ export default function BookingOrderScreen({ navigation, route }) {
         </RevealSection>
         <SegmentedMenuTabs view={view} onSelect={selectPanel} theme={theme} isCompact={r.isCompact} isTablet={r.isTablet} />
 
+        <View
+          onLayout={(e) => {
+            menuAreaYRef.current = e.nativeEvent.layout.y;
+            syncFloatingOrderBar(scrollYRef.current);
+          }}
+        >
         <PanelMotionView motionKey={view} order={['bar', 'beverages', 'food', 'tobacco', 'order']}>
         {view !== 'order' ? (
           <View style={{ gap: isSearching ? 8 : 10 }}>
@@ -1506,7 +1563,7 @@ export default function BookingOrderScreen({ navigation, route }) {
                           height={14}
                           viewBox="0 0 24 24"
                           fill="none"
-                          stroke={theme.isDark ? '#38BDF8' : '#0284C7'}
+                          stroke={theme.isDark ? '#818CF8' : '#4F46E5'}
                           strokeWidth={2.2}
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -1524,29 +1581,33 @@ export default function BookingOrderScreen({ navigation, route }) {
                         <Text
                           style={{
                             fontFamily: FONTS.sansBold,
-                            fontSize: 11,
-                            letterSpacing: 0.7,
-                            textTransform: 'uppercase',
+                            fontSize: 12,
                             color: theme.contentMuted,
                           }}
                         >
-                          Filter by category
+                          Filter by Category
                         </Text>
                       </View>
                       {activeCat ? (
                         <View
                           style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
                             borderRadius: 999,
-                            backgroundColor: theme.isDark ? 'rgba(56,189,248,0.15)' : 'rgba(14,165,233,0.12)',
+                            borderWidth: 1,
+                            borderColor: theme.mintBorder,
+                            backgroundColor: theme.mintBg,
                             paddingHorizontal: 10,
                             paddingVertical: 3,
                           }}
                         >
+                          <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: '#10B981' }} />
                           <Text
                             style={{
                               fontFamily: FONTS.sansBold,
                               fontSize: 11,
-                              color: theme.isDark ? '#7DD3FC' : '#0369A1',
+                              color: theme.mint,
                             }}
                           >
                             Active: {activeCat}
@@ -1560,7 +1621,7 @@ export default function BookingOrderScreen({ navigation, route }) {
                         <View
                           key={index}
                           style={{
-                            gap: 6,
+                            gap: 8,
                             ...(index > 0
                               ? {
                                   borderTopWidth: 1,
@@ -1571,40 +1632,32 @@ export default function BookingOrderScreen({ navigation, route }) {
                               : null),
                           }}
                         >
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Pressable
+                            unstable_pressDelay={0}
+                            onPress={() => toggleGroup(index)}
+                            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2 }}
+                          >
                             <Text
                               style={{
-                                fontFamily: FONTS.sansBold,
+                                fontFamily: FONTS.displayExtra,
                                 fontSize: 10.5,
                                 letterSpacing: 0.8,
-                                textTransform: 'uppercase',
-                                color: theme.isDark ? '#CBD5E1' : '#334155',
+                                color: theme.isDark ? '#CBD5E1' : '#475569',
                               }}
                             >
-                              {index ? 'Imported' : 'Local'}
+                              {index ? 'IMPORTED' : 'LOCAL'} ({categories.length})
                             </Text>
-                            <View
-                              style={{
-                                borderRadius: 5,
-                                backgroundColor: theme.isDark ? 'rgba(255,255,255,0.14)' : '#E2E8F0',
-                                paddingHorizontal: 6,
-                                paddingVertical: 1,
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontFamily: FONTS.sansBold,
-                                  fontSize: 10.5,
-                                  color: theme.isDark ? '#FFFFFF' : '#0F172A',
-                                }}
-                              >
-                                {categories.length}
-                              </Text>
+                            <Ionicons
+                              name={collapsedGroups[index] ? 'chevron-down-outline' : 'chevron-up-outline'}
+                              size={15}
+                              color={theme.contentMuted}
+                            />
+                          </Pressable>
+                          {!collapsedGroups[index] ? (
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                              {categories.map(renderCategoryButton)}
                             </View>
-                          </View>
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                            {categories.map(renderCategoryButton)}
-                          </View>
+                          ) : null}
                         </View>
                       ) : null
                     )}
@@ -1620,7 +1673,13 @@ export default function BookingOrderScreen({ navigation, route }) {
             })()}
             </RevealSection>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View
+              onLayout={(e) => {
+                searchRowBottomOffsetRef.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+                syncFloatingOrderBar(scrollYRef.current);
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+            >
               <View style={{ flex: 1, minWidth: 0, position: 'relative', justifyContent: 'center' }}>
                 <Ionicons
                   name="search-outline"
@@ -1670,56 +1729,49 @@ export default function BookingOrderScreen({ navigation, route }) {
               </View>
               <View style={{ position: 'relative' }}>
                 <Pressable
-                  unstable_pressDelay={0} onPress={openOrderTab}
+                  unstable_pressDelay={0}
+                  onPress={openOrderTab}
                   style={({ pressed }) => ({
+                    height: 48,
+                    borderRadius: 14,
+                    overflow: 'hidden',
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: !r.isTablet && isSearching ? 6 : 8,
-                    borderRadius: 999,
-                    backgroundColor: '#14532D',
-                    paddingHorizontal: !r.isTablet && isSearching ? 11 : 14,
-                    paddingVertical: 8,
+                    paddingHorizontal: !r.isTablet && isSearching ? 12 : 15,
                     elevation: 4,
-                    shadowColor: '#14532D',
-                    shadowOpacity: 0.28,
+                    shadowColor: '#15803D',
+                    shadowOpacity: 0.24,
                     shadowRadius: 8,
-                    shadowOffset: { width: 0, height: 3 },
-                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    shadowOffset: { width: 0, height: 4 },
+                    transform: [{ scale: pressed ? 0.98 : 1 }],
                   })}
                 >
+                  <LinearGradient
+                    colors={['#16A34A', '#15803D']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                  />
                   {r.isTablet || !isSearching ? (
-                    <View
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 999,
-                        backgroundColor: 'rgba(255,255,255,0.12)',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Text style={{ fontSize: 14, color: '#FFFFFF' }}>🍸</Text>
-                    </View>
+                    <Ionicons name="cart-outline" size={17} color="#FFFFFF" />
                   ) : null}
-                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: '#FFFFFF' }}>
-                    {r.isTablet ? (draftCount > 0 ? `Place Order · ${rupees(draftTotal)}` : 'Place Order') : 'Order'}
+                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14.5, color: '#FFFFFF' }}>
+                    {r.isTablet ? (draftCount > 0 ? `Place Order · ${rupees(draftTotal)}` : 'Place Order') : 'Place Order'}
                   </Text>
                   <View
                     style={{
-                      minWidth: 26,
-                      height: 26,
+                      width: 24,
+                      height: 24,
                       borderRadius: 999,
-                      backgroundColor: 'rgba(255,255,255,0.14)',
-                      paddingHorizontal: 6,
+                      backgroundColor: '#FFFFFF',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: '#FFFFFF' }}>
-                      {draftCount > 0 ? draftCount : '🍲'}
-                    </Text>
+                    <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 12, color: '#15803D' }}>{draftCount}</Text>
                   </View>
-                  <Ionicons name="chevron-forward-outline" size={15} color="#FFFFFF" />
+                  <Ionicons name="chevron-forward-outline" size={16} color="#FFFFFF" />
                 </Pressable>
               </View>
             </View>
@@ -1821,154 +1873,21 @@ export default function BookingOrderScreen({ navigation, route }) {
               </GlassCard>
             ) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap }}>
-              {visibleProducts.map((m, idx) => {
-                const itemTotalQty = m.variants.reduce((sum, v) => sum + (quantities[v.id] || 0), 0);
-                return (
-                  <GlassCard
-                    key={`${m.type}-${m.category}-${m.name}-${m.origin}`}
-                    delay={isSearching ? 0 : Math.min(idx * 35, 180)}
-                    borderColor={itemTotalQty > 0 ? theme.accentBorder : undefined}
-                    style={{ width: r.colWidth(r.twoColOnTablet), padding: 13, gap: 8 }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <AnimatedProductIcon type={m.type} name={m.name} category={m.category} active={itemTotalQty > 0} theme={theme} />
-                      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15.5, color: theme.content }}>{m.name}</Text>
-                        {m.origin !== 'NOT_APPLICABLE' ? (
-                          <Chip
-                            label={m.origin === 'LOCAL' ? 'Local' : 'Imported'}
-                            tone={m.origin === 'LOCAL' ? 'mint' : 'sky'}
-                          />
-                        ) : null}
-                        {isSearching && showingAllMenus ? <Chip label={m.category} tone="neutral" /> : null}
-                      </View>
-                      {itemTotalQty > 0 ? <Chip label={`${itemTotalQty} added`} tone="accent" /> : null}
-                    </View>
-
-                    {m.description ? (
-                      <Text numberOfLines={2} style={{ fontFamily: FONTS.sans, fontSize: 12.5, lineHeight: 17, color: theme.contentMuted }}>
-                        {m.description}
-                      </Text>
-                    ) : null}
-
-                    <View style={{ gap: 7 }}>
-                      {m.variants.map((v) => {
-                        const qty = quantities[v.id] || 0;
-                        const isPending = !!pendingVariants[v.id];
-                        return (
-                          <View
-                            key={v.id}
-                            style={{
-                              borderRadius: 14,
-                              borderWidth: 1,
-                              borderColor: qty > 0 ? theme.accentBorder : theme.line,
-                              backgroundColor: qty > 0 ? theme.accentBg : theme.surfaceSoft,
-                              paddingHorizontal: 10,
-                              paddingVertical: 8,
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 10,
-                            }}
-                          >
-                            <Text style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>
-                              {v.size || 'Standard serving'}
-                            </Text>
-
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                              <Text
-                                style={{
-                                  fontFamily: FONTS.sansBold,
-                                  fontSize: 14.5,
-                                  color: theme.isDark ? '#7DD3FC' : '#1D4ED8',
-                                  fontVariant: ['tabular-nums'],
-                                }}
-                              >
-                                {rupees(v.price)}
-                              </Text>
-
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                                <Pressable
-                                  disabled={busy || isPending || !canAdd || !qty}
-                                  unstable_pressDelay={0} hitSlop={4} onPress={() => changeQuantity(v, -1)}
-                                  style={({ pressed }) => {
-                                    const dis = busy || isPending || !canAdd || !qty;
-                                    return {
-                                      width: r.isCompact ? 32 : 34,
-                                      height: r.isCompact ? 32 : 34,
-                                      borderRadius: 9,
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      backgroundColor: dis
-                                        ? theme.surfaceSoft
-                                        : theme.isDark
-                                          ? 'rgba(16, 185, 129, 0.15)'
-                                          : '#FFFFFF',
-                                      borderWidth: 1,
-                                      borderColor: dis
-                                        ? theme.line
-                                        : theme.isDark
-                                          ? 'rgba(52, 211, 153, 0.6)'
-                                          : '#15803D',
-                                      opacity: dis ? 0.4 : 1,
-                                      transform: [{ scale: pressed && !dis ? 0.92 : 1 }],
-                                    };
-                                  }}
-                                >
-                                  <Text
-                                    style={{
-                                      fontFamily: FONTS.sansBold,
-                                      fontSize: 18,
-                                      color:
-                                        busy || isPending || !canAdd || !qty
-                                          ? theme.contentSubtle
-                                          : theme.isDark
-                                            ? '#A7F3D0'
-                                            : '#15803D',
-                                    }}
-                                  >
-                                    −
-                                  </Text>
-                                </Pressable>
-
-                                <Text
-                                  style={{
-                                    minWidth: 20,
-                                    textAlign: 'center',
-                                    fontFamily: FONTS.displayBold,
-                                    fontSize: 15,
-                                    color: qty > 0 ? theme.content : theme.contentMuted,
-                                    fontVariant: ['tabular-nums'],
-                                  }}
-                                >
-                                  {qty}
-                                </Text>
-
-                                <Pressable
-                                  disabled={busy || isPending || !canAdd || qty >= 50}
-                                  unstable_pressDelay={0} hitSlop={4} onPress={() => changeQuantity(v, 1)}
-                                  style={({ pressed }) => ({
-                                    width: r.isCompact ? 32 : 34,
-                                    height: r.isCompact ? 32 : 34,
-                                    borderRadius: 9,
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    backgroundColor: theme.isDark ? '#059669' : '#15803D',
-                                    opacity: busy || isPending || !canAdd || qty >= 50 ? 0.4 : 1,
-                                    transform: [{ scale: pressed ? 0.92 : 1 }],
-                                  })}
-                                >
-                                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 18, color: '#FFFFFF' }}>+</Text>
-                                </Pressable>
-                              </View>
-                            </View>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  </GlassCard>
-                );
-              })}
+              {visibleProducts.map((m) => (
+                <MenuProductCard
+                  key={`${m.type}-${m.category}-${m.name}-${m.origin}`}
+                  product={m}
+                  icon={subCategoryEmoji(m.category, m.type)}
+                  quantities={quantities}
+                  pendingVariants={pendingVariants}
+                  busy={busy}
+                  canAdd={canAdd}
+                  compact={!r.isTablet}
+                  showCategoryBadge={isSearching && showingAllMenus}
+                  onQuantityChange={changeQuantity}
+                  style={{ width: r.colWidth(r.twoColOnTablet) }}
+                />
+              ))}
               </View>
             )}
             </PanelMotionView>
@@ -1980,49 +1899,41 @@ export default function BookingOrderScreen({ navigation, route }) {
               unstable_pressDelay={0}
               onPress={() => selectPanel('bar')}
               style={({ pressed }) => ({
-                borderRadius: 18,
-                overflow: 'hidden',
-                elevation: 4,
-                shadowColor: '#4F46E5',
-                shadowOpacity: 0.28,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 4 },
+                minHeight: 66,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: theme.isDark ? 'rgba(129, 140, 248, 0.35)' : '#C7D2FE',
+                backgroundColor: theme.isDark ? 'rgba(99, 102, 241, 0.2)' : '#EEF2FF',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                paddingHorizontal: 16,
+                paddingVertical: 10,
                 transform: [{ scale: pressed ? 0.985 : 1 }],
               })}
             >
-              <LinearGradient
-                colors={theme.selectedGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+              <View
                 style={{
-                  flexDirection: 'row',
+                  width: 44,
+                  height: 44,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: theme.isDark ? 'rgba(129, 140, 248, 0.3)' : '#C7D2FE',
+                  backgroundColor: theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.9)',
                   alignItems: 'center',
-                  gap: 12,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
+                  justifyContent: 'center',
                 }}
               >
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(255,255,255,0.2)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="arrow-back-outline" size={22} color="#FFFFFF" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: '#FFFFFF' }}>
-                    Back to item menu
-                  </Text>
-                  <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.9)' }}>
-                    Browse drinks & food · Add more items
-                  </Text>
-                </View>
-              </LinearGradient>
+                <Ionicons name="arrow-back-outline" size={20} color={theme.isDark ? '#FFFFFF' : '#4338CA'} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 16, color: theme.isDark ? '#FFFFFF' : '#1E1B4B' }}>
+                  Back to menu
+                </Text>
+                <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 13, color: theme.isDark ? '#C7D2FE' : '#4338CA' }}>
+                  Browse drinks & food · Add more items
+                </Text>
+              </View>
             </Pressable>
 
             <View style={{ gap: 8 }}>
@@ -2035,49 +1946,85 @@ export default function BookingOrderScreen({ navigation, route }) {
                 </GlassCard>
               ) : (
                 <GlassCard borderColor={theme.accentBorder} style={{ gap: 10 }}>
-                  {draft.items.map((i) => (
-                    <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Text style={{ fontSize: 24, lineHeight: 28, color: theme.content }}>{iconFor(i.name, i.type)}</Text>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
-                          {i.qty} × {i.name}
-                        </Text>
-                        {i.waiterNote ? (
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                            <Ionicons name="create-outline" size={13} color={theme.contentMuted} />
-                            <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
-                              {i.waiterNote}
+                  {draft.items.map((i) => {
+                    const lineTotal = i.amount ?? i.price * i.qty;
+                    return (
+                      <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Text style={{ fontSize: 24, lineHeight: 28, color: theme.content }}>{iconFor(i.name, i.type)}</Text>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
+                              {i.qty} × {i.name}
                             </Text>
+                            {i.offer ? <Chip label={i.offer.label} tone="mint" /> : null}
                           </View>
-                        ) : null}
+                          {i.waiterNote ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                              <Ionicons name="create-outline" size={13} color={theme.contentMuted} />
+                              <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                                {i.waiterNote}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 14.5, color: theme.content, fontVariant: ['tabular-nums'] }}>
+                            {rupees(lineTotal)}
+                          </Text>
+                          {i.discount > 0 ? (
+                            <Text
+                              style={{
+                                fontFamily: FONTS.sans,
+                                fontSize: 12,
+                                color: theme.contentSubtle,
+                                textDecorationLine: 'line-through',
+                                fontVariant: ['tabular-nums'],
+                              }}
+                            >
+                              {rupees(i.price * i.qty)}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Pressable
+                          onPress={() => {
+                            setNoting(i);
+                            setText(i.waiterNote || '');
+                          }}
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: 12,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: theme.surfaceSoft,
+                          }}
+                        >
+                          <Ionicons name="create-outline" size={18} color={theme.content} />
+                        </Pressable>
                       </View>
-                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 14.5, color: theme.content }}>
-                        {rupees(i.price * i.qty)}
+                    );
+                  })}
+
+                  {draft.offerDiscount > 0 ? (
+                    <View
+                      style={{
+                        borderTopWidth: 1,
+                        borderTopColor: theme.line,
+                        paddingTop: 10,
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14, color: theme.mint }}>Offer discount</Text>
+                      <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14, color: theme.mint, fontVariant: ['tabular-nums'] }}>
+                        −{rupees(draft.offerDiscount)}
                       </Text>
-                      <Pressable
-                        onPress={() => {
-                          setNoting(i);
-                          setText(i.waiterNote || '');
-                        }}
-                        style={{
-                          width: 40,
-                          height: 40,
-                          borderRadius: 12,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: theme.surfaceSoft,
-                        }}
-                      >
-                        <Ionicons name="create-outline" size={18} color={theme.content} />
-                      </Pressable>
                     </View>
-                  ))}
+                  ) : null}
 
                   <View
                     style={{
-                      borderTopWidth: 1,
-                      borderTopColor: theme.line,
-                      paddingTop: 10,
+                      ...(draft.offerDiscount > 0 ? { paddingTop: 2 } : { borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 10 }),
                       flexDirection: 'row',
                       justifyContent: 'space-between',
                     }}
@@ -2188,9 +2135,12 @@ export default function BookingOrderScreen({ navigation, route }) {
                           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                             <Text style={{ fontSize: 25, lineHeight: 30, marginTop: 1, color: theme.content }}>{iconFor(i.name, i.type)}</Text>
                             <View style={{ flex: 1 }}>
-                              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
-                                {i.qty} × {i.name}
-                              </Text>
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
+                                  {i.qty} × {i.name}
+                                </Text>
+                                {i.offer ? <Chip label={i.offer.label} tone="mint" /> : null}
+                              </View>
                               <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
                                 <Text
                                   style={{
@@ -2200,8 +2150,22 @@ export default function BookingOrderScreen({ navigation, route }) {
                                     ...(i.status === 'VOIDED' ? { textDecorationLine: 'line-through', opacity: 0.6 } : null),
                                   }}
                                 >
-                                  {rupees(i.price * i.qty)}
-                                </Text>{' '}
+                                  {rupees(i.amount ?? i.price * i.qty)}
+                                </Text>
+                                {i.discount > 0 ? (
+                                  <Text
+                                    style={{
+                                      fontFamily: FONTS.sans,
+                                      fontSize: 11.5,
+                                      color: theme.contentSubtle,
+                                      textDecorationLine: 'line-through',
+                                      fontVariant: ['tabular-nums'],
+                                    }}
+                                  >
+                                    {' '}
+                                    {rupees(i.price * i.qty)}
+                                  </Text>
+                                ) : null}{' '}
                                 · {timeOf(i.createdAt)} · {i.waiter}
                               </Text>
                             </View>
@@ -2276,9 +2240,98 @@ export default function BookingOrderScreen({ navigation, route }) {
           </View>
         )}
         </PanelMotionView>
+        </View>
         </>
         )}
       </AppScrollView>
+
+      {/* Floating draft order bar (slides up smoothly once top Place Order scrolls off screen) */}
+      {canFloatDraftBar ? (
+        <Animated.View
+          pointerEvents={showFloatingDraftBar ? 'box-none' : 'none'}
+          style={{
+            position: 'absolute',
+            left: r.padL,
+            right: r.padR,
+            bottom: r.insets.bottom + 14,
+            opacity: floatingBarAnim,
+            transform: [
+              {
+                translateY: floatingBarAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [92, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <View
+            style={{
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: theme.isDark ? theme.glassBorder : '#FFFFFF',
+              backgroundColor: theme.isDark ? 'rgba(9, 11, 24, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              elevation: 8,
+              shadowColor: '#141432',
+              shadowOpacity: 0.16,
+              shadowRadius: 14,
+              shadowOffset: { width: 0, height: 6 },
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  backgroundColor: theme.accentBg,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="cart-outline" size={18} color={theme.accent} />
+              </View>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>
+                {draftCount} {draftCount === 1 ? 'item' : 'items'}
+              </Text>
+              <View style={{ width: 1, height: 18, backgroundColor: theme.line }} />
+              <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 15, color: theme.content, fontVariant: ['tabular-nums'] }}>
+                {rupees(draftTotal)}
+              </Text>
+            </View>
+
+            <Pressable
+              unstable_pressDelay={0}
+              onPress={openOrderTab}
+              style={({ pressed }) => ({
+                height: 44,
+                borderRadius: 14,
+                overflow: 'hidden',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 14,
+                transform: [{ scale: pressed ? 0.98 : 1 }],
+              })}
+            >
+              <LinearGradient
+                colors={['#16A34A', '#15803D']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+              />
+              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14, color: '#FFFFFF' }}>Place Order</Text>
+              <Ionicons name="chevron-forward-outline" size={15} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </Animated.View>
+      ) : null}
 
       {/* Floating Verify Customer button */}
       {!bookingEnded && readyToVerify.length > 0 ? (
