@@ -1,3 +1,4 @@
+import UnscannedOrders from '../../components/UnscannedOrders.jsx';
 import BillCharges from '../../components/BillCharges.jsx';
 import RoundBill from '../../components/RoundBill.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -84,6 +85,7 @@ export default function Sessions() {
           <input className="input !text-base" type="date" aria-label="From" value={fFrom} onChange={(e) => setFFrom(e.target.value)} />
           <input className="input !text-base" type="date" aria-label="To" value={fTo} onChange={(e) => setFTo(e.target.value)} />
         </div>
+        {!sessionId && <UnscannedOrders tableId={fTable} waiterId={fWaiter} status={fStatus} from={fFrom} to={fTo} />}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {rows?.map((s) => (
             <div key={s.id} className="glass rounded-4xl p-5 animate-rise">
@@ -123,7 +125,7 @@ export default function Sessions() {
               </div>
             </div>
           ))}
-          {rows?.length === 0 && <div className="text-content/75">No sessions match these filters.</div>}
+          {rows?.length === 0 && <div className="text-content/75">No customer-scanned sessions match these filters.</div>}
         </div>
         {nextCursor && <button className="btn-ghost mt-4" disabled={loadingMore} onClick={() => load(nextCursor)}>{loadingMore ? 'Loading…' : 'Load older sessions'}</button>}
       </section>

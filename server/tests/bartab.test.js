@@ -1693,3 +1693,33 @@ describe('scheduled offers (PERCENT & BOGO)', () => {
     expect(afterManual).toMatchObject({ subtotal: 50000, offerDiscount: 25000, discountAmount: 0, total: 25000 });
   });
 });
+
+
+describe('Manager visibility before customer scan', () => {
+  it('shows placed rounds, closes without creating a paid session, preserves history and rejects the old QR', async () => {
+    await addDraft().expect(201);
+    const sent = (await sendRound().expect(200)).body;
+    await request(app).get('/api/admin/bookings').set(auth(waiterToken)).expect(403);
+    const list = (await request(app).get('/api/admin/bookings').set(auth(managerToken)).expect(200)).body.bookings;
+    expect(list).toHaveLength(1);
+    expect(list[0].rounds[0].status).toBe('SENT');
+    expect(list[0].rounds[0].items[0].name).toBe('Beer');
+    expect(JSON.stringify(list)).not.toContain(sent.token);
+    await post(waiterToken, `/api/admin/bookings/${booking}/close`, { reason: 'Left' }).expect(403);
+    await post(managerToken, `/api/admin/bookings/${booking}/close`, { reason: ' ' }).expect(400);
+    await post(managerToken, `/api/admin/bookings/${booking}/close`, { reason: 'Customer left' }).expect(200);
+    expect(await prisma.session.count()).toBe(0);
+    expect(await prisma.orderItem.count()).toBe(1);
+    await device().post(`/api/r/${sent.token}/scan`).send({}).expect(410);
+    const history = (await request(app).get('/api/admin/bookings?status=CLOSED').set(auth(managerToken))).body.bookings;
+    expect(history[0].closure.reason).toBe('Customer left');
+    await seat(table.id, [1, 2]).expect(201);
+  });
+  it('does not close a booking after the customer has started the session', async () => {
+    await openTab();
+    await post(managerToken, `/api/admin/bookings/${booking}/close`, { reason: 'Left' }).expect(409);
+    expect((await prisma.booking.findUnique({ where: { id: booking } })).status).toBe('ACTIVE');
+    const list = (await request(app).get('/api/admin/bookings').set(auth(managerToken))).body;
+    expect(list.bookings).toHaveLength(0);
+  });
+});

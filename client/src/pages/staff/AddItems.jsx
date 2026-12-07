@@ -798,55 +798,10 @@ export default function AddItems() {
         {view === 'order' ? OrderPane : MenuPane}
       </div>
 
-      {view !== 'order' && draftCount > 0 && (
-        <div className="fixed inset-x-3 bottom-[calc(max(.75rem,var(--safe-b))+4.85rem)] z-30 mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-3xl border border-white/90 bg-white/95 px-4 py-2.5 shadow-[0_10px_28px_rgba(20,20,50,0.12)] backdrop-blur-xl dark:border-line/15 dark:bg-ink/95 xl:sticky xl:bottom-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-accent" aria-hidden="true">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-            </span>
-            <span className="text-sm font-bold text-content">{draftCount} {draftCount === 1 ? 'item' : 'items'}</span>
-            <span className="h-5 w-px bg-line/15" aria-hidden="true" />
-            <span className="text-base font-extrabold tabular-nums text-content">{rupees(draftTotal)}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => selectPanel('order')}
-            className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
-          >
-            <span>Place Order</span>
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
-        </div>
-      )}
-
-      {view !== 'order' && draftCount > 0 && (
-        <div className="fixed inset-x-3 bottom-[calc(max(.75rem,var(--safe-b))+4.85rem)] z-30 mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-3xl border border-white/90 bg-white/95 px-4 py-2.5 shadow-[0_10px_28px_rgba(20,20,50,0.12)] backdrop-blur-xl dark:border-line/15 dark:bg-ink/95 xl:sticky xl:bottom-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-accent" aria-hidden="true">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-            </span>
-            <span className="text-sm font-bold text-content">{draftCount} {draftCount === 1 ? 'item' : 'items'}</span>
-            <span className="h-5 w-px bg-line/15" aria-hidden="true" />
-            <span className="text-base font-extrabold tabular-nums text-content">{rupees(draftTotal)}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => selectPanel('order')}
-            className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
-          >
-            <span>Place Order</span>
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
+      {view !== 'order' && draftCount > 0 && readyToVerify.length === 0 && (
+        <div className="waiter-cart-bar fixed inset-x-3 bottom-[calc(max(.75rem,var(--safe-b))+4.85rem)] z-30 mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-3xl border border-white/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xl dark:border-line/15 dark:bg-ink/95 xl:sticky xl:bottom-4">
+          <div className="min-w-0"><p className="text-xs font-bold">{draftCount} {draftCount === 1 ? 'item' : 'items'}</p><p className="whitespace-nowrap text-base font-extrabold tabular-nums">{rupees(draftTotal)}</p></div>
+          <button type="button" onClick={() => selectPanel('order')} className="min-h-[48px] shrink-0 rounded-2xl bg-green-700 px-3 text-base font-bold text-white">Place Order →</button>
         </div>
       )}
 

@@ -467,6 +467,7 @@ h1 { font-weight: 700; }
 @media (max-width: 1279px) {
   .staff-bottom-nav { left: max(.75rem, env(safe-area-inset-left, 0px)); right: max(.75rem, env(safe-area-inset-right, 0px)); }
   :root[data-keyboard-open] .staff-bottom-nav,
+  :root[data-keyboard-open] .waiter-cart-bar,
   :root[data-keyboard-open] .verify-customer-button { visibility: hidden; pointer-events: none; }
 }
 @media (max-height: 500px) {
@@ -670,3 +671,15 @@ h1 { font-weight: 700; }
   .pos-quantity { gap: 5px; }
   .pos-quantity output { font-size: 15px; min-width: 20px; }
 }
+
+/* One session page at a time; leave the next page visible as a swipe hint. */
+.table-session-pages { min-width: 0; margin-top: 12px; border-top: 1px solid rgb(var(--line-rgb) / .1); padding-top: 8px; }
+.table-session-heading { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 8px; font-size: 11px; font-weight: 600; color: rgb(var(--content-rgb) / .65); }
+.table-session-heading button { width: 44px; height: 44px; border-radius: 50%; font-size: 25px; color: rgb(var(--content-rgb)); }
+.table-session-heading button:hover { background: rgb(var(--content-rgb) / .06); }
+.table-session-rail { display: flex; gap: 10px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 3px 0; }
+.table-session-rail::-webkit-scrollbar { display: none; }
+.table-session-page { flex: 0 0 100%; min-width: 0; height: 184px; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; }
+.table-session-rail.has-multiple .table-session-page { flex-basis: calc(80% - 10px); }
+.table-session-rail.has-multiple::after { content: ''; flex: 0 0 20%; }
+.table-session-page:focus-visible { outline: 2px solid #8b5cf6; outline-offset: -2px; }
