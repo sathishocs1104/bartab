@@ -45,6 +45,9 @@ export default function AddItems() {
   const [noting, setNoting] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const cancelInFlight = useRef(false);
   const [err, setErr] = useState('');
   const [flash, setFlash] = useState('');
 
@@ -184,7 +187,16 @@ export default function AddItems() {
     await staffApi.post(`/staff/sessions/${id}/close`, { method, expectedTotal: payBill.total });
     setPaying(false); setPaidNote(true); setPrintId(id); // offer the receipt before leaving the screen
   });
-  const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
+  const cancelBooking = async () => {
+    if (busy || !online || cancelInFlight.current) return;
+    cancelInFlight.current = true;
+    setBusy(true); setCancelError('');
+    try {
+      await staffApi.post(`/staff/bookings/${bookingId}/cancel`);
+      setCancelOpen(false); nav('/staff');
+    } catch (e) { setCancelError(e.message); }
+    finally { cancelInFlight.current = false; setBusy(false); }
+  };
   const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: voidReason === 'OTHER' ? text.trim() : voidReason }); setVoiding(null); setText(''); });
   const submitNote = () => run(async () => { await staffApi.post(`/staff/items/${noting.id}/note`, { note: text }); setNoting(null); setText(''); await load(); });
 
@@ -663,7 +675,7 @@ export default function AddItems() {
               <button
                 type="button"
                 disabled={busy || !online}
-                onClick={cancelBooking}
+                onClick={() => { setCancelError(''); setCancelOpen(true); }}
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
               >
                 <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -825,6 +837,24 @@ export default function AddItems() {
           <span aria-hidden="true" className="text-base leading-none text-[#7C2D12]">›</span>
         </button>
       )}
+
+      <Sheet open={cancelOpen} onClose={() => { if (!cancelInFlight.current) setCancelOpen(false); }} title="Cancel this booking?">
+        <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200">
+          <div className="mb-3 flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-red-100 dark:bg-red-500/20" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 10 18H2L12 3Z" /><path d="M12 9v4m0 4h.01" /></svg>
+            </span>
+            <p className="font-bold">This will release the selected seats</p>
+          </div>
+          <p className="text-sm leading-relaxed">This booking will be cancelled. You cannot continue adding orders to it. To seat these guests again, start a new booking.</p>
+        </div>
+        {cancelError && <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-300">{cancelError}</p>}
+        {!online && <p role="status" className="mb-4 text-sm text-content/70">Reconnect to cancel this booking.</p>}
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          <button type="button" className="btn-ghost !min-h-[48px]" disabled={busy} onClick={() => setCancelOpen(false)}>Keep booking</button>
+          <button type="button" className="min-h-[48px] rounded-2xl bg-red-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50" disabled={busy || !online} onClick={cancelBooking}>{busy ? 'Cancelling…' : 'Cancel booking'}</button>
+        </div>
+      </Sheet>
 
       <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="More booking actions">
         <div className="space-y-2">
