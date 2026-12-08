@@ -26,6 +26,8 @@ export function createApp() {
   // One host: serve the built React app (same origin => cookies, sockets and https just work).
   if (fs.existsSync(path.join(dist, 'index.html'))) {
     app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use('/images', express.static(path.join(dist, 'images'), { maxAge: '7d' }));
+    app.use('/icons', express.static(path.join(dist, 'icons'), { maxAge: '7d' }));
     app.use(express.static(dist, { maxAge: 0 }));
     app.get(/^\/(?!api\/|socket\.io\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }

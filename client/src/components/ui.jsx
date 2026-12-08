@@ -42,7 +42,7 @@ export function StatusBadge({ status }) {
 // Shared dialogs follow the visible viewport, including the mobile keyboard.
 let openSheets = 0;
 let savedOverflow = '';
-export function Sheet({ open, onClose, title, children, footer, layer = 70 }) {
+export function Sheet({ open, onClose, title, children, footer, layer = 70, wide = false }) {
   const { t } = useT();
   const titleId = useId();
   const panel = useRef(null);
@@ -107,7 +107,7 @@ export function Sheet({ open, onClose, title, children, footer, layer = 70 }) {
   return createPortal(
     <div data-sheet className={`sheet-overlay fixed inset-x-0 flex items-end justify-center md:items-center ${viewport?.height < 480 ? 'sheet-short' : ''}`} style={{ zIndex: layer, ...(viewport || {}) }} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : t('close')}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div ref={panel} className="sheet-dialog glass-strong relative flex w-full min-w-0 flex-col rounded-t-3xl md:max-w-md md:rounded-3xl">
+      <div ref={panel} className={`sheet-dialog glass-strong relative flex w-full min-w-0 flex-col rounded-t-3xl md:rounded-3xl ${wide ? 'md:max-w-[580px]' : 'md:max-w-md'}`}>
         <div className="sheet-heading flex shrink-0 items-center justify-between gap-3 border-b border-line/10 px-4 py-3 sm:px-5">
           {title && <h3 id={titleId} className="min-w-0 break-words text-lg font-bold leading-snug">{title}</h3>}
           <button ref={closeButton} type="button" className="ml-auto min-h-[44px] shrink-0 rounded-xl bg-tint/10 px-3 font-semibold" onClick={onClose}>{t('close')} ✕</button>

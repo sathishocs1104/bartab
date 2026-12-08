@@ -101,7 +101,7 @@ export async function listTablesForStaff() {
     prisma.booking.findMany({
       where: { status: 'ACTIVE' },
       orderBy: { createdAt: 'asc' },
-      include: { session: { include: { items: true, members: true } }, rounds: { where: { status: { in: ['DRAFT', 'SENT'] } }, select: { status: true } } },
+      include: { session: { select: { id: true, status: true, items: { select: { status: true } }, _count: { select: { members: { where: { approved: true } } } } } }, rounds: { where: { status: { in: ['DRAFT', 'SENT'] } }, select: { status: true } } },
     }),
     tableNames(),
   ]);
@@ -130,7 +130,7 @@ export async function listTablesForStaff() {
           session: s && {
             id: s.id,
             status: s.status,
-            members: s.members.filter((m) => m.approved).length,
+            members: s._count.members,
             counts: { PENDING: count('PENDING'), CONFIRMED: count('CONFIRMED'), DISPUTED: count('DISPUTED'), VOID_REQUESTED: count('VOID_REQUESTED') },
           },
         };
