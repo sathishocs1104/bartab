@@ -751,3 +751,9 @@ h1 { font-weight: 700; }
   .booking-bill-actions > button:first-child:not([aria-label]) { min-height: 52px; padding: 8px 16px; font-size: 15px; gap: 10px; }
   .booking-bill-actions button[aria-label="Print Bill"] { width: 52px; height: 52px; }
 }
+
+/* Sales status remains visible across the whole card in both themes. */
+.sales-card.sales-card--open { background: linear-gradient(145deg, rgb(var(--mint-rgb) / .12), rgb(var(--mint-rgb) / .03)); border: 1px solid rgb(var(--mint-rgb) / .35); }
+.sales-card.sales-card--billing { background: linear-gradient(145deg, rgb(var(--sky-rgb) / .13), rgb(var(--sky-rgb) / .03)); border: 1px solid rgb(var(--sky-rgb) / .4); }
+.sales-card.sales-card--closed { background: linear-gradient(145deg, rgb(var(--accent-rgb) / .1), rgb(var(--accent-rgb) / .02)); border: 1px solid rgb(var(--accent-rgb) / .25); }
+.sales-card.sales-card--abscond { background: linear-gradient(145deg, rgb(var(--rose-rgb) / .13), rgb(var(--rose-rgb) / .03)); border: 1px solid rgb(var(--rose-rgb) / .4); }

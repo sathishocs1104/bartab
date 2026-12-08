@@ -28,7 +28,7 @@ const NAV = {
     { to: '/admin/tables', icon: '🪑', label: 'Tables' },
     { to: '/admin/menu', icon: '🥘', label: 'Menu' },
     { to: '/admin/offers', icon: '🏷️', label: 'Offers' },
-    { to: '/admin/sessions', icon: '🧾', label: 'Sessions' },
+    { to: '/admin/sessions', icon: '🧾', label: 'Sales' },
     { to: '/admin/billing', icon: '⚙️', label: 'Settings' },
     { to: '/admin/audit', icon: '🔍', label: 'Audit' },
   ],

@@ -8,7 +8,7 @@ import OfferSchedule, { prettyTime } from '../../components/OfferSchedule.jsx';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const today = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-const fresh = () => ({ name: '', kind: 'PERCENT', percent: 20, active: true, startDate: today(), endDate: today(), weekdays: [0, 1, 2, 3, 4, 5, 6], allDay: false, startTime: '16:00', endTime: '19:00', scope: 'CATEGORIES', menuItemIds: [], categories: [] });
+const fresh = () => ({ name: '', kind: 'PERCENT', percent: 20, buyQty: 1, freeQty: 1, active: true, startDate: today(), endDate: today(), weekdays: [0, 1, 2, 3, 4, 5, 6], allDay: false, startTime: '16:00', endTime: '19:00', scope: 'CATEGORIES', menuItemIds: [], categories: [] });
 
 export default function Offers() {
   const [offers, setOffers] = useState([]);
@@ -37,7 +37,7 @@ export default function Offers() {
   useLive('menu:update', () => load().catch(e => { setError(e.message); setLoading(false); }));
   const open = offer => {
     setEditing(offer || null); setStep(0);
-    setForm(offer ? Object.fromEntries(Object.keys(fresh()).map(key => [key, offer[key]])) : fresh());
+    setForm(offer ? Object.fromEntries(Object.keys(fresh()).map(key => [key, offer[key] ?? fresh()[key]])) : fresh());
     setRange(!!offer && offer.startDate !== offer.endDate); setError('');
   };
   const change = (key, value) => setForm(prev => ({ ...prev, [key]: value }));
@@ -45,7 +45,7 @@ export default function Offers() {
     const item = catalog.menu.find(item => item.id === id);
     return item ? `${item.name} (${item.size || 'Standard'})` : 'Unavailable menu item';
   })) : [];
-  const discountLabel = form?.kind === 'BOGO' ? 'Buy 1 Get 1 free' : `${form?.percent}% off`;
+  const discountLabel = form?.kind === 'BOGO' ? `Buy ${form.buyQty} Get ${form.freeQty} free` : `${form?.percent}% off`;
   const suggestedName = `${discountLabel} · ${selectedNames[0] || 'Happy hours'}${selectedNames.length > 1 ? ` + ${selectedNames.length - 1} more` : ''}`.slice(0, 80);
   const goTo = next => {
     setError(''); setStep(next);
@@ -53,6 +53,7 @@ export default function Offers() {
   };
   const validateStep = current => {
     if (current === 0 && form.kind === 'PERCENT' && (!Number.isInteger(Number(form.percent)) || Number(form.percent) < 1 || Number(form.percent) > 100)) return 'Enter a discount from 1% to 100%.';
+    if (current === 0 && form.kind === 'BOGO' && (![form.buyQty, form.freeQty].every(v => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 49) || Number(form.buyQty) + Number(form.freeQty) > 50)) return 'Enter whole quantities of at least 1, with a combined total of 50 or fewer.';
     if (current === 1 && !selectedNames.length) return 'Choose at least one category or item for this offer.';
     if (current === 2) {
       if (!form.startDate || (range && (!form.endDate || form.endDate < form.startDate))) return 'Choose a start date and an end date on or after it.';
@@ -75,7 +76,7 @@ export default function Offers() {
     }
     working.current = true; setBusy(true); setError(''); setSuccess('');
     try {
-      const data = { ...form, name: form.name.trim() || suggestedName, menuItemIds: form.scope === 'ITEMS' ? form.menuItemIds : [], categories: form.scope === 'CATEGORIES' ? form.categories : [], percent: form.kind === 'BOGO' ? 0 : Number(form.percent), endDate: range ? form.endDate : form.startDate, weekdays: range ? form.weekdays : [0,1,2,3,4,5,6] };
+      const data = { ...form, buyQty: Number(form.buyQty), freeQty: Number(form.freeQty), name: form.name.trim() || suggestedName, menuItemIds: form.scope === 'ITEMS' ? form.menuItemIds : [], categories: form.scope === 'CATEGORIES' ? form.categories : [], percent: form.kind === 'BOGO' ? 0 : Number(form.percent), endDate: range ? form.endDate : form.startDate, weekdays: range ? form.weekdays : [0,1,2,3,4,5,6] };
       if (editing) await staffApi.patch(`/admin/offers/${editing.id}`, { ...data, version: editing.version });
       else await staffApi.post('/admin/offers', data);
       setForm(null); setSuccess(data.active ? 'Offer saved. It will apply automatically during the hours you chose.' : 'Offer saved as paused. Enable it when you’re ready.');
@@ -98,7 +99,7 @@ export default function Offers() {
     </div>
     {error && !form && <p role="alert" className="mb-4 rounded-xl bg-rose-glow/10 p-3 text-rose-glow">{error}</p>}
     {success && <p role="status" className="mb-4 rounded-xl bg-mint/10 p-3 text-mint">{success}</p>}
-    {loading ? <p role="status">Loading offers…</p> : !offers.length ? <div className="glass rounded-2xl p-6 text-center text-content/65">No offers yet. Start with a discount or a Buy 1 Get 1 offer.</div> : <div className="grid gap-4 md:grid-cols-2">
+    {loading ? <p role="status">Loading offers…</p> : !offers.length ? <div className="glass rounded-2xl p-6 text-center text-content/65">No offers yet. Start with a discount or a Buy X Get Y free offer.</div> : <div className="grid gap-4 md:grid-cols-2">
       {offers.map(offer => <OfferCard key={offer.id} offer={offer} catalog={catalog} now={now} busy={busy} onEdit={open} onToggle={toggleActive} />)}
     </div>}
     <Sheet open={!!form} onClose={() => { if (!busy) setForm(null); }} title={editing ? 'Edit offer' : 'Create offer'} footer={<div className="flex gap-2">{step > 0 && <button type="button" className="btn-ghost !w-auto px-5" disabled={busy} onClick={() => goTo(step - 1)}>Back</button>}<button type="submit" form="offer-form" className="btn-primary flex-1" disabled={busy}>{busy ? 'Saving…' : step < 3 ? ['Next: Choose menu', 'Next: Set date & time', 'Review offer'][step] : editing ? 'Save changes' : form?.active ? 'Create offer' : 'Save paused offer'}</button></div>}>
@@ -111,13 +112,22 @@ export default function Offers() {
           </div>
           {step === 0 && <>
             <p className="text-sm text-content/65">Choose what your customers get.</p>
-            <div className="grid gap-3">{[['PERCENT', 'Discount on the price', 'For example, 20% off selected drinks'], ['BOGO', 'Buy 1 Get 1 free', 'Two of the same item and size for the price of one']].map(([kind, title, hint]) => <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => setForm(prev => ({ ...prev, kind, percent: Number(prev.percent) > 0 ? prev.percent : 20 }))} className={`rounded-2xl border p-4 text-left ${form.kind === kind ? 'border-accent bg-accent/10' : 'border-line/20 bg-tint/5'}`}><span className="block font-bold">{form.kind === kind ? '✓ ' : ''}{title}</span><span className="mt-1 block text-sm text-content/65">{hint}</span></button>)}</div>
+            <div className="grid gap-3">{[['PERCENT', 'Discount on the price', 'For example, 20% off selected drinks'], ['BOGO', 'Buy X Get Y free', 'Choose how many items to buy and how many are free']].map(([kind, title, hint]) => <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => setForm(prev => ({ ...prev, kind, percent: Number(prev.percent) > 0 ? prev.percent : 20 }))} className={`rounded-2xl border p-4 text-left ${form.kind === kind ? 'border-accent bg-accent/10' : 'border-line/20 bg-tint/5'}`}><span className="block font-bold">{form.kind === kind ? '✓ ' : ''}{title}</span><span className="mt-1 block text-sm text-content/65">{hint}</span></button>)}</div>
             {form.kind === 'PERCENT' ? <div className="space-y-3">
               <p className="text-sm font-semibold">How much discount?</p>
               <div className="grid grid-cols-4 gap-2">{[10, 20, 25, 50].map(percent => <button key={percent} type="button" aria-pressed={Number(form.percent) === percent} onClick={() => change('percent', percent)} className={`min-h-[52px] rounded-xl border text-lg font-bold ${Number(form.percent) === percent ? 'border-accent bg-accent/10 text-accent' : 'border-line/20'}`}>{percent}%</button>)}</div>
               <label className="block text-sm font-semibold">Or enter another percentage<input required type="number" inputMode="numeric" min="1" max="100" step="1" className="input mt-1 !text-base" value={form.percent} onChange={e => change('percent', e.target.value)} /></label>
               {Number(form.percent) > 0 && Number(form.percent) <= 100 && <p className="rounded-xl bg-accent/10 p-3 text-sm">A ₹100 item becomes <strong>₹{Number((100 - Number(form.percent)).toFixed(2))}</strong> before taxes.</p>}
-            </div> : <p className="rounded-xl bg-accent/10 p-3 text-sm">Order 2 together → pay for 1. Order 3 together → pay for 2. Both must be the same item and size.</p>}
+            </div> : <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">{[['buyQty', 'Buy (X)'], ['freeQty', 'Get free (Y)']].map(([key, label]) => <label key={key} className="space-y-1.5 text-sm font-bold"><span>{label}</span><input className="input !min-h-[48px] !text-base" type="number" min="1" max="49" step="1" value={form[key]} onChange={e => change(key, e.target.value)} /></label>)}</div>
+              {!validateStep(0) && <div className="space-y-2 rounded-xl bg-accent/10 p-3 text-sm leading-relaxed">
+                <p>• Add {Number(form.buyQty) + Number(form.freeQty)} items to the same order round.</p>
+                <p>• Pay for {form.buyQty} items; {form.freeQty} items are free.</p>
+                <p>• All items must be the same menu item and size.</p>
+                <p>• Each complete group of {Number(form.buyQty) + Number(form.freeQty)} gets this offer. Extra items are charged at the regular price.</p>
+                <p>• Example: {Number(form.buyQty) + Number(form.freeQty) + 1} items → {form.freeQty} free, pay for {Number(form.buyQty) + 1}.</p>
+              </div>}
+            </div>}
           </>}
           {step === 1 && <OfferMenuPicker catalog={catalog} scope={form.scope} selected={form[form.scope === 'ITEMS' ? 'menuItemIds' : 'categories']}
             onScopeChange={scope => change('scope', scope)}

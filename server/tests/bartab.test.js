@@ -1765,3 +1765,30 @@ describe('add seats to an ongoing booking', () => {
     expect(results.map(r => r.status).sort()).toEqual([200, 409]);
   });
 });
+
+describe('configurable free item offers and paid sales', () => {
+  it('saves Buy X Get Y, calculates complete groups and validates quantities', async () => {
+    const { bestOffer } = await import('../src/services/offerService.js');
+    const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const input = { name: 'Buy 2 get 3', kind: 'BOGO', percent: 0, buyQty: 2, freeQty: 3, active: true, startDate: day, endDate: day, weekdays: [0,1,2,3,4,5,6], allDay: true, startTime: '00:00', endTime: '23:59', scope: 'ITEMS', menuItemIds: [menu.id], categories: [] };
+    const offer = (await post(managerToken, '/api/admin/offers', input).expect(201)).body.offer;
+    expect(offer).toMatchObject({ buyQty: 2, freeQty: 3 });
+    for (const [qty, free] of [[4,0], [5,3], [6,3], [10,6]]) expect(bestOffer([offer], menu, 100, qty).discount).toBe(free * 100);
+    await addDraft({ menuItemId: menu.id, qty: 6 }).expect(201);
+    const overview = (await request(app).get(`/api/staff/bookings/${booking}`).set(auth(waiterToken)).expect(200)).body;
+    expect(overview.draft.items[0].offer).toMatchObject({ buyQty: 2, freeQty: 3, label: 'Buy 2 Get 3 free' });
+    expect(overview.draft.items[0].discount).toBe(menu.price * 3);
+    for (const invalid of [{ buyQty: 0 }, { freeQty: 1.5 }, { buyQty: 30, freeQty: 30 }]) await post(managerToken, '/api/admin/offers', { ...input, ...invalid }).expect(400);
+  });
+  it('Paid excludes abscond and reset sessions', async () => {
+    const { session } = await openTab();
+    const getPaid = () => request(app).get('/api/admin/sessions?status=PAID').set(auth(managerToken));
+    expect((await getPaid().expect(200)).body.sessions).toHaveLength(0);
+    await prisma.session.update({ where: { id: session.id }, data: { status: 'CLOSED', paymentMethod: 'ESCAPED', closedAt: new Date() } });
+    expect((await getPaid().expect(200)).body.sessions).toHaveLength(0);
+    await prisma.session.update({ where: { id: session.id }, data: { paymentMethod: null } });
+    expect((await getPaid().expect(200)).body.sessions).toHaveLength(0);
+    await prisma.session.update({ where: { id: session.id }, data: { paymentMethod: 'CASH', paidTotal: 0 } });
+    expect((await getPaid().expect(200)).body.sessions.map(s => s.id)).toEqual([session.id]);
+  });
+});

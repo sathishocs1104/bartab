@@ -216,7 +216,7 @@ router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) =
     sessionId: z.string().optional(),
     tableId: z.string().optional(),
     waiterId: z.string().min(1).optional(),
-    status: z.enum(['OPEN', 'BILLING', 'CLOSED', 'ACTIVE']).optional(),
+    status: z.enum(['OPEN', 'BILLING', 'CLOSED', 'ACTIVE', 'PAID']).optional(),
     payment: z.enum(['ESCAPED']).optional(),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -231,7 +231,8 @@ router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) =
   ];
   if (q.from && q.to && q.from > q.to) throw new HttpError(400, 'From date must be on or before To date');
   if (q.payment) where.paymentMethod = q.payment;
-  if (q.status) where.status = q.status === 'ACTIVE' ? { in: ['OPEN', 'BILLING'] } : q.status;
+  if (q.status) where.status = q.status === 'ACTIVE' ? { in: ['OPEN', 'BILLING'] } : q.status === 'PAID' ? 'CLOSED' : q.status;
+  if (q.status === 'PAID') where.paymentMethod = { in: ['CASH', 'UPI', 'CARD', 'CUSTOMER_REPORTED'] };
   if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00+05:30`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00+05:30`).getTime() + 86_400_000) }) };
   const page = await prisma.session.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 101, ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}), include: { table: true, booking: true, items: true, members: true } });
   const rows = page.slice(0, 100);

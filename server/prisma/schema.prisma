@@ -82,6 +82,8 @@ model Offer {
   id          String   @id @default(cuid())
   name        String
   kind        String // PERCENT | BOGO
+  buyQty      Int      @default(1)
+  freeQty     Int      @default(1)
   percent     Int      @default(0)
   active      Boolean  @default(true)
   startDate   String

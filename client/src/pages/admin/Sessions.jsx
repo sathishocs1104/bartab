@@ -10,14 +10,9 @@ import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 import PrintBill from '../../components/PrintBill.jsx';
 import Select from '../../components/Select.jsx';
 
-// Match the bar's India calendar day, including before 05:30 UTC.
-const today = () => {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  const value = (type) => parts.find((p) => p.type === type).value;
-  return `${value('year')}-${value('month')}-${value('day')}`;
-};
+const today = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 
-const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-line/10 text-content/70' };
+const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-accent/30 bg-accent/10 text-accent', ESCAPED: 'border-rose-glow/40 bg-rose-glow/10 text-rose-glow' };
 
 const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Round confirmed within seconds' };
 
@@ -32,7 +27,7 @@ export default function Sessions() {
   const [fWaiter, setFWaiter] = useState(() => initial.get('waiterId') || '');
   const requestId = useRef(0);
   const [fTable, setFTable] = useState('');
-  const [fStatus, setFStatus] = useState('');
+  const [fStatus, setFStatus] = useState(() => sessionId ? '' : 'ACTIVE');
   const [fFrom, setFFrom] = useState(() => sessionId ? '' : (initial.get('from') ?? today()));
   const [fTo, setFTo] = useState(() => sessionId ? '' : (initial.get('to') ?? today()));
   const [detail, setDetail] = useState(null);
@@ -76,23 +71,23 @@ export default function Sessions() {
   return (
     <div className="space-y-8">
       <section>
-        <PageHeader title="Sessions" subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)." />
+        <PageHeader title="Sales" subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)." />
         {sessionId && <Link to="/admin/dashboard" className="mb-4 inline-block text-sky-glow underline">← Dashboard</Link>}
         <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-5">
           <Select ariaLabel="Waiter" value={fWaiter} onChange={setFWaiter} options={[{ value: '', label: 'All waiters' }, ...waiters.map((w) => ({ value: w.id, label: w.name + (w.active ? '' : ' (disabled)') }))]} />
           <Select ariaLabel="Table" value={fTable} onChange={setFTable} placeholder="All tables" options={[{ value: '', label: 'All tables' }, ...tables.map((t) => ({ value: t.id, label: t.name }))]} />
-          <Select ariaLabel="Status" value={fStatus} onChange={setFStatus} options={[{ value: '', label: 'Any status' }, { value: 'ACTIVE', label: 'Active' }, { value: 'CLOSED', label: 'Closed (history)' }, { value: 'ESCAPED', label: 'Escaped (unpaid)' }]} />
+          <Select ariaLabel="Status" value={fStatus} onChange={setFStatus} options={[{ value: '', label: 'Any status' }, { value: 'ACTIVE', label: 'Active' }, { value: 'PAID', label: 'Paid' }, { value: 'ESCAPED', label: 'Abscond' }]} />
           <input className="input !text-base" type="date" aria-label="From" value={fFrom} onChange={(e) => setFFrom(e.target.value)} />
           <input className="input !text-base" type="date" aria-label="To" value={fTo} onChange={(e) => setFTo(e.target.value)} />
         </div>
         {!sessionId && <UnscannedOrders tableId={fTable} waiterId={fWaiter} status={fStatus} from={fFrom} to={fTo} />}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {rows?.map((s) => (
-            <div key={s.id} className="glass rounded-4xl p-5 animate-rise">
+            <div key={s.id} className={`sales-card sales-card--${s.paymentMethod === 'ESCAPED' ? 'abscond' : s.status.toLowerCase()} glass rounded-4xl p-5 animate-rise`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="text-3xl font-black">{s.table}</div>
                 <div className="flex items-center gap-2">
-                  <span className={`chip ${TONE[s.status]}`}>{s.status}</span>
+                  <span className={`chip ${TONE[s.paymentMethod === 'ESCAPED' ? 'ESCAPED' : s.status]}`}>{s.paymentMethod === 'ESCAPED' ? 'Abscond' : s.status === 'CLOSED' ? (s.paymentMethod ? 'Paid' : 'Closed') : s.status === 'BILLING' ? 'Billing' : 'Active'}</span>
                   <button
                     type="button"
                     aria-label={`Delete ${s.table} session`}
@@ -110,24 +105,29 @@ export default function Sessions() {
                   {s.reports > 0 && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">🚩 {s.reports} customer report{s.reports > 1 ? 's' : ''}</span>}
                 </div>
               )}
-              <div className="mt-1 text-sm text-content/70">{s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`}{s.partySize ? ` · 👥 ${s.partySize}` : ''}{s.sponsorPays ? ' · sponsor' : ''} · Started {timeOf(s.createdAt)} · 👥 {s.members}</div>
-              {(s.customerName || s.customerPhone) && <div className="text-sm text-content/80">👤 {s.customerName || 'Guest'}{s.customerPhone ? ` · 📞 ${s.customerPhone}` : ''}</div>}
+              <div className="mt-3 flex items-start justify-between gap-3 text-sm">
+                <div className="min-w-0 flex-1 text-content/70">
+                  <div>{s.layout?.length ? layoutLabel(s.layout) : `${s.table} · Seats ${s.seats.join(', ') || '—'}`}</div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums"><svg aria-label="Time" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{timeOf(s.createdAt)} – {s.closedAt ? timeOf(s.closedAt) : 'Ongoing'}</div>
+                </div>
+                {(s.customerName || s.customerPhone) && <div className="min-w-0 max-w-[48%] space-y-1 text-right text-content/80"><div className="break-words">👤 {s.customerName || 'Guest'}</div>{s.customerPhone && <a className="block break-words text-xs tabular-nums" href={`tel:${s.customerPhone}`}>📞 {s.customerPhone}</a>}</div>}
+              </div>
               <div className="mt-3 text-3xl font-extrabold gradient-text">{rupees(s.totals.confirmedTotal)}</div>
-              {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' && <div className="text-sm font-bold text-rose-glow">🚪 Escaped · unpaid {rupees(s.unpaidTotal || 0)}</div>}
+              {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' && <div className="text-sm font-bold text-rose-glow">🚪 Abscond · unpaid {rupees(s.unpaidTotal || 0)}</div>}
               {s.status === 'CLOSED' && s.paymentMethod && s.paymentMethod !== 'ESCAPED' && <div className="text-sm font-semibold text-mint">Paid {rupees(s.paidTotal)} · {s.paymentMethod.replace('_', ' ').toLowerCase()}</div>}
               <div className="text-sm text-content/70">{s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}</div>
               <div className="mt-4 grid gap-2">
                 {s.status === 'BILLING' && <button className="btn-green !min-h-[52px]" disabled={s.unresolved > 0} onClick={() => setPaying(s)}>{s.unresolved ? 'Resolve disputes first' : '✓ Record payment & close'}</button>}
-                {s.status !== 'CLOSED' && <button className="btn-danger !min-h-[52px]" onClick={() => { setEsc(s); setEscReason(''); }}>🚪 Customer escaped</button>}
+                {s.status !== 'CLOSED' && <button className="btn-danger !min-h-[52px]" onClick={() => { setEsc(s); setEscReason(''); }}>🚪 Customer abscond</button>}
                 {s.status !== 'CLOSED' && <button className="btn-ghost !min-h-[52px]" onClick={() => { setReset(s); setReason(''); }}>Reset session</button>}
                 <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => openBill(s)}>🧾 View bill</button>
                 <Link className="text-center text-sm text-content/75 underline" to={`/admin/audit?sessionId=${s.id}`}>Audit trail</Link>
               </div>
             </div>
           ))}
-          {rows?.length === 0 && <div className="text-content/75">No customer-scanned sessions match these filters.</div>}
+          {rows?.length === 0 && <div className="text-content/75">No sales match these filters.</div>}
         </div>
-        {nextCursor && <button className="btn-ghost mt-4" disabled={loadingMore} onClick={() => load(nextCursor)}>{loadingMore ? 'Loading…' : 'Load older sessions'}</button>}
+        {nextCursor && <button className="btn-ghost mt-4" disabled={loadingMore} onClick={() => load(nextCursor)}>{loadingMore ? 'Loading…' : 'Load older sales'}</button>}
       </section>
 
       <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail && `Bill · ${detail.session.layout?.length ? layoutLabel(detail.session.layout) : detail.session.table}`}>
@@ -144,13 +144,13 @@ export default function Sessions() {
             <div className="text-sm text-content/80">
               {detail.session.customerName && <>👤 {detail.session.customerName} </>}{detail.session.customerPhone && <>📞 {detail.session.customerPhone} </>}
               <div>Opened {new Date(detail.session.createdAt).toLocaleString()}{detail.session.closedAt && <> · Closed {new Date(detail.session.closedAt).toLocaleString()}</>}</div>
-              <div>Status {detail.session.status}{detail.session.paymentMethod && ` · paid by ${detail.session.paymentMethod.replace('_', ' ').toLowerCase()}`} · 👥 {detail.session.members.join(', ')}</div>
+              <div>Status {detail.session.paymentMethod === 'ESCAPED' ? 'Abscond' : detail.session.status === 'CLOSED' ? (detail.session.paymentMethod ? 'Paid' : 'Closed') : detail.session.status === 'BILLING' ? 'Billing' : 'Active'}{detail.session.paymentMethod && detail.session.paymentMethod !== 'ESCAPED' && ` · paid by ${detail.session.paymentMethod.replace('_', ' ').toLowerCase()}`} · 👥 {detail.session.members.join(', ')}</div>
             </div>
             <div className="rounded-2xl bg-tint/[0.06] p-3">
               {detail.bill.lines.length === 0 && <div className="py-2 text-content/75">No confirmed items.</div>}
               <RoundBill rounds={detail.bill.rounds} />
               <BillCharges bill={detail.bill} />
-              <div className="mt-2 flex justify-between border-t border-line/20 pt-2 text-lg font-extrabold"><span>{detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (escaped)' : 'Bill total'}</span><span className={detail.session.paymentMethod === 'ESCAPED' ? 'text-rose-glow' : ''}>{rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : (detail.session.paidTotal ?? detail.bill.total))}</span></div>
+              <div className="mt-2 flex justify-between border-t border-line/20 pt-2 text-lg font-extrabold"><span>{detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (abscond)' : 'Bill total'}</span><span className={detail.session.paymentMethod === 'ESCAPED' ? 'text-rose-glow' : ''}>{rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : (detail.session.paidTotal ?? detail.bill.total))}</span></div>
             </div>
             {detail.notBilled.length > 0 && (
               <div>
@@ -173,7 +173,7 @@ export default function Sessions() {
 
       <PrintBill sessionId={printId} open={!!printId} onClose={() => setPrintId(null)} />
 
-      <Sheet open={!!esc} onClose={() => setEsc(null)} title={esc && `Customer escaped · ${esc.table}`}>
+      <Sheet open={!!esc} onClose={() => setEsc(null)} title={esc && `Customer abscond · ${esc.table}`}>
         <p className="mb-3 text-content/85">Closes the tab and frees the seats. Confirmed items {esc && <b className="text-content">{rupees(esc.totals.confirmedTotal)}</b>} are logged as unpaid. A reason is required.</p>
         <input className="input mb-4" placeholder="Reason (required)" value={escReason} onChange={(e) => setEscReason(e.target.value)} autoFocus />
         <button className="btn-danger" disabled={escReason.trim().length < 3} onClick={markEscaped}>Close as unpaid</button>

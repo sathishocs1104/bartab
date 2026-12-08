@@ -26,7 +26,7 @@ export default function OfferCard({ offer, catalog, now, busy, onEdit, onToggle 
         <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${tones[status.tone]}`}>{status.label}</span>
         <span className="text-xs text-content/55">{categories ? `${names.length} ${names.length === 1 ? 'category' : 'categories'}` : `${names.length} ${names.length === 1 ? 'item' : 'items'}`}</span>
       </div>
-      <h2 className="text-2xl font-extrabold tracking-tight text-accent">{offer.kind === 'BOGO' ? 'Buy 1 Get 1 free' : `${offer.percent}% off`}</h2>
+      <h2 className="text-2xl font-extrabold tracking-tight text-accent">{offer.kind === 'BOGO' ? `Buy ${offer.buyQty ?? 1} Get ${offer.freeQty ?? 1} free` : `${offer.percent}% off`}</h2>
       <p className="mt-1 break-words text-sm font-medium text-content/65">{offer.name}</p>
       <div className="mt-4">
         <h3 className="mb-2 text-xs font-semibold text-content/55">{categories ? 'On all items in' : 'On these items'}</h3>

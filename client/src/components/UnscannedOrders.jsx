@@ -14,7 +14,7 @@ export default function UnscannedOrders({ tableId, waiterId, status, from, to })
   const request = useRef(0);
   const load = async (next = null) => {
     const id = ++request.current;
-    if (status === 'ESCAPED') { setRows([]); return; }
+    if (status === 'ESCAPED' || status === 'PAID') { setRows([]); setCursor(null); setError(''); return; }
     try {
       const qs = new URLSearchParams(Object.entries({ tableId, waiterId, status, from, to, cursor: typeof next === 'string' ? next : '' }).filter(([, v]) => v));
       const data = await staffApi.get(`/admin/bookings?${qs}`);
