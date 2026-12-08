@@ -37,6 +37,7 @@ afterAll(async () => {
     await platformDb.$executeRawUnsafe(`DROP SCHEMA "${bar.schemaName}" CASCADE`);
   }
   if (admin) await platformDb.platformAdmin.delete({ where: { id: admin.id } });
+  await platformDb.platformAdmin.deleteMany({ where: { username: { startsWith: 'platform-sub-' } } });
   await platformDb.$disconnect();
 });
 async function onboard(suffix) {
@@ -141,6 +142,43 @@ describe('platform onboarding and host isolation', () => {
       await disconnected;
       expect(b.connected).toBe(true);
     } finally { clients.forEach(c => c.disconnect()); }
+  });
+
+  it('stores owner contact details, resets bar admin PIN, and manages superadmin accounts', async () => {
+    await platform('patch', `/bars/${barB.id}`).send({
+      ownerPhone: '+91 98765 43210',
+      ownerEmail: 'owner@barb.test',
+      city: 'Chennai',
+    }).expect(200).expect(r => {
+      expect(r.body.bar.ownerPhone).toBe('+91 98765 43210');
+      expect(r.body.bar.ownerEmail).toBe('owner@barb.test');
+      expect(r.body.bar.city).toBe('Chennai');
+    });
+
+    await platform('post', `/bars/${barB.id}/reset-pin`).send({ pin: '7391' }).expect(200);
+    await barRequest(barB, 'post', '/staff/login').send({ name: 'Owner', pin: '5937' }).expect(401);
+    await barRequest(barB, 'post', '/staff/login').send({ name: 'Owner', pin: '7391' }).expect(200);
+
+    const subUsername = `platform-sub-${Date.now()}`;
+    const createdSub = (await platform('post', '/admins').send({
+      username: subUsername,
+      password: 'Sub-admin-password-123!',
+    }).expect(201)).body.admin;
+
+    await platform('get', '/admins').expect(200).expect(r => {
+      expect(r.body.admins.some(a => a.id === createdSub.id)).toBe(true);
+    });
+
+    await platform('patch', `/admins/${admin.id}`).send({ active: false }).expect(400);
+    await platform('patch', `/admins/${createdSub.id}`).send({ active: false }).expect(200)
+      .expect(r => expect(r.body.admin.active).toBe(false));
+
+    const pwRes = await platform('post', '/change-password').send({
+      currentPassword: 'Test-admin-password-123!',
+      newPassword: 'Updated-admin-password-456!',
+    }).expect(200);
+    cookie = pwRes.headers['set-cookie'][0].split(';')[0];
+    await platform('get', '/me').expect(200);
   });
 
 });

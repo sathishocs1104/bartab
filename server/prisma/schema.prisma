@@ -236,26 +236,30 @@ enum RoundStatus {
 
 // PLATFORM MODELS — kept in public; tenant-schema.sql contains only bar models.
 model PlatformAdmin {
-  id String @id @default(cuid())
-  username String @unique
+  id           String   @id @default(cuid())
+  username     String   @unique
   passwordHash String
-  active Boolean @default(true)
-  tokenVersion Int @default(0)
+  active       Boolean  @default(true)
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
 }
 
 model Bar {
-  id String @id @default(cuid())
-  name String
-  slug String @unique
-  hostname String @unique
-  schemaName String @unique
-  logo String @default("")
-  adminName String
-  managerId String
-  enabled Boolean @default(true)
-  accessVersion Int @default(0)
-  createdAt DateTime @default(now())
-  grants BarAccessGrant[]
+  id            String           @id @default(cuid())
+  name          String
+  slug          String           @unique
+  hostname      String           @unique
+  schemaName    String           @unique
+  logo          String           @default("")
+  adminName     String
+  managerId     String
+  ownerPhone    String           @default("")
+  ownerEmail    String           @default("")
+  city          String           @default("")
+  enabled       Boolean          @default(true)
+  accessVersion Int              @default(0)
+  createdAt     DateTime         @default(now())
+  grants        BarAccessGrant[]
 }
 
 model BarAccessGrant {

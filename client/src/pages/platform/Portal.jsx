@@ -19,7 +19,7 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 
-const empty = { name: '', slug: '', logo: '', adminName: '', password: '' };
+const empty = { name: '', slug: '', logo: '', adminName: '', password: '', ownerPhone: '', ownerEmail: '', city: '' };
 
 function PlatformBrandMark({ className = 'h-10 w-10' }) {
   return (
@@ -55,34 +55,63 @@ function PlatformFooter({ className = '' }) {
   );
 }
 
+const barOrigin = (hostname) => {
+  const port = window.location.port ? `:${window.location.port}` : '';
+  return `${window.location.protocol}//${hostname}${port}`;
+};
+
 export default function Portal() {
   const site = useSite();
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState('bars'); // 'bars' | 'team'
   const [bars, setBars] = useState([]);
+  const [admins, setAdmins] = useState([]);
   const [credentials, setCredentials] = useState({ username: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [pinReset, setPinReset] = useState(null); // { bar, pin }
+  const [pwSheet, setPwSheet] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [adminSheet, setAdminSheet] = useState(null); // null | { mode: 'create' | 'reset', admin?, username, password }
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [toggle, setToggle] = useState(null);
+  const [copiedKey, setCopiedKey] = useState('');
   const inFlight = useRef(false);
 
   const load = async () => setBars((await api('/bars')).bars);
+  const loadAdmins = async () => setAdmins((await api('/admins')).admins);
 
   useEffect(() => {
     api('/me')
       .then(async (me) => {
         setUser(me);
-        await load();
+        await Promise.all([load(), loadAdmins()]);
       })
       .catch((e) => {
         if (e.status !== 401) setError(e.message);
       })
       .finally(() => setReady(true));
   }, []);
+
+  const flashNotice = (msg) => {
+    setNotice(msg);
+    setTimeout(() => setNotice((cur) => (cur === msg ? '' : cur)), 3500);
+  };
+
+  const copyText = async (key, text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((cur) => (cur === key ? '' : cur)), 1800);
+    } catch {
+      setError('Could not copy to clipboard.');
+    }
+  };
 
   const run = async (fn) => {
     if (inFlight.current) return;
@@ -93,7 +122,7 @@ export default function Portal() {
       await fn();
     } catch (e) {
       setError(e.message);
-      if (e.status === 401) setUser(null);
+      if (e.status === 401 && !e.message.toLowerCase().includes('current password')) setUser(null);
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -114,18 +143,18 @@ export default function Portal() {
 
   const access = (bar) => {
     if (inFlight.current) return;
-    const tab = window.open('about:blank', '_blank');
-    if (!tab) {
+    const browserTab = window.open('about:blank', '_blank');
+    if (!browserTab) {
       setError('Allow pop-ups for this portal to open the bar in a new tab.');
       return;
     }
-    tab.opener = null;
+    browserTab.opener = null;
     run(async () => {
       try {
         const { url } = await api(`/bars/${bar.id}/access`, 'POST', {});
-        tab.location.replace(url);
+        browserTab.location.replace(url);
       } catch (e) {
-        tab.close();
+        browserTab.close();
         throw e;
       }
     });
@@ -174,7 +203,7 @@ export default function Portal() {
                 run(async () => {
                   setUser(await api('/login', 'POST', credentials));
                   setCredentials({ username: '', password: '' });
-                  await load();
+                  await Promise.all([load(), loadAdmins()]);
                 });
               }}
             >
@@ -312,7 +341,9 @@ export default function Portal() {
   const enabledCount = bars.filter((b) => b.enabled).length;
   const disabledCount = bars.length - enabledCount;
   const filtered = bars.filter((bar) =>
-    `${bar.name} ${bar.hostname} ${bar.adminName}`.toLowerCase().includes(query.toLowerCase()),
+    `${bar.name} ${bar.hostname} ${bar.adminName} ${bar.city || ''} ${bar.ownerPhone || ''} ${bar.ownerEmail || ''}`
+      .toLowerCase()
+      .includes(query.toLowerCase()),
   );
 
   return (
@@ -324,8 +355,8 @@ export default function Portal() {
       </div>
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-line/15 bg-ink/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-8">
+      <header className="sticky top-0 z-30 border-b border-line/15 bg-ink/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-8">
           <div className="flex items-center gap-3">
             <PlatformBrandMark className="h-10 w-10 shrink-0" />
             <div>
@@ -334,16 +365,48 @@ export default function Portal() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <ThemeIconToggle />
+          {/* Navigation Tabs + Account Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-xl border border-line/15 bg-tint/[0.05] p-1" role="tablist" aria-label="Superadmin sections">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'bars'}
+                onClick={() => { setTab('bars'); setError(''); }}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${tab === 'bars' ? 'theme-selected' : 'text-content/70 hover:text-content'}`}
+              >
+                Bars ({bars.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'team'}
+                onClick={() => { setTab('team'); setError(''); }}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${tab === 'team' ? 'theme-selected' : 'text-content/70 hover:text-content'}`}
+              >
+                Superadmins ({admins.length})
+              </button>
+            </div>
+
             <button
-              className="btn-ghost !min-h-[44px] !w-auto !rounded-xl !px-4 !text-sm"
+              type="button"
+              className="btn-ghost !min-h-[40px] !w-auto !rounded-xl !px-3 !text-xs"
+              onClick={() => { setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' }); setError(''); setPwSheet(true); }}
+            >
+              Change password
+            </button>
+
+            <ThemeIconToggle />
+
+            <button
+              className="btn-ghost !min-h-[40px] !w-auto !rounded-xl !px-3.5 !text-xs"
               disabled={busy}
               onClick={() =>
                 run(async () => {
                   await api('/logout', 'POST', {});
                   setUser(null);
                   setBars([]);
+                  setAdmins([]);
                 })
               }
             >
@@ -354,214 +417,359 @@ export default function Portal() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        {/* Hero & Summary Metrics */}
-        <section className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Your Bars</h2>
-            <p className="mt-1 text-sm text-content/65">
-              Onboard new venues, manage bar admins, and monitor active workspaces.
-            </p>
+        {notice && (
+          <div role="status" className="mb-5 rounded-2xl border border-mint/30 bg-mint/10 px-4 py-3 text-sm font-semibold text-mint">
+            ✓ {notice}
           </div>
+        )}
 
-          <div className="grid grid-cols-3 gap-3 sm:w-auto">
-            <div className="glass rounded-2xl border border-line/15 px-4 py-3 text-center sm:min-w-[110px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-content/55">Total</p>
-              <p className="mt-0.5 font-display text-2xl font-extrabold">{bars.length}</p>
-            </div>
-            <div className="glass rounded-2xl border border-mint/25 px-4 py-3 text-center sm:min-w-[110px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-mint">Active</p>
-              <p className="mt-0.5 font-display text-2xl font-extrabold text-mint">{enabledCount}</p>
-            </div>
-            <div className="glass rounded-2xl border border-line/15 px-4 py-3 text-center sm:min-w-[110px]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-content/55">Paused</p>
-              <p className="mt-0.5 font-display text-2xl font-extrabold text-content/75">{disabledCount}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Search & Onboard Action Bar */}
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-content/45" aria-hidden="true">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-            </span>
-            <input
-              className="input !min-h-[50px] !pl-12 !pr-10 !text-base"
-              aria-label="Search bars"
-              placeholder="Search bars by name, URL, or admin…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery('')}
-                className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-content/55 hover:bg-tint/10 hover:text-content"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          <button
-            className="btn-primary !min-h-[50px] !rounded-2xl sm:!w-auto sm:!px-6"
-            onClick={() => {
-              setEdit(null);
-              setForm({ ...empty });
-              setError('');
-            }}
-          >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 5v14" />
-              <path d="M5 12h14" />
-            </svg>
-            <span>Onboard a bar</span>
-          </button>
-        </div>
-
-        {error && !form && (
+        {error && !form && !pinReset && !pwSheet && !adminSheet && (
           <p role="alert" className="mb-5 rounded-2xl border border-rose-glow/30 bg-rose-glow/10 px-4 py-3 text-sm font-semibold text-rose-glow">
             {error}
           </p>
         )}
 
-        {/* Bar Cards Grid */}
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((bar) => (
-            <article
-              key={bar.id}
-              className="glass group flex min-w-0 flex-col justify-between rounded-3xl border border-line/15 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-accent/35"
-            >
+        {tab === 'bars' ? (
+          <>
+            {/* Hero & Summary Metrics */}
+            <section className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <div className="flex items-start gap-3.5">
-                  {bar.logo ? (
-                    <img
-                      src={bar.logo}
-                      alt=""
-                      width="56"
-                      height="56"
-                      className="h-14 w-14 shrink-0 rounded-2xl border border-line/15 bg-white/80 object-contain p-1 dark:bg-ink/60"
-                    />
-                  ) : (
-                    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-accent/20 bg-accent/10 font-display text-xl font-extrabold text-accent">
-                      {bar.name[0]?.toUpperCase()}
-                    </span>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words font-display text-lg font-bold leading-snug">{bar.name}</h3>
-                    <span
-                      className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        bar.enabled ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'
-                      }`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${bar.enabled ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
-                      {bar.enabled ? 'Active' : 'Disabled'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2 rounded-2xl border border-line/10 bg-tint/[0.04] p-3 text-xs">
-                  <div className="flex items-center gap-2 text-content/75">
-                    <svg className="h-4 w-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M2 12h20" />
-                      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                    </svg>
-                    <span className="truncate font-medium">{bar.hostname}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-content/70">
-                    <svg className="h-4 w-4 shrink-0 text-content/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                    <span>Admin: <strong className="font-semibold text-content">{bar.adminName}</strong></span>
-                  </div>
-                </div>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Your Bars</h2>
+                <p className="mt-1 text-sm text-content/65">
+                  Onboard venues, manage owner contacts, share links, and reset bar admin PINs.
+                </p>
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-2">
-                <button
-                  disabled={busy || !bar.enabled}
-                  className="btn-primary col-span-2 !min-h-[46px] !rounded-xl !text-sm"
-                  onClick={() => access(bar)}
-                >
-                  <span>Open Bar Admin</span>
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M7 17 17 7" />
-                    <path d="M7 7h10v10" />
+              <div className="grid grid-cols-3 gap-3 sm:w-auto">
+                <div className="glass rounded-2xl border border-line/15 px-4 py-3 text-center sm:min-w-[110px]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-content/55">Total</p>
+                  <p className="mt-0.5 font-display text-2xl font-extrabold">{bars.length}</p>
+                </div>
+                <div className="glass rounded-2xl border border-mint/25 px-4 py-3 text-center sm:min-w-[110px]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-mint">Active</p>
+                  <p className="mt-0.5 font-display text-2xl font-extrabold text-mint">{enabledCount}</p>
+                </div>
+                <div className="glass rounded-2xl border border-line/15 px-4 py-3 text-center sm:min-w-[110px]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-content/55">Paused</p>
+                  <p className="mt-0.5 font-display text-2xl font-extrabold text-content/75">{disabledCount}</p>
+                </div>
+              </div>
+            </section>
+
+            {/* Search & Onboard Action Bar */}
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-content/45" aria-hidden="true">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
                   </svg>
-                </button>
-                <button
-                  className="btn-ghost !min-h-[42px] !rounded-xl !text-xs"
-                  disabled={busy}
-                  onClick={() => {
-                    setEdit(bar.id);
-                    setForm({ ...empty, ...bar });
-                    setError('');
-                  }}
-                >
-                  Edit details
-                </button>
-                <button
-                  className={`!min-h-[42px] !rounded-xl !text-xs ${bar.enabled ? 'btn-ghost hover:!border-rose-glow/40 hover:!text-rose-glow' : 'btn-ghost hover:!border-mint/40 hover:!text-mint'}`}
-                  disabled={busy}
-                  onClick={() => setToggle(bar)}
-                >
-                  {bar.enabled ? 'Disable' : 'Enable'}
-                </button>
+                </span>
+                <input
+                  className="input !min-h-[50px] !pl-12 !pr-10 !text-base"
+                  aria-label="Search bars"
+                  placeholder="Search by bar name, URL, city, phone, or admin…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setQuery('')}
+                    className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-content/55 hover:bg-tint/10 hover:text-content"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
-            </article>
-          ))}
-        </div>
 
-        {!filtered.length && (
-          <div className="glass rounded-3xl border border-line/15 p-12 text-center">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent/10 text-accent">
-              <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M8 22h8" />
-                <path d="M12 11v11" />
-                <path d="m19 3-7 8-7-8Z" />
-              </svg>
-            </div>
-            <h3 className="mt-4 font-display text-lg font-bold">
-              {bars.length ? 'No matching bars found' : 'No bars onboarded yet'}
-            </h3>
-            <p className="mt-1 text-sm text-content/60">
-              {bars.length ? 'Try a different bar name, URL, or admin username.' : 'Onboard your first bar to create its dedicated workspace.'}
-            </p>
-            {!bars.length ? (
               <button
-                className="btn-primary mx-auto mt-5 !min-h-[46px] !w-auto !rounded-xl !px-6 !text-sm"
+                className="btn-primary !min-h-[50px] !rounded-2xl sm:!w-auto sm:!px-6"
                 onClick={() => {
                   setEdit(null);
                   setForm({ ...empty });
                   setError('');
                 }}
               >
-                ＋ Onboard your first bar
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 5v14" />
+                  <path d="M5 12h14" />
+                </svg>
+                <span>Onboard a bar</span>
               </button>
-            ) : (
-              <button
-                className="btn-ghost mx-auto mt-5 !min-h-[44px] !w-auto !rounded-xl !px-5 !text-sm"
-                onClick={() => setQuery('')}
-              >
-                Clear search
-              </button>
+            </div>
+
+            {/* Bar Cards Grid */}
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((bar) => {
+                const origin = barOrigin(bar.hostname);
+                return (
+                  <article
+                    key={bar.id}
+                    className="glass group flex min-w-0 flex-col justify-between rounded-3xl border border-line/15 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-accent/35"
+                  >
+                    <div>
+                      <div className="flex items-start gap-3.5">
+                        {bar.logo ? (
+                          <img
+                            src={bar.logo}
+                            alt=""
+                            width="56"
+                            height="56"
+                            className="h-14 w-14 shrink-0 rounded-2xl border border-line/15 bg-white/80 object-contain p-1 dark:bg-ink/60"
+                          />
+                        ) : (
+                          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-accent/20 bg-accent/10 font-display text-xl font-extrabold text-accent">
+                            {bar.name[0]?.toUpperCase()}
+                          </span>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <h3 className="break-words font-display text-lg font-bold leading-snug">{bar.name}</h3>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                bar.enabled ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'
+                              }`}
+                            >
+                              <span className={`h-1.5 w-1.5 rounded-full ${bar.enabled ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                              {bar.enabled ? 'Active' : 'Disabled'}
+                            </span>
+                            {bar.city && (
+                              <span className="rounded-full border border-line/15 bg-tint/[0.05] px-2.5 py-0.5 text-[11px] font-semibold text-content/70">
+                                {bar.city}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 space-y-2 rounded-2xl border border-line/10 bg-tint/[0.04] p-3 text-xs">
+                        <div className="flex items-center gap-2 text-content/75">
+                          <svg className="h-4 w-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M2 12h20" />
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                          </svg>
+                          <span className="truncate font-medium">{bar.hostname}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-content/70">
+                          <svg className="h-4 w-4 shrink-0 text-content/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                          </svg>
+                          <span>Admin: <strong className="font-semibold text-content">{bar.adminName}</strong></span>
+                        </div>
+                        {bar.ownerPhone && (
+                          <div className="flex items-center gap-2 text-content/70">
+                            <svg className="h-4 w-4 shrink-0 text-content/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                            </svg>
+                            <span className="truncate">{bar.ownerPhone}</span>
+                          </div>
+                        )}
+                        {bar.ownerEmail && (
+                          <div className="flex items-center gap-2 text-content/70">
+                            <svg className="h-4 w-4 shrink-0 text-content/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <rect width="20" height="16" x="2" y="4" rx="2" />
+                              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                            </svg>
+                            <span className="truncate">{bar.ownerEmail}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Quick Copy URLs */}
+                      <div className="mt-2.5 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => copyText(`cust-${bar.id}`, origin)}
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-line/15 bg-tint/[0.04] px-2.5 py-2 text-[11px] font-semibold text-content/80 transition hover:bg-tint/10"
+                        >
+                          {copiedKey === `cust-${bar.id}` ? '✓ Copied URL' : 'Copy Bar URL'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => copyText(`staff-${bar.id}`, `${origin}/staff/login`)}
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-line/15 bg-tint/[0.04] px-2.5 py-2 text-[11px] font-semibold text-content/80 transition hover:bg-tint/10"
+                        >
+                          {copiedKey === `staff-${bar.id}` ? '✓ Copied Staff' : 'Copy Staff Login'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-3 gap-2">
+                      <button
+                        disabled={busy || !bar.enabled}
+                        className="btn-primary col-span-3 !min-h-[44px] !rounded-xl !text-sm"
+                        onClick={() => access(bar)}
+                      >
+                        <span>Open Bar Admin</span>
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M7 17 17 7" />
+                          <path d="M7 7h10v10" />
+                        </svg>
+                      </button>
+                      <button
+                        className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs"
+                        disabled={busy}
+                        onClick={() => {
+                          setEdit(bar.id);
+                          setForm({ ...empty, ...bar });
+                          setError('');
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs"
+                        disabled={busy}
+                        onClick={() => {
+                          setPinReset({ bar, pin: '' });
+                          setError('');
+                        }}
+                      >
+                        Reset PIN
+                      </button>
+                      <button
+                        className={`!min-h-[40px] !rounded-xl !px-2 !text-xs ${bar.enabled ? 'btn-ghost hover:!border-rose-glow/40 hover:!text-rose-glow' : 'btn-ghost hover:!border-mint/40 hover:!text-mint'}`}
+                        disabled={busy}
+                        onClick={() => setToggle(bar)}
+                      >
+                        {bar.enabled ? 'Disable' : 'Enable'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {!filtered.length && (
+              <div className="glass rounded-3xl border border-line/15 p-12 text-center">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent/10 text-accent">
+                  <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 22h8" />
+                    <path d="M12 11v11" />
+                    <path d="m19 3-7 8-7-8Z" />
+                  </svg>
+                </div>
+                <h3 className="mt-4 font-display text-lg font-bold">
+                  {bars.length ? 'No matching bars found' : 'No bars onboarded yet'}
+                </h3>
+                <p className="mt-1 text-sm text-content/60">
+                  {bars.length ? 'Try a different bar name, city, phone, or URL.' : 'Onboard your first bar to create its dedicated workspace.'}
+                </p>
+                {!bars.length ? (
+                  <button
+                    className="btn-primary mx-auto mt-5 !min-h-[46px] !w-auto !rounded-xl !px-6 !text-sm"
+                    onClick={() => {
+                      setEdit(null);
+                      setForm({ ...empty });
+                      setError('');
+                    }}
+                  >
+                    ＋ Onboard your first bar
+                  </button>
+                ) : (
+                  <button
+                    className="btn-ghost mx-auto mt-5 !min-h-[44px] !w-auto !rounded-xl !px-5 !text-sm"
+                    onClick={() => setQuery('')}
+                  >
+                    Clear search
+                  </button>
+                )}
+              </div>
             )}
-          </div>
+          </>
+        ) : (
+          /* Superadmin Team Tab */
+          <section className="space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Superadmin Team</h2>
+                <p className="mt-1 text-sm text-content/65">
+                  Add team members who can onboard and manage bars on BarEasy.
+                </p>
+              </div>
+              <button
+                className="btn-primary !min-h-[48px] !rounded-2xl sm:!w-auto sm:!px-6"
+                onClick={() => {
+                  setError('');
+                  setAdminSheet({ mode: 'create', username: '', password: '' });
+                }}
+              >
+                ＋ Add superadmin
+              </button>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {admins.map((a) => {
+                const isSelf = a.id === user.id || a.username === user.username;
+                return (
+                  <article key={a.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/20 bg-accent/10 font-display text-base font-extrabold text-accent">
+                            {a.username[0]?.toUpperCase()}
+                          </span>
+                          <div>
+                            <h3 className="font-display text-base font-bold">
+                              {a.username} {isSelf && <span className="ml-1 text-xs font-semibold text-accent">(You)</span>}
+                            </h3>
+                            <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${a.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${a.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                              {a.active ? 'Active' : 'Disabled'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      {a.createdAt && (
+                        <p className="mt-3 text-xs text-content/55">
+                          Added {new Date(a.createdAt).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="btn-ghost !min-h-[40px] !rounded-xl !text-xs"
+                        onClick={() => {
+                          setError('');
+                          setAdminSheet({ mode: 'reset', admin: a, username: a.username, password: '' });
+                        }}
+                      >
+                        Reset password
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || isSelf}
+                        className="btn-ghost !min-h-[40px] !rounded-xl !text-xs disabled:opacity-40"
+                        onClick={() =>
+                          run(async () => {
+                            await api(`/admins/${a.id}`, 'PATCH', { active: !a.active });
+                            await loadAdmins();
+                            flashNotice(`${a.username} ${a.active ? 'disabled' : 'enabled'}.`);
+                          })
+                        }
+                      >
+                        {a.active ? 'Disable' : 'Enable'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         {/* Onboard / Edit Bar Sheet */}
         <Sheet
           open={!!form}
-          onClose={() => {
-            if (!busy) setForm(null);
-          }}
+          onClose={() => { if (!busy) setForm(null); }}
           title={edit ? 'Edit bar details' : 'Onboard a new bar'}
           footer={
             <button type="submit" form="onboard-bar" className="btn-primary !min-h-[50px]" disabled={busy}>
@@ -576,13 +784,19 @@ export default function Portal() {
               onSubmit={(e) => {
                 e.preventDefault();
                 run(async () => {
-                  await api(
-                    edit ? `/bars/${edit}` : '/bars',
-                    edit ? 'PATCH' : 'POST',
-                    edit ? { name: form.name, logo: form.logo } : form,
-                  );
+                  const payload = edit
+                    ? {
+                        name: form.name,
+                        logo: form.logo,
+                        ownerPhone: form.ownerPhone || '',
+                        ownerEmail: form.ownerEmail || '',
+                        city: form.city || '',
+                      }
+                    : form;
+                  await api(edit ? `/bars/${edit}` : '/bars', edit ? 'PATCH' : 'POST', payload);
                   setForm(null);
                   await load();
+                  flashNotice(edit ? 'Bar details updated.' : 'New bar workspace created.');
                 });
               }}
             >
@@ -632,6 +846,44 @@ export default function Portal() {
                     </button>
                   </div>
                 )}
+              </div>
+
+              <div className="space-y-4 rounded-2xl border border-line/15 bg-tint/[0.03] p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-content/60">Owner Contact (Optional)</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold">
+                    Phone number
+                    <input
+                      type="tel"
+                      maxLength={30}
+                      placeholder="e.g. +91 98765 43210"
+                      className="input mt-1.5 !min-h-[46px] !text-sm"
+                      value={form.ownerPhone}
+                      onChange={(e) => setForm({ ...form, ownerPhone: e.target.value })}
+                    />
+                  </label>
+                  <label className="block text-sm font-semibold">
+                    City / Location
+                    <input
+                      maxLength={80}
+                      placeholder="e.g. Chennai"
+                      className="input mt-1.5 !min-h-[46px] !text-sm"
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <label className="block text-sm font-semibold">
+                  Owner email
+                  <input
+                    type="email"
+                    maxLength={120}
+                    placeholder="owner@barname.com"
+                    className="input mt-1.5 !min-h-[46px] !text-sm"
+                    value={form.ownerEmail}
+                    onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })}
+                  />
+                </label>
               </div>
 
               {!edit && (
@@ -702,12 +954,206 @@ export default function Portal() {
           )}
         </Sheet>
 
+        {/* Reset Bar Admin PIN Sheet */}
+        <Sheet
+          open={!!pinReset}
+          onClose={() => { if (!busy) setPinReset(null); }}
+          title={pinReset && `Reset PIN for ${pinReset.bar.name}`}
+          footer={
+            <button type="submit" form="reset-bar-pin" className="btn-primary !min-h-[50px]" disabled={busy || pinReset?.pin.length !== 4}>
+              {busy ? 'Resetting…' : 'Update 4-digit PIN'}
+            </button>
+          }
+        >
+          {pinReset && (
+            <form
+              id="reset-bar-pin"
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  await api(`/bars/${pinReset.bar.id}/reset-pin`, 'POST', { pin: pinReset.pin });
+                  const barName = pinReset.bar.name;
+                  setPinReset(null);
+                  flashNotice(`Admin PIN reset for ${barName}.`);
+                });
+              }}
+            >
+              <p className="text-sm text-content/70">
+                Set a new 4-digit PIN for bar admin <strong>{pinReset.bar.adminName}</strong>. Existing admin sessions for this user will be signed out.
+              </p>
+              <label className="block text-sm font-semibold">
+                New 4-digit PIN
+                <input
+                  required
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]{4}"
+                  minLength={4}
+                  maxLength={4}
+                  autoComplete="new-password"
+                  placeholder="••••"
+                  className="input mt-2 !min-h-[48px] !text-base tracking-[0.35em]"
+                  value={pinReset.pin}
+                  onChange={(e) => setPinReset({ ...pinReset, pin: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                />
+              </label>
+              {error && (
+                <p role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 p-3 text-sm font-semibold text-rose-glow">
+                  {error}
+                </p>
+              )}
+            </form>
+          )}
+        </Sheet>
+
+        {/* Change Own Superadmin Password Sheet */}
+        <Sheet
+          open={pwSheet}
+          onClose={() => { if (!busy) setPwSheet(false); }}
+          title="Change superadmin password"
+          footer={
+            <button type="submit" form="change-platform-pw" className="btn-primary !min-h-[50px]" disabled={busy}>
+              {busy ? 'Updating…' : 'Update password'}
+            </button>
+          }
+        >
+          <form
+            id="change-platform-pw"
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pwForm.newPassword !== pwForm.confirmPassword) {
+                setError('New passwords do not match.');
+                return;
+              }
+              run(async () => {
+                await api('/change-password', 'POST', {
+                  currentPassword: pwForm.currentPassword,
+                  newPassword: pwForm.newPassword,
+                });
+                setPwSheet(false);
+                flashNotice('Superadmin password updated.');
+              });
+            }}
+          >
+            <label className="block text-sm font-semibold">
+              Current password
+              <input
+                required
+                type="password"
+                autoComplete="current-password"
+                className="input mt-1.5 !min-h-[48px] !text-base"
+                value={pwForm.currentPassword}
+                onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+              />
+            </label>
+            <label className="block text-sm font-semibold">
+              New password
+              <input
+                required
+                type="password"
+                minLength={16}
+                maxLength={72}
+                autoComplete="new-password"
+                className="input mt-1.5 !min-h-[48px] !text-base"
+                value={pwForm.newPassword}
+                onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+              />
+              <span className="mt-1 block text-xs font-normal text-content/55">Minimum 16 characters (max 72 bytes).</span>
+            </label>
+            <label className="block text-sm font-semibold">
+              Confirm new password
+              <input
+                required
+                type="password"
+                minLength={16}
+                maxLength={72}
+                autoComplete="new-password"
+                className="input mt-1.5 !min-h-[48px] !text-base"
+                value={pwForm.confirmPassword}
+                onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 p-3 text-sm font-semibold text-rose-glow">
+                {error}
+              </p>
+            )}
+          </form>
+        </Sheet>
+
+        {/* Add / Reset Superadmin Team Member Sheet */}
+        <Sheet
+          open={!!adminSheet}
+          onClose={() => { if (!busy) setAdminSheet(null); }}
+          title={adminSheet?.mode === 'create' ? 'Add superadmin' : `Reset password for ${adminSheet?.username}`}
+          footer={
+            <button type="submit" form="platform-admin-form" className="btn-primary !min-h-[50px]" disabled={busy}>
+              {busy ? 'Saving…' : adminSheet?.mode === 'create' ? 'Create superadmin' : 'Reset password'}
+            </button>
+          }
+        >
+          {adminSheet && (
+            <form
+              id="platform-admin-form"
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  if (adminSheet.mode === 'create') {
+                    await api('/admins', 'POST', { username: adminSheet.username, password: adminSheet.password });
+                    flashNotice(`Superadmin ${adminSheet.username} added.`);
+                  } else {
+                    await api(`/admins/${adminSheet.admin.id}`, 'PATCH', { password: adminSheet.password });
+                    flashNotice(`Password reset for ${adminSheet.username}.`);
+                  }
+                  setAdminSheet(null);
+                  await loadAdmins();
+                });
+              }}
+            >
+              {adminSheet.mode === 'create' && (
+                <label className="block text-sm font-semibold">
+                  Username
+                  <input
+                    required
+                    maxLength={80}
+                    autoComplete="off"
+                    placeholder="e.g. ops-admin"
+                    className="input mt-1.5 !min-h-[48px] !text-base"
+                    value={adminSheet.username}
+                    onChange={(e) => setAdminSheet({ ...adminSheet, username: e.target.value })}
+                  />
+                </label>
+              )}
+              <label className="block text-sm font-semibold">
+                Password
+                <input
+                  required
+                  type="password"
+                  minLength={16}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  className="input mt-1.5 !min-h-[48px] !text-base"
+                  value={adminSheet.password}
+                  onChange={(e) => setAdminSheet({ ...adminSheet, password: e.target.value })}
+                />
+                <span className="mt-1 block text-xs font-normal text-content/55">Minimum 16 characters (max 72 bytes).</span>
+              </label>
+              {error && (
+                <p role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 p-3 text-sm font-semibold text-rose-glow">
+                  {error}
+                </p>
+              )}
+            </form>
+          )}
+        </Sheet>
+
         {/* Enable / Disable Confirmation Sheet */}
         <Sheet
           open={!!toggle}
-          onClose={() => {
-            if (!busy) setToggle(null);
-          }}
+          onClose={() => { if (!busy) setToggle(null); }}
           title={toggle && `${toggle.enabled ? 'Disable' : 'Enable'} ${toggle.name}?`}
         >
           <p className="mb-5 text-sm leading-relaxed text-content/70">
