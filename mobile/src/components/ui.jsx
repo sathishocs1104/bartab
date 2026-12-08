@@ -543,9 +543,8 @@ function renderIcon(icon, size, color) {
 }
 
 function hasFlexStyle(style) {
-  if (!style) return false;
-  if (Array.isArray(style)) return style.some((item) => item && item.flex != null);
-  return style.flex != null;
+  const flat = StyleSheet.flatten(style);
+  return !!(flat && (flat.flex != null || flat.width != null));
 }
 
 function tabletButtonStyle(isTablet, small, style) {
@@ -565,7 +564,7 @@ export function PrimaryButton({ title, icon, onPress, disabled, loading, style, 
   const fgColor = isDisabled ? theme.disabledText : '#FFFFFF';
   const flatStyle = StyleSheet.flatten(style) || {};
   const btnRadius = flatStyle.borderRadius ?? 16;
-  const { paddingHorizontal: innerPadH, ...outerStyle } = flatStyle;
+  const { paddingHorizontal: innerPadH, paddingVertical: innerPadV, minHeight: outerMinH, ...outerStyle } = flatStyle;
   return (
     <Pressable
       onPress={handlePress}
@@ -587,11 +586,12 @@ export function PrimaryButton({ title, icon, onPress, disabled, loading, style, 
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
-          flexGrow: 1,
+          ...(flatStyle.height != null ? { flex: 1 } : null),
+          width: '100%',
           borderRadius: btnRadius,
-          minHeight: small ? 44 : 52,
+          minHeight: outerMinH ?? (small ? 44 : 52),
           paddingHorizontal: innerPadH ?? (small ? 14 : r.isTablet ? 26 : 18),
-          paddingVertical: small ? 10 : 13,
+          paddingVertical: innerPadV ?? (small ? 10 : 13),
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',

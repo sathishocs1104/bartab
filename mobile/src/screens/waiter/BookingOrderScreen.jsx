@@ -1280,12 +1280,18 @@ export default function BookingOrderScreen({ navigation, route }) {
                 ? 'This table session has already been closed and its seats are now free.'
                 : 'This booking is no longer active and its seats are now free.'}
             </Text>
-            <View style={{ width: '100%', gap: 10 }}>
-              <PrimaryButton title="Back to Tables" icon="arrow-back-outline" onPress={() => navigation.goBack()} />
+            <View style={{ width: '100%', gap: 10, alignItems: 'center' }}>
+              <PrimaryButton
+                title="Back to Tables"
+                icon="arrow-back-outline"
+                style={{ width: r.isTablet ? 280 : '100%', alignSelf: 'center' }}
+                onPress={() => navigation.goBack()}
+              />
               {receiptSessionId && !bookingRemoved ? (
                 <GhostButton
                   title="View / Print Receipt"
                   icon="print-outline"
+                  style={{ width: r.isTablet ? 280 : '100%', alignSelf: 'center' }}
                   onPress={() => {
                     setPaidNote(false);
                     setPrintId(receiptSessionId);
