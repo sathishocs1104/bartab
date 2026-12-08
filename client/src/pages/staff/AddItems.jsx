@@ -1,3 +1,4 @@
+import AddSeatsSheet from '../../components/AddSeatsSheet.jsx';
 import { voidReasonsFor } from '../../lib/voidReasons.js';
 import { usePanelMotion } from '../../lib/motion.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ export default function AddItems() {
   const openedVerification = useRef(new Set());
   const verificationInFlight = useRef(false);
   const [verifying, setVerifying] = useState(null); // the batch whose customer code is being scanned
+  const [addSeatsOpen, setAddSeatsOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryPhone, setRecoveryPhone] = useState('');
@@ -671,6 +673,7 @@ export default function AddItems() {
             )}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5">
+            {data?.booking.status === 'ACTIVE' && !billing && <button type="button" className="min-h-[44px] rounded-xl border border-line/15 bg-tint/5 px-3 text-xs font-semibold disabled:opacity-50" disabled={!online || busy} onClick={() => setAddSeatsOpen(true)}>＋ Add table / seats</button>}
             {data && !tab && !data.sent.length ? (
               <button
                 type="button"
@@ -838,6 +841,7 @@ export default function AddItems() {
         </button>
       )}
 
+      <AddSeatsSheet open={addSeatsOpen} onClose={() => setAddSeatsOpen(false)} bookingId={bookingId} online={online} onSaved={load} />
       <Sheet open={cancelOpen} onClose={() => { if (!cancelInFlight.current) setCancelOpen(false); }} title="Cancel this booking?">
         <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200">
           <div className="mb-3 flex items-center gap-3">

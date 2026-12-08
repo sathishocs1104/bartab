@@ -1,3 +1,4 @@
+import AddSeatsSheet from '../../components/AddSeatsSheet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -421,6 +422,7 @@ export default function BookingOrderScreen({ navigation, route }) {
   const verificationInFlight = useRef(false);
   const [verifying, setVerifying] = useState(null);
   const [confirmKind, setConfirmKind] = useState(null); // 'cancel' | 'bill'
+  const [addSeatsOpen, setAddSeatsOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryPhone, setRecoveryPhone] = useState('');
@@ -904,6 +906,7 @@ export default function BookingOrderScreen({ navigation, route }) {
             </View>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              {data?.booking.status === 'ACTIVE' && !billing && <GhostButton small title="Add table / seats" icon="add-circle-outline" disabled={!online || busy} onPress={() => setAddSeatsOpen(true)} />}
               {data && !tab && !data.sent.length ? (
                 <GhostButton small danger title="Cancel booking" disabled={busy || !online} onPress={cancelBooking} />
               ) : data?.booking.status === 'ACTIVE' ? (
@@ -1802,6 +1805,7 @@ export default function BookingOrderScreen({ navigation, route }) {
         />
       ) : null}
 
+      <AddSeatsSheet open={addSeatsOpen} onClose={() => setAddSeatsOpen(false)} bookingId={bookingId} online={online} onSaved={load} />
       {/* Sheets */}
       <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="More booking actions">
         <View style={{ gap: 10 }}>

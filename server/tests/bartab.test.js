@@ -1723,3 +1723,45 @@ describe('Manager visibility before customer scan', () => {
     expect(list.bookings).toHaveLength(0);
   });
 });
+
+describe('add seats to an ongoing booking', () => {
+  const extend = (groups, additionalGuests = 1, id = booking) => post(waiterToken, `/api/staff/bookings/${id}/seats`, { groups, additionalGuests });
+  it('keeps the existing session and orders, updates guest count and bill layout', async () => {
+    const { owner, session, item } = await openTab();
+    await prisma.booking.update({ where: { id: booking }, data: { partySize: 2 } });
+    const t2 = await prisma.table.create({ data: { name: 'T2', seats: 4 } });
+    await extend([{ tableId: t2.id, seats: [1, 2] }], 2).expect(200);
+    const tab = (await owner.get('/api/session/current')).body.tab;
+    expect(tab.session.id).toBe(session.id);
+    expect(tab.session.partySize).toBe(4);
+    expect(tab.session.layout).toHaveLength(2);
+    expect(tab.items.some(i => i.id === item.id)).toBe(true);
+    expect(await prisma.session.count()).toBe(1);
+    await seat(t2.id, [1]).expect(409);
+    await extend([{ tableId: t2.id, seats: [3] }]).expect(200);
+    const b = await prisma.booking.findUnique({ where: { id: booking } });
+    expect(b.extraTables).toEqual([{ tableId: t2.id, seats: [1, 2, 3] }]);
+    expect(await prisma.auditLog.count({ where: { action: 'BOOKING_SEATS_ADDED' } })).toBe(2);
+    await owner.post('/api/items/confirm-all').send({}).expect(200);
+    await verifyAll(owner);
+    await owner.post('/api/session/request-bill').send({}).expect(200);
+    const bill = await buildPrintableBill(session.id);
+    expect(bill.session.layout).toHaveLength(2);
+    await extend([{ tableId: t2.id, seats: [4] }]).expect(409);
+  });
+  it('validates seats atomically and rejects duplicate retries', async () => {
+    await extend([{ tableId: table.id, seats: [3] }, { tableId: 'missing', seats: [1] }], 2).expect(404);
+    expect((await prisma.booking.findUnique({ where: { id: booking } })).seats).toEqual([1, 2]);
+    await extend([{ tableId: table.id, seats: [7] }]).expect(400);
+    await extend([{ tableId: table.id, seats: [3] }], 2).expect(400);
+    await extend([{ tableId: table.id, seats: [3] }]).expect(200);
+    await extend([{ tableId: table.id, seats: [3] }]).expect(409);
+    await prisma.booking.update({ where: { id: booking }, data: { status: 'CLOSED' } });
+    await extend([{ tableId: table.id, seats: [4] }]).expect(409);
+  });
+  it('allows only one party to acquire the same free seat concurrently', async () => {
+    const other = (await seat(table.id, [4]).expect(201)).body.id;
+    const results = await Promise.all([extend([{ tableId: table.id, seats: [3] }]), extend([{ tableId: table.id, seats: [3] }], 1, other)]);
+    expect(results.map(r => r.status).sort()).toEqual([200, 409]);
+  });
+});
