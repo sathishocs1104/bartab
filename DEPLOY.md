@@ -127,3 +127,91 @@ Indha recovery command database data/schema change pannaadhu; seed repeat panna 
 - `Unknown argument sortOrder` vandha `npm -w server run db:push` success aanadhum seed retry pannunga.
 - `db:push` data-loss warning kuduthaa stop panni schema changes review pannunga; blindly `--accept-data-loss` add panna vendaam.
 - `db:fresh`, `prisma migrate reset`, full database `TRUNCATE` indha deploy workflows-ku thevai illa.
+
+## SaaS portal and bar subdomains
+
+The platform defaults to `sass.bareasy.oclocksoftware.info`. The original bar stays at
+`bareasy.oclocksoftware.info`; newly onboarded bars use `<slug>.bareasy.oclocksoftware.info`.
+If the original bar really uses `.innfo`, set `LEGACY_BAR_HOST` to that exact hostname.
+Do not redirect bar subdomains to the original bar: routing and authentication depend on Host.
+
+Set these environment variables on the API service:
+
+```dotenv
+SAAS_HOST=sass.bareasy.oclocksoftware.info
+BAR_BASE_DOMAIN=bareasy.oclocksoftware.info
+LEGACY_BAR_HOST=bareasy.oclocksoftware.info
+COOKIE_SECURE=true
+```
+
+Point the original hostname and `*.bareasy.oclocksoftware.info` at the same service.
+Configure TLS for **both** `bareasy.oclocksoftware.info` and `*.bareasy.oclocksoftware.info`
+(the wildcard also covers `sass`). Forward the original `Host` header and Socket.IO upgrades.
+An Nginx location inside the existing HTTPS server block can use:
+
+```nginx
+server_name bareasy.oclocksoftware.info *.bareasy.oclocksoftware.info;
+# Keep the server's existing ssl_certificate / ssl_certificate_key configuration.
+location / {
+    proxy_pass http://127.0.0.1:4100;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+}
+```
+
+Before deploying updates, back up the **whole database** (all schemas), then run:
+
+```bash
+npm ci --include=dev
+npm -w server run tenant:schema
+npm -w server run db:push
+npm -w server run tenant:sync
+npm -w client run build
+```
+
+`tenant:sync` updates all onboarded bar schemas, including disabled bars, and aborts if Prisma
+requires destructive changes. Never add `--accept-data-loss` to automate a failed deployment.
+The Docker startup runs the same tenant synchronization before serving traffic.
+The PostgreSQL application role needs permission to create schemas/tables in its database.
+Each bar has its own schema; the original bar and platform catalogue remain in `public`.
+There are no shared menus, staff accounts, bookings, or sales between bar schemas.
+
+Create the first superadmin on the server without committing a password or entering it in shell history:
+
+```bash
+read -r -p 'Superadmin username: ' PLATFORM_ADMIN_USER
+read -r -s -p 'Superadmin password (16+ characters, max 72 UTF-8 bytes): ' PLATFORM_ADMIN_PASSWORD
+export PLATFORM_ADMIN_USER PLATFORM_ADMIN_PASSWORD
+npm -w server run platform:admin
+unset PLATFORM_ADMIN_USER PLATFORM_ADMIN_PASSWORD
+```
+
+This stores a bcrypt password hash and registers the existing bar in the portal if an active
+manager exists. `MANAGER_NAME`, when provided, selects that existing manager. Running the
+command again resets that superadmin's password and revokes their prior login tokens.
+No default superadmin account or password is shipped.
+
+In the portal, onboard a bar with its name, unique slug, optional logo, admin username and
+4-digit PIN. New bars start empty: use **Access** to add
+menu categories, dishes, waiters and tables through the existing manager screens. Configure
+each bar's own UPI ID before accepting UPI payments; the original bar's payment details are
+never reused for a new bar.
+
+**Access** opens a new tab using a host-bound, single-use link valid for 60 seconds. The
+resulting manager session lasts one hour. Neither the handoff nor actions made through that
+superadmin session write bar audit logs, as requested. Normal staff/admin actions remain audited.
+Disabling a bar rejects requests, disconnects its live clients, and invalidates its staff tokens
+and outstanding Access links. Re-enabling requires staff to sign in again.
+
+Run one API process for this deployment. Socket rooms are tenant-scoped; horizontal replicas
+require a shared Socket.IO adapter and shared login-rate limiting before scaling out.
+
+For a local browser preview using the built client and local API, set `SAAS_HOST=sass.localhost`,
+`BAR_BASE_DOMAIN=bareasy.localhost`, `LEGACY_BAR_HOST=bareasy.localhost`, `BAR_DEV_PORT=4100`,
+`PORT=4100`, and `COOKIE_SECURE=false` in the local server environment. Build the client,
+start the API, and open `http://sass.localhost:4100`. New bar Access tabs use the same port.
+`BAR_DEV_PORT` is ignored in production; production Access links always use HTTPS.

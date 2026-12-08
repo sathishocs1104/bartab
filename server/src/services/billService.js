@@ -48,9 +48,9 @@ export function computeBill(items, approvedMemberCount, { partySize = null, spon
   const blockers = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED').length;
   const rupees = (total / 100).toFixed(2);
   const activeUpiId = upiId || config.upiId;
-  const upiUri =
+  const upiUri = activeUpiId ?
     `upi://pay?pa=${encodeURIComponent(activeUpiId)}&pn=${encodeURIComponent(config.upiName)}` +
-    `&am=${rupees}&cu=INR`;
+    `&am=${rupees}&cu=INR` : null;
   return { lines: consolidate(items), total, ...charges, itemCount: t.confirmedCount, memberCount: n, perMember, sponsorPays, partySize, blockers, upiUri, ...t };
 }
 

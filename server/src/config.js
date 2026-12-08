@@ -1,3 +1,4 @@
+import { currentTenant } from './tenantContext.js';
 const prod = process.env.NODE_ENV === 'production';
 
 // In production refuse to start with insecure / placeholder settings.
@@ -24,12 +25,12 @@ export const config = {
   port: Number(process.env.PORT || 4100),
   jwtSecret: jwtSecret || 'dev-secret-change-me',
   cookieSecure: process.env.COOKIE_SECURE === 'true',
-  upiId: upiId || 'bartab@upi',
-  upiName: process.env.UPI_NAME || 'Unwind',
-  business: {
-    name: process.env.BUSINESS_NAME || 'Unwind',
+  get upiId() { return currentTenant()?.bar && currentTenant().bar.schemaName !== 'public' ? '' : (upiId || 'bartab@upi'); },
+  get upiName() { return currentTenant()?.bar?.name || process.env.UPI_NAME || 'Unwind'; },
+  get business() { return currentTenant()?.bar && currentTenant().bar.schemaName !== 'public' ? { name: currentTenant().bar.name, address: '', phone: '', gstin: '' } : {
+    name: currentTenant()?.bar?.name || process.env.BUSINESS_NAME || 'Unwind',
     address: process.env.BUSINESS_ADDRESS || '',
     phone: process.env.BUSINESS_PHONE || '',
     gstin: process.env.BUSINESS_GSTIN || '',
-  },
+  }; },
 };

@@ -12,7 +12,10 @@
     "db:backup": "node --env-file=.env scripts/backup.js",
     "db:menu:replace": "node --env-file=.env prisma/seed.js --replace-menu",
     "db:seed:food": "node --env-file=.env prisma/seed-food.js",
-    "db:menu:add": "node --env-file=.env prisma/seed-neighborhood.js"
+    "db:menu:add": "node --env-file=.env prisma/seed-neighborhood.js",
+    "platform:admin": "node --env-file=.env scripts/platform-admin.js",
+    "tenant:schema": "node scripts/tenant-schema.js",
+    "tenant:sync": "node --env-file=.env scripts/tenant-sync.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

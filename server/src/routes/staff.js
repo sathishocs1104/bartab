@@ -1,3 +1,5 @@
+import { currentTenant, tenantId } from '../tenantContext.js';
+import { consumeGrant } from '../services/platformService.js';
 import { bestOffer, offerLabel } from '../services/offerService.js';
 import { createRecovery } from '../services/recoveryService.js';
 import { Router } from 'express';
@@ -30,19 +32,29 @@ function throttle(key) {
   attempts.set(key, hits);
 }
 
+router.post('/staff/platform-access', asyncHandler(async (req, res) => {
+  const { token } = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict().parse(req.body);
+  const { staff, ...delegation } = await consumeGrant(token, currentTenant()?.bar);
+  res.set('Cache-Control', 'no-store');
+  res.cookie('staffDevice', '1', { httpOnly: true, secure: config.cookieSecure, sameSite: 'lax', path: '/', maxAge: 3600000 });
+  res.json({ token: signStaffToken(staff, delegation), staff: { id: staff.id, name: staff.name, role: staff.role } });
+}));
+
 router.post('/staff/login', asyncHandler(async (req, res) => {
-  const { name, pin } = z.object({ name: z.string().trim().min(1).max(40), pin: z.string().regex(/^\d{4}$/) }).strict().parse(req.body);
-  if (process.env.NODE_ENV !== 'test') throttle(`${req.ip}:${name.toLowerCase()}`);
+  const { name, pin } = z.object({ name: z.string().trim().min(1).max(40), pin: z.string().min(4).max(128) }).strict().parse(req.body);
+  if (process.env.NODE_ENV !== 'test') throttle(`${tenantId()}:${req.ip}:${name.toLowerCase()}`);
   const staff = await prisma.staff.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });
   // Same error for unknown name / wrong PIN.
-  if (!staff?.active || !(await bcrypt.compare(pin, staff.pinHash))) throw new HttpError(401, 'Wrong name or PIN');
+  if (!staff?.active || !(await bcrypt.compare(pin, staff.pinHash))) throw new HttpError(401, 'Wrong username or password / PIN');
   res.cookie('staffDevice', '1', { httpOnly: true, secure: config.cookieSecure, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 365, path: '/' });
   res.json({ token: signStaffToken(staff), staff: { id: staff.id, name: staff.name, role: staff.role } });
 }));
 
 // Any staff member can change their own PIN (waiter or manager). Needs the current PIN.
 router.post('/staff/change-pin', requireStaff, asyncHandler(async (req, res) => {
-  const { currentPin, newPin } = z.object({ currentPin: z.string().regex(/^\d{4}$/), newPin: z.string().regex(/^\d{4}$/) }).strict().parse(req.body);
+  const secret = z.string().regex(/^\d{4}$/, 'Enter a 4-digit PIN');
+  // Existing managers can still replace a previously configured password with a PIN.
+  const { currentPin, newPin } = z.object({ currentPin: req.staff.role === 'MANAGER' ? z.string().min(4).max(128) : secret, newPin: secret }).strict().parse(req.body);
   if (process.env.NODE_ENV !== 'test') throttle(`pin:${req.staff.id}`);
   if (newPin === currentPin) throw new HttpError(400, 'New PIN must be different');
   if (['0000', '1111', '1234', '9999', '123456', '000000'].includes(newPin)) throw new HttpError(400, 'Choose a less obvious PIN');

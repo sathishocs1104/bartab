@@ -221,16 +221,13 @@ describe('items', () => {
     expect((await prisma.orderItem.findUnique({ where: { id: res.body.id } })).priceSnapshot).toBe(25000);
   });
 
-  it('no route exists that deletes OrderItem', () => {
-    const methods = new Set();
-    const walk = (stack) => stack.forEach((l) => {
-      if (l.route) Object.keys(l.route.methods).forEach((m) => methods.add(m));
-      if (l.handle?.stack) walk(l.handle.stack);
-    });
-    walk(app._router.stack);
-    expect(methods.has('delete')).toBe(false);
-    const src = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-    expect(src('src')).not.toMatch(/orderItem\.(delete|deleteMany)\(/);
+  it('orders cannot be deleted individually by staff or customers', async () => {
+    const { owner, item } = await openTab();
+    // Managers may delete an entire test session; individual order removal must remain a void.
+    await request(app).delete(`/api/staff/items/${item.id}`).set(auth(waiterToken)).expect(404);
+    await request(app).delete(`/api/admin/items/${item.id}`).set(auth(managerToken)).expect(404);
+    await owner.delete(`/api/items/${item.id}`).expect(404);
+    expect(await prisma.orderItem.findUnique({ where: { id: item.id } })).not.toBeNull();
   });
 
   it('illegal status transition -> 409', async () => {

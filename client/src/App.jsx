@@ -1,3 +1,6 @@
+import { useSite } from './components/SiteContext.jsx';
+import Portal from './pages/platform/Portal.jsx';
+import PlatformAccess from './pages/platform/Access.jsx';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { CustomerProvider } from './components/CustomerContext.jsx';
 import JoinRequestModal from './components/JoinRequestModal.jsx';
@@ -26,6 +29,8 @@ const CustomerLayout = () => <CustomerProvider><Outlet /><JoinRequestModal /></C
 const StaffLayout = () => <StaffProvider><Outlet /></StaffProvider>;
 
 export default function App() {
+  const site = useSite();
+  if (site.platform) return <Portal />;
   return (
     <Routes>
       <Route path="/recover/:token" element={<ScanPage />} />
@@ -38,6 +43,7 @@ export default function App() {
       </Route>
 
       <Route element={<StaffLayout />}>
+        <Route path="/platform-access" element={<PlatformAccess />} />
         <Route path="/staff/login" element={<Login />} />
         <Route element={<RequireStaff><StaffShell /></RequireStaff>}>
           <Route path="/staff" element={<RequireStaff role="WAITER"><Tables /></RequireStaff>} />

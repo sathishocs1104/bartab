@@ -1,3 +1,4 @@
+import { SiteProvider } from './components/SiteContext.jsx';
 import './lib/pwa.js';
 import ViewportLayout from './components/ViewportLayout.jsx';
 import React from 'react';
@@ -14,7 +15,7 @@ import './index.css';
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <ThemeProvider><LangProvider>
-      <ViewportLayout /><App />
+      <ViewportLayout /><SiteProvider><App /></SiteProvider>
     </LangProvider></ThemeProvider>
   </BrowserRouter>,
 );

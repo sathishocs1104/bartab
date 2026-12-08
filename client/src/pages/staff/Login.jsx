@@ -1,3 +1,4 @@
+import { useSite } from '../../components/SiteContext.jsx';
 import UnwindMark from '../../components/UnwindMark.jsx';
 import InstallApp from '../../components/InstallApp.jsx';
 import { ThemeIconToggle } from '../../components/ThemeContext.jsx';
@@ -8,6 +9,7 @@ import { useStaff } from '../../components/StaffContext.jsx';
 import { Aurora } from '../../components/ui.jsx';
 
 export default function Login() {
+  const site = useSite();
   const { staff, login } = useStaff();
   const nav = useNavigate();
   const [name, setName] = useState('');
@@ -73,12 +75,12 @@ export default function Login() {
         <div className="text-center">
           <UnwindMark className="login-brand" />
           <h1 className="mt-4 font-display text-[26px] font-extrabold tracking-tight text-[#141432] dark:text-white sm:text-[32px]">
-            Unwind{' '}
+            {site.name}{' '}
             <span className="bg-gradient-to-r from-[#7C3AED] to-[#5B21B6] bg-clip-text !text-transparent dark:from-violet-300 dark:to-indigo-300">
               Staff
             </span>
           </h1>
-          <p className="mt-1 text-sm text-content/70 sm:text-[15px]">Sign in with your name and PIN</p>
+          <p className="mt-1 text-sm text-content/70 sm:text-[15px]">Sign in with your username and password / PIN</p>
         </div>
 
         <div className="space-y-3">
@@ -112,26 +114,24 @@ export default function Login() {
               </svg>
             </span>
             <input
-              aria-label="PIN"
+              aria-label="Password or PIN"
               required
               enterKeyHint="go"
               className={`h-[48px] w-full rounded-[14px] border-[1.5px] border-[#DDD6F2] bg-white pl-12 pr-12 text-[16px] font-medium text-[#141432] outline-none transition-all placeholder:text-slate-400 focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/20 dark:border-line/20 dark:bg-tint/[0.06] dark:text-white dark:placeholder:text-content/45 ${
-                pin && !showPin ? 'tracking-[0.35em]' : ''
+                pin && !showPin && pin.length <= 4 ? 'tracking-[0.35em]' : ''
               }`}
-              placeholder="Enter 4-digit PIN"
+              placeholder="Password or waiter PIN"
               type={showPin ? 'text' : 'password'}
-              inputMode="numeric"
-              pattern="\d*"
-              maxLength={4}
+              maxLength={128}
               autoComplete="current-password"
               value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={(e) => setPin(e.target.value)}
             />
             <button
               type="button"
               onClick={() => setShowPin((v) => !v)}
               aria-pressed={showPin}
-              aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+              aria-label={showPin ? 'Hide password or PIN' : 'Show password or PIN'}
               className="absolute right-2 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] dark:hover:bg-white/10 dark:hover:text-white"
             >
               {showPin ? (
@@ -158,7 +158,7 @@ export default function Login() {
         {/* Sign In Button */}
         <button
           type="submit"
-          disabled={busy || !name.trim() || pin.length !== 4}
+          disabled={busy || !name.trim() || pin.length < 4}
           className="flex h-[48px] w-full items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#7C3AED] to-[#5B21B6] text-[16px] font-bold text-white shadow-[0_8px_24px_-4px_rgba(124,58,237,0.42)] transition-all duration-[180ms] ease-out hover:from-[#6D28D9] hover:to-[#4C1D95] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none"
         >
           {busy ? (

@@ -233,3 +233,40 @@ enum RoundStatus {
   SENT
   CLAIMED
 }
+
+// PLATFORM MODELS — kept in public; tenant-schema.sql contains only bar models.
+model PlatformAdmin {
+  id String @id @default(cuid())
+  username String @unique
+  passwordHash String
+  active Boolean @default(true)
+  tokenVersion Int @default(0)
+}
+
+model Bar {
+  id String @id @default(cuid())
+  name String
+  slug String @unique
+  hostname String @unique
+  schemaName String @unique
+  logo String @default("")
+  adminName String
+  managerId String
+  enabled Boolean @default(true)
+  accessVersion Int @default(0)
+  createdAt DateTime @default(now())
+  grants BarAccessGrant[]
+}
+
+model BarAccessGrant {
+  id String @id @default(cuid())
+  tokenHash String @unique
+  barId String
+  bar Bar @relation(fields: [barId], references: [id])
+  adminId String
+  adminVersion Int
+  accessVersion Int
+  expiresAt DateTime
+  usedAt DateTime?
+  @@index([expiresAt])
+}
