@@ -86,6 +86,7 @@ function buildReceiptHtml(bill, formatKey) {
       </table>
       <div class="rule"></div>
       <div class="row"><span>Total Qty: ${bill.itemCount}</span><span>Sub Total <b>${((bill.subtotal ?? bill.total) / 100).toFixed(2)}</b></span></div>
+      ${bill.offerDiscount > 0 ? `<div class="row"><span>Offer Discount</span><span>-${(bill.offerDiscount / 100).toFixed(2)}</span></div>` : ''}
       ${bill.discountPercent > 0 ? `<div class="row"><span>Discount</span><span>${bill.discountPercent}% (${(bill.discountAmount / 100).toFixed(2)})</span></div>` : ''}
       ${bill.gstRate > 0 ? `<div class="row"><span>CGST ${bill.gstRate / 2}%</span><span>${(bill.cgst / 100).toFixed(2)}</span></div><div class="row"><span>SGST ${bill.gstRate / 2}%</span><span>${(bill.sgst / 100).toFixed(2)}</span></div>` : ''}
       ${bill.vatRate > 0 ? `<div class="row"><span>VAT ${bill.vatRate}%</span><span>${(bill.vat / 100).toFixed(2)}</span></div>` : ''}
@@ -207,6 +208,12 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
                   {rupees(bill.subtotal ?? bill.total)}
                 </Text>
               </View>
+              {bill.offerDiscount > 0 ? (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: '#047857' }}>Offer Discount</Text>
+                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: '#047857' }}>-{rupees(bill.offerDiscount)}</Text>
+                </View>
+              ) : null}
               {bill.discountPercent > 0 ? (
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: '#334155' }}>Discount ({bill.discountPercent}%)</Text>

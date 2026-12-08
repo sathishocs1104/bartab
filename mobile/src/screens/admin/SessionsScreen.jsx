@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { staffApi } from '../../lib/api';
 import { dateInIndia, layoutLabel, rupees, timeOf } from '../../lib/format';
-import { useLive } from '../../context/StaffContext';
+import { useLive, useStaff } from '../../context/StaffContext';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
@@ -24,6 +24,7 @@ import {
 import StaffShellHeader from '../../components/StaffShellHeader';
 import BillCharges from '../../components/BillCharges';
 import PrintBillSheet from '../../components/PrintBillSheet';
+import UnscannedOrders from '../../components/UnscannedOrders';
 
 const TONE = { OPEN: 'mint', BILLING: 'sky', CLOSED: 'neutral' };
 const FLAG_TEXT = {
@@ -34,6 +35,7 @@ const FLAG_TEXT = {
 export default function SessionsScreen({ navigation, route }) {
   const { theme } = useTheme();
   const r = useResponsive();
+  const { dismissBillAlert } = useStaff();
   const initialSessionId = route.params?.sessionId || '';
 
   const [nextCursor, setNextCursor] = useState(null);
@@ -42,11 +44,17 @@ export default function SessionsScreen({ navigation, route }) {
   const [rows, setRows] = useState(null);
   const [tables, setTables] = useState([]);
   const [waiters, setWaiters] = useState([]);
-  const [fWaiter, setFWaiter] = useState('');
+  const [fWaiter, setFWaiter] = useState(() => route.params?.waiterId || '');
   const [fTable, setFTable] = useState('');
   const [fStatus, setFStatus] = useState('');
-  const [fFrom, setFFrom] = useState(() => (initialSessionId ? '' : dateInIndia()));
-  const [fTo, setFTo] = useState(() => (initialSessionId ? '' : dateInIndia()));
+  const [fFrom, setFFrom] = useState(() => (initialSessionId ? '' : route.params?.from ?? dateInIndia()));
+  const [fTo, setFTo] = useState(() => (initialSessionId ? '' : route.params?.to ?? dateInIndia()));
+
+  useEffect(() => {
+    if (route.params?.waiterId !== undefined) setFWaiter(route.params.waiterId || '');
+    if (route.params?.from !== undefined) setFFrom(route.params.from || '');
+    if (route.params?.to !== undefined) setFTo(route.params.to || '');
+  }, [route.params?.waiterId, route.params?.from, route.params?.to]);
 
   const [detail, setDetail] = useState(null);
   const [verifyBatch, setVerifyBatch] = useState(null);
@@ -153,6 +161,7 @@ export default function SessionsScreen({ navigation, route }) {
     setBusy(true);
     try {
       await staffApi.post(`/admin/sessions/${esc.id}/escaped`, { reason: escReason.trim() });
+      dismissBillAlert(esc.id);
       setEsc(null);
       await load();
     } catch (e) {
@@ -165,6 +174,7 @@ export default function SessionsScreen({ navigation, route }) {
     setBusy(true);
     try {
       await staffApi.post(`/admin/sessions/${paying.id}/close`, { method });
+      dismissBillAlert(paying.id);
       setPaying(null);
       await load();
     } catch (e) {
@@ -177,6 +187,7 @@ export default function SessionsScreen({ navigation, route }) {
     setBusy(true);
     try {
       await staffApi.post(`/admin/sessions/${reset.id}/reset`, { reason });
+      dismissBillAlert(reset.id);
       setReset(null);
       setReason('');
       await load();
@@ -194,7 +205,15 @@ export default function SessionsScreen({ navigation, route }) {
         contentContainerStyle={r.scrollContentStyle()}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >
-        <PageHeader title="Sessions" subtitle="Mark paid to close. Reset force-closes a stuck tab." />
+        <PageHeader
+          title="Sessions"
+          subtitle="Mark paid to close. Reset force-closes a stuck tab."
+          right={
+            initialSessionId ? (
+              <GhostButton small title="← Dashboard" onPress={() => navigation.navigate('Dashboard')} />
+            ) : null
+          }
+        />
 
         <GlassCard style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -237,10 +256,14 @@ export default function SessionsScreen({ navigation, route }) {
           </View>
         </GlassCard>
 
+        {!initialSessionId ? (
+          <UnscannedOrders tableId={fTable} waiterId={fWaiter} status={fStatus} from={fFrom} to={fTo} />
+        ) : null}
+
         {rows?.length === 0 ? (
           <GlassCard style={{ paddingVertical: 28, alignItems: 'center' }}>
             <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>
-              No sessions match these filters.
+              No customer-scanned sessions match these filters.
             </Text>
           </GlassCard>
         ) : null}
@@ -285,7 +308,9 @@ export default function SessionsScreen({ navigation, route }) {
             ) : null}
 
             <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
-              {s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`} · Started {timeOf(s.createdAt)} · {s.members} members
+              {s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`}
+              {s.partySize ? ` · ${s.partySize} guests` : ''}
+              {s.sponsorPays ? ' · sponsor' : ''} · Started {timeOf(s.createdAt)} · {s.members} members
             </Text>
             {s.customerName || s.customerPhone ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
@@ -390,6 +415,31 @@ export default function SessionsScreen({ navigation, route }) {
           <View style={{ gap: 12 }}>
             <PrimaryButton title="Print bill" icon="print-outline" onPress={() => setPrintId(detail.session.id)} />
 
+            {detail.flags?.length > 0 || detail.reports > 0 ? (
+              <View
+                style={{
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: theme.amberBorder,
+                  backgroundColor: theme.amberBg,
+                  padding: 12,
+                  gap: 4,
+                }}
+              >
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.amber }}>Needs a look</Text>
+                {(detail.flags || []).map((f) => (
+                  <Text key={f} style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.content }}>
+                    ⚠ {FLAG_TEXT[f] || f}
+                  </Text>
+                ))}
+                {detail.reports > 0 ? (
+                  <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.content }}>
+                    🚩 {detail.reports} report(s) from customers at this table — see the audit trail for notes.
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
             <View style={{ borderRadius: 14, backgroundColor: theme.surfaceSoft, padding: 12, gap: 4 }}>
               {detail.session.customerName || detail.session.customerPhone ? (
                 <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.content }}>
@@ -398,8 +448,13 @@ export default function SessionsScreen({ navigation, route }) {
                 </Text>
               ) : null}
               <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                Opened {timeOf(detail.session.createdAt)}
+                {detail.session.closedAt ? ` · Closed ${timeOf(detail.session.closedAt)}` : ''}
+              </Text>
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
                 Status: {detail.session.status}
-                {detail.session.paymentMethod ? ` · ${detail.session.paymentMethod.toLowerCase()}` : ''} · {detail.session.members.join(', ') || '—'}
+                {detail.session.paymentMethod ? ` · paid by ${detail.session.paymentMethod.toLowerCase()}` : ''} ·{' '}
+                {detail.session.members.join(', ') || '—'}
               </Text>
             </View>
 
@@ -407,10 +462,11 @@ export default function SessionsScreen({ navigation, route }) {
               {(detail.bill.rounds || []).map((round) => (
                 <View key={round.id || round.name} style={{ gap: 4 }}>
                   <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>{round.name}</Text>
-                  {round.lines.map((line) => (
-                    <View key={`${line.name}-${line.price}`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+                  {round.lines.map((line, lineIdx) => (
+                    <View key={`${line.name}-${line.price}-${line.offer?.id || lineIdx}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted, flex: 1 }}>
                         {line.qty} × {line.name}
+                        {line.offer?.label ? ` · ${line.offer.label}` : ''}
                       </Text>
                       <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.content }}>
                         {rupees(line.amount)}
@@ -431,6 +487,22 @@ export default function SessionsScreen({ navigation, route }) {
                 </Text>
               </View>
             </View>
+
+            {detail.notBilled?.length > 0 ? (
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12.5, color: theme.amber }}>Not on the bill</Text>
+                {detail.notBilled.map((i, k) => (
+                  <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.content, flex: 1 }}>
+                      {i.qty} × {i.name}
+                    </Text>
+                    <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                      {i.status.replace('_', ' ').toLowerCase()}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
 
             <View style={{ gap: 8 }}>
               <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.contentMuted, textTransform: 'uppercase' }}>
@@ -454,9 +526,10 @@ export default function SessionsScreen({ navigation, route }) {
                     ) : null}
                   </View>
                   {b.items.map((i, k) => (
-                    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                       <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted, flex: 1 }}>
-                        {i.qty} × {i.name} · {i.by}
+                        {i.qty} × {i.name}
+                        {i.note ? ` (${i.note})` : ''} · {i.by}
                       </Text>
                       <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.content }}>
                         {i.status.replace('_', ' ').toLowerCase()}
@@ -577,6 +650,7 @@ export default function SessionsScreen({ navigation, route }) {
                 setBusy(true);
                 try {
                   await staffApi.del(`/admin/sessions/${deleting.id}`);
+                  dismissBillAlert(deleting.id);
                   setDeleting(null);
                   await load();
                 } catch (e) {

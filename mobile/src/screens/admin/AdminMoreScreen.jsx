@@ -21,6 +21,7 @@ export default function AdminMoreScreen({ navigation }) {
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap }}>
         <GlassCard style={{ width: r.colWidth(r.twoColOnTablet), gap: 10 }}>
+          <GhostButton title="Offers" icon="pricetags-outline" onPress={() => navigation.navigate('Offers')} />
           <GhostButton title="Waiters & PINs" icon="people-outline" onPress={() => navigation.navigate('ManageWaiters')} />
           <GhostButton title="Disputes" icon="shield-outline" onPress={() => navigation.navigate('Disputes')} />
           <GhostButton title="Menu Categories" icon="layers-outline" onPress={() => navigation.navigate('ManageCategories')} />

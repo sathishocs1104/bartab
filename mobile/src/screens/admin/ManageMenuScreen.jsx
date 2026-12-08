@@ -20,6 +20,7 @@ import {
   AppScrollView,
 } from '../../components/ui';
 import StaffShellHeader from '../../components/StaffShellHeader';
+import MenuWorkbook from '../../components/MenuWorkbook';
 
 const SIZES = ['30 ml', '60 ml', '90 ml', '180 ml', '330 ml', '500 ml', '650 ml', '750 ml bottle', 'Glass', 'Pitcher', 'Bottle', 'Can', 'Plate', 'Half', 'Full'];
 
@@ -40,15 +41,15 @@ export default function ManageMenuScreen({ navigation }) {
   const [typeFilter, setTypeFilter] = useState('');
   const [originFilter, setOriginFilter] = useState('');
 
-  const load = useCallback(() => {
-    return staffApi
-      .get('/admin/menu')
-      .then((r) => {
+  const refreshMenu = useCallback(
+    () =>
+      staffApi.get('/admin/menu').then((r) => {
         setMenu(r.menu || []);
         setCategories(r.categories || []);
-      })
-      .catch((e) => setErr(e.message));
-  }, []);
+      }),
+    []
+  );
+  const load = useCallback(() => refreshMenu().catch((e) => setErr(e.message)), [refreshMenu]);
 
   useLive('menu:update', load);
 
@@ -159,6 +160,8 @@ export default function ManageMenuScreen({ navigation }) {
             </View>
           }
         />
+
+        <MenuWorkbook onImported={refreshMenu} />
 
         <GlassCard style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>

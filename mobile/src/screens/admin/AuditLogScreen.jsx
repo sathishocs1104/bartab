@@ -93,16 +93,45 @@ export default function AuditLogScreen({ navigation, route }) {
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {[
-                    [String(w.itemsAdded), 'items'],
-                    [`${w.rejectRate}%`, 'rejected'],
-                    [rupees(w.billed), 'billed'],
-                    [String(w.voidRequests), 'voids'],
-                    [String(w.escapedTabs), 'escaped'],
-                    [String(w.manualVerifies), 'manual'],
-                  ].map(([val, lbl]) => (
-                    <View key={lbl} style={{ width: '31%', borderRadius: 12, backgroundColor: theme.surfaceSoft, padding: 8, alignItems: 'center' }}>
-                      <Text style={{ fontFamily: FONTS.displayBold, fontSize: 15, color: theme.content }}>{val}</Text>
-                      <Text style={{ fontFamily: FONTS.sans, fontSize: 11, color: theme.contentMuted }}>{lbl}</Text>
+                    [String(w.itemsAdded), 'items', null],
+                    [`${w.rejectRate}%`, 'rejected', w.rejectRate >= 20 ? 'rose' : null],
+                    [rupees(w.billed), 'billed', null],
+                    [String(w.voidRequests), 'voids', null],
+                    [String(w.escapedTabs), 'escaped', w.escapedTabs >= 2 ? 'rose' : null],
+                    [String(w.manualVerifies), 'manual', null],
+                    [String(w.repeatOwnerDevices || 0), 'repeat phones', (w.repeatOwnerDevices || 0) > 0 ? 'amber' : null],
+                    [String(w.fastConfirms || 0), 'instant confirms', (w.fastConfirms || 0) >= 3 ? 'amber' : null],
+                  ].map(([val, lbl, tone]) => (
+                    <View
+                      key={lbl}
+                      style={{
+                        width: '31%',
+                        borderRadius: 12,
+                        backgroundColor:
+                          tone === 'rose' ? theme.roseBg : tone === 'amber' ? theme.amberBg : theme.surfaceSoft,
+                        padding: 8,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: FONTS.displayBold,
+                          fontSize: 15,
+                          color: tone === 'rose' ? theme.rose : tone === 'amber' ? theme.amber : theme.content,
+                        }}
+                      >
+                        {val}
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: FONTS.sans,
+                          fontSize: 11,
+                          color: tone === 'rose' ? theme.rose : tone === 'amber' ? theme.amber : theme.contentMuted,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {lbl}
+                      </Text>
                     </View>
                   ))}
                 </View>
