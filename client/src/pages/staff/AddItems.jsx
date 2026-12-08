@@ -586,15 +586,15 @@ export default function AddItems() {
 
   return (
     <div className="waiter-booking">
-      <section aria-label="Booking details" className="mb-3 rounded-3xl border border-white/80 bg-white/95 p-3 shadow-[0_6px_24px_rgba(20,20,50,0.06)] dark:border-line/10 dark:bg-ink/80 sm:p-3.5">
+      <section aria-label="Booking details" className="booking-summary-card mb-3 rounded-3xl border border-white/80 bg-white/95 p-3 shadow-[0_6px_24px_rgba(20,20,50,0.06)] dark:border-line/10 dark:bg-ink/80 sm:p-3.5">
         <div className="waiter-booking-heading flex flex-wrap items-center gap-2.5 sm:flex-nowrap sm:gap-3">
-          <Link to="/staff" aria-label="Back to tables" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line/10 bg-tint/5 text-lg transition-colors hover:bg-tint/10">←</Link>
+          <Link to="/staff" aria-label="Back to tables" className="booking-back grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line/10 bg-tint/5 text-lg transition-colors hover:bg-tint/10">←</Link>
           {data?.booking.layout?.[0]?.table && (
-            <div className="hidden w-[78px] shrink-0 sm:block">
+            <div className="booking-table-art hidden w-[78px] shrink-0 sm:block">
               <TableIllustration number={data.booking.layout[0].table} seats={4} round ring="mint" />
             </div>
           )}
-          <div className="min-w-0 flex-1">
+          <div className="booking-identity min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {data?.booking.layout?.length === 1 && data.booking.layout[0].seats?.length ? (
                 <>
@@ -643,7 +643,7 @@ export default function AddItems() {
               )}
             </div>
             {(data?.booking.customerName || data?.booking.customerPhone || data?.booking.partySize) && (
-              <div className="mt-2 flex flex-wrap items-center gap-y-1 text-xs font-semibold text-content/80">
+              <div className="booking-contact mt-2 flex flex-wrap items-center gap-y-1 text-xs font-semibold text-content/80">
                 {data.booking.customerName && (
                   <span className="inline-flex items-center gap-1.5 pr-3">
                     <svg className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -672,8 +672,8 @@ export default function AddItems() {
               </div>
             )}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5">
-            {data?.booking.status === 'ACTIVE' && !billing && <button type="button" className="min-h-[44px] rounded-xl border border-line/15 bg-tint/5 px-3 text-xs font-semibold disabled:opacity-50" disabled={!online || busy} onClick={() => setAddSeatsOpen(true)}>＋ Add table / seats</button>}
+          <div className="booking-tools flex shrink-0 flex-wrap items-center gap-2 pt-0.5">
+            {data?.booking.status === 'ACTIVE' && !billing && <button type="button" className="booking-add-seats min-h-[44px] rounded-xl border border-line/15 bg-tint/5 px-3 text-xs font-semibold disabled:opacity-50" disabled={!online || busy} onClick={() => setAddSeatsOpen(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="10" rx="2"/><path d="M5 10H3v8h18v-8h-2M5 18v4m14-4v4M6 13h12v5"/></svg><span>Add Table / Seats</span></button>}
             {data && !tab && !data.sent.length ? (
               <button
                 type="button"
@@ -713,7 +713,7 @@ export default function AddItems() {
 
 
       {tab && (tab.session.status === 'OPEN' || tab.session.status !== 'CLOSED') && (
-        <div className="mb-4 flex items-center justify-center gap-2.5">
+        <div className="booking-bill-actions mb-4 flex items-center justify-center gap-2.5">
           {tab.session.status === 'OPEN' && (
             <button
               type="button"

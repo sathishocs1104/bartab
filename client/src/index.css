@@ -686,3 +686,48 @@ h1 { font-weight: 700; }
 
 .table-session-page > .mt-2 { margin-top: 5px; }
 .table-session-empty { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; padding: 10px; border-top: 1px solid rgb(var(--line-rgb) / .1); color: rgb(var(--content-rgb) / .5); font-size: 12px; }
+
+/* Booking summary: the same lavender surfaces and generous controls as the table dashboard. */
+.waiter-booking .booking-summary-card { border-radius: 28px; padding: 22px; margin-bottom: 18px; box-shadow: 0 14px 36px rgb(76 29 149 / .09); }
+.booking-summary-card .waiter-booking-heading { gap: 18px; flex-wrap: wrap; }
+.booking-summary-card .booking-back { width: 48px; height: 48px; font-size: 26px; box-shadow: 0 4px 10px rgb(76 29 149 / .08); }
+.booking-summary-card .booking-table-art { width: 92px; padding-right: 16px; border-right: 1px solid rgb(var(--line-rgb) / .12); }
+.booking-summary-card .booking-identity { flex: 1 1 300px; }
+.booking-identity h1 { font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -.035em; line-height: 1.2; }
+.booking-identity .booking-contact { margin-top: 12px; font-size: 14px; gap: 8px 0; }
+.booking-contact > span { min-width: 0; max-width: 100%; }
+.booking-contact svg { width: 17px; height: 17px; }
+.booking-summary-card .booking-tools { gap: 10px; min-width: 0; margin-left: 0; padding: 0; }
+.booking-tools .booking-add-seats { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 12px 16px; border-radius: 16px; border-color: rgb(var(--accent-rgb) / .4); background: rgb(var(--accent-rgb) / .06); color: rgb(var(--accent-rgb)); font-size: 14px; font-weight: 750; }
+.booking-tools .booking-add-seats:hover:not(:disabled) { background: rgb(var(--accent-rgb) / .12); }
+.booking-tools > span { padding: 10px 14px; font-size: 13px; white-space: nowrap; }
+.booking-tools button[aria-label="More booking actions"] { width: 48px; height: 48px; border-radius: 16px; }
+.booking-bill-actions { gap: 16px; margin-bottom: 22px; }
+.booking-bill-actions > button:first-child:not([aria-label]) { min-height: 62px; padding: 10px 24px; gap: 14px; font-size: 18px; font-weight: 750; }
+.booking-bill-actions > button:first-child:not([aria-label]) > span:first-child { width: 40px; height: 40px; }
+.booking-bill-actions button[aria-label="Print Bill"] { width: 62px; height: 62px; }
+.booking-bill-actions button[aria-label="Print Bill"] svg { width: 26px; height: 26px; }
+[data-theme="light"] .booking-summary-card { background: rgba(255,255,255,.96); border-color: #fff; }
+[data-theme="light"] .booking-back, [data-theme="light"] .booking-tools button[aria-label="More booking actions"] { background: #faf8ff; border-color: #e8e1fa; color: #17143b; }
+[data-theme="light"] .booking-tools .booking-add-seats { background: #f6f1ff; border-color: #c7adff; color: #351284; box-shadow: 0 4px 10px rgb(76 29 149 / .06); }
+[data-theme="light"] .booking-tools > span { background: #eee5ff; border-color: #ddceff; color: #6d28d9; }
+[data-theme="light"] .booking-bill-actions > button:first-child:not([aria-label]):not(:disabled) { background: #effbf7; border-color: #a4dccb; color: #08613e; box-shadow: 0 8px 22px rgb(76 29 149 / .08); }
+@media (min-width: 1280px) {
+  .booking-summary-card .booking-tools { border-left: 1px solid rgb(var(--line-rgb) / .12); padding-left: 20px; margin-left: auto; }
+}
+@media (min-width: 640px) and (max-width: 1279px) {
+  .booking-summary-card .booking-tools { flex-basis: 100%; justify-content: flex-end; border-top: 1px solid rgb(var(--line-rgb) / .1); padding-top: 14px; }
+}
+@media (max-width: 639px) {
+  .waiter-booking .booking-summary-card { padding: 16px; border-radius: 22px; }
+  .booking-summary-card .waiter-booking-heading { gap: 12px; align-items: flex-start; }
+  .booking-summary-card .booking-back { width: 44px; height: 44px; }
+  .booking-summary-card .booking-identity { flex: 1 1 calc(100% - 56px); }
+  .booking-identity .booking-contact { font-size: 12px; }
+  .booking-summary-card .booking-tools { width: 100%; border-top: 1px solid rgb(var(--line-rgb) / .1); padding-top: 12px; gap: 8px; }
+  .booking-tools .booking-add-seats { flex: 1 1 100%; min-height: 48px; }
+  .booking-tools > span { margin-right: auto; }
+  .booking-bill-actions { gap: 10px; }
+  .booking-bill-actions > button:first-child:not([aria-label]) { min-height: 52px; padding: 8px 16px; font-size: 15px; gap: 10px; }
+  .booking-bill-actions button[aria-label="Print Bill"] { width: 52px; height: 52px; }
+}
