@@ -1,3 +1,4 @@
+import AddSeatsSheet from '../../components/AddSeatsSheet.jsx';
 import { voidReasonsFor } from '../../lib/voidReasons.js';
 import { usePanelMotion } from '../../lib/motion.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ export default function AddItems() {
   const openedVerification = useRef(new Set());
   const verificationInFlight = useRef(false);
   const [verifying, setVerifying] = useState(null); // the batch whose customer code is being scanned
+  const [addSeatsOpen, setAddSeatsOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryPhone, setRecoveryPhone] = useState('');
@@ -45,6 +47,9 @@ export default function AddItems() {
   const [noting, setNoting] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const cancelInFlight = useRef(false);
   const [err, setErr] = useState('');
   const [flash, setFlash] = useState('');
 
@@ -184,7 +189,16 @@ export default function AddItems() {
     await staffApi.post(`/staff/sessions/${id}/close`, { method, expectedTotal: payBill.total });
     setPaying(false); setPaidNote(true); setPrintId(id); // offer the receipt before leaving the screen
   });
-  const cancelBooking = () => { if (window.confirm('Cancel this booking?')) run(async () => { await staffApi.post(`/staff/bookings/${bookingId}/cancel`); nav('/staff'); }); };
+  const cancelBooking = async () => {
+    if (busy || !online || cancelInFlight.current) return;
+    cancelInFlight.current = true;
+    setBusy(true); setCancelError('');
+    try {
+      await staffApi.post(`/staff/bookings/${bookingId}/cancel`);
+      setCancelOpen(false); nav('/staff');
+    } catch (e) { setCancelError(e.message); }
+    finally { cancelInFlight.current = false; setBusy(false); }
+  };
   const submitVoid = () => run(async () => { await staffApi.post(`/staff/items/${voiding.id}/request-void`, { reason: voidReason === 'OTHER' ? text.trim() : voidReason }); setVoiding(null); setText(''); });
   const submitNote = () => run(async () => { await staffApi.post(`/staff/items/${noting.id}/note`, { note: text }); setNoting(null); setText(''); await load(); });
 
@@ -659,11 +673,12 @@ export default function AddItems() {
             )}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5">
+            {data?.booking.status === 'ACTIVE' && !billing && <button type="button" className="min-h-[44px] rounded-xl border border-line/15 bg-tint/5 px-3 text-xs font-semibold disabled:opacity-50" disabled={!online || busy} onClick={() => setAddSeatsOpen(true)}>＋ Add table / seats</button>}
             {data && !tab && !data.sent.length ? (
               <button
                 type="button"
                 disabled={busy || !online}
-                onClick={cancelBooking}
+                onClick={() => { setCancelError(''); setCancelOpen(true); }}
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
               >
                 <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -798,55 +813,10 @@ export default function AddItems() {
         {view === 'order' ? OrderPane : MenuPane}
       </div>
 
-      {view !== 'order' && draftCount > 0 && (
-        <div className="fixed inset-x-3 bottom-[calc(max(.75rem,var(--safe-b))+4.85rem)] z-30 mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-3xl border border-white/90 bg-white/95 px-4 py-2.5 shadow-[0_10px_28px_rgba(20,20,50,0.12)] backdrop-blur-xl dark:border-line/15 dark:bg-ink/95 xl:sticky xl:bottom-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-accent" aria-hidden="true">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-            </span>
-            <span className="text-sm font-bold text-content">{draftCount} {draftCount === 1 ? 'item' : 'items'}</span>
-            <span className="h-5 w-px bg-line/15" aria-hidden="true" />
-            <span className="text-base font-extrabold tabular-nums text-content">{rupees(draftTotal)}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => selectPanel('order')}
-            className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
-          >
-            <span>Place Order</span>
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
-        </div>
-      )}
-
-      {view !== 'order' && draftCount > 0 && (
-        <div className="fixed inset-x-3 bottom-[calc(max(.75rem,var(--safe-b))+4.85rem)] z-30 mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-3xl border border-white/90 bg-white/95 px-4 py-2.5 shadow-[0_10px_28px_rgba(20,20,50,0.12)] backdrop-blur-xl dark:border-line/15 dark:bg-ink/95 xl:sticky xl:bottom-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-accent" aria-hidden="true">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-            </span>
-            <span className="text-sm font-bold text-content">{draftCount} {draftCount === 1 ? 'item' : 'items'}</span>
-            <span className="h-5 w-px bg-line/15" aria-hidden="true" />
-            <span className="text-base font-extrabold tabular-nums text-content">{rupees(draftTotal)}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => selectPanel('order')}
-            className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
-          >
-            <span>Place Order</span>
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
+      {view !== 'order' && draftCount > 0 && readyToVerify.length === 0 && (
+        <div className="waiter-cart-bar fixed inset-x-3 bottom-[calc(max(.75rem,var(--safe-b))+4.85rem)] z-30 mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-3xl border border-white/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xl dark:border-line/15 dark:bg-ink/95 xl:sticky xl:bottom-4">
+          <div className="min-w-0"><p className="text-xs font-bold">{draftCount} {draftCount === 1 ? 'item' : 'items'}</p><p className="whitespace-nowrap text-base font-extrabold tabular-nums">{rupees(draftTotal)}</p></div>
+          <button type="button" onClick={() => selectPanel('order')} className="min-h-[48px] shrink-0 rounded-2xl bg-green-700 px-3 text-base font-bold text-white">Place Order →</button>
         </div>
       )}
 
@@ -870,6 +840,25 @@ export default function AddItems() {
           <span aria-hidden="true" className="text-base leading-none text-[#7C2D12]">›</span>
         </button>
       )}
+
+      <AddSeatsSheet open={addSeatsOpen} onClose={() => setAddSeatsOpen(false)} bookingId={bookingId} online={online} onSaved={load} />
+      <Sheet open={cancelOpen} onClose={() => { if (!cancelInFlight.current) setCancelOpen(false); }} title="Cancel this booking?">
+        <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-200">
+          <div className="mb-3 flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-red-100 dark:bg-red-500/20" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 10 18H2L12 3Z" /><path d="M12 9v4m0 4h.01" /></svg>
+            </span>
+            <p className="font-bold">This will release the selected seats</p>
+          </div>
+          <p className="text-sm leading-relaxed">This booking will be cancelled. You cannot continue adding orders to it. To seat these guests again, start a new booking.</p>
+        </div>
+        {cancelError && <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-300">{cancelError}</p>}
+        {!online && <p role="status" className="mb-4 text-sm text-content/70">Reconnect to cancel this booking.</p>}
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          <button type="button" className="btn-ghost !min-h-[48px]" disabled={busy} onClick={() => setCancelOpen(false)}>Keep booking</button>
+          <button type="button" className="min-h-[48px] rounded-2xl bg-red-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50" disabled={busy || !online} onClick={cancelBooking}>{busy ? 'Cancelling…' : 'Cancel booking'}</button>
+        </div>
+      </Sheet>
 
       <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="More booking actions">
         <div className="space-y-2">

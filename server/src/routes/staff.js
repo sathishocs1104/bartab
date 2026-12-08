@@ -91,6 +91,17 @@ router.post('/staff/tables/:tableId/bookings', ...requireWaiter, asyncHandler(as
   res.status(201).json({ id: booking.id });
 }));
 
+router.post('/staff/bookings/:id/seats', ...requireWaiter, asyncHandler(async (req, res) => {
+  const body = z.object({
+    groups: z.array(z.object({ tableId: z.string().min(1), seats: seatList }).strict()).min(1).max(11),
+    additionalGuests: z.number().int().min(1).max(200),
+  }).strict().parse(req.body);
+  const result = await bookings.addBookingSeats(req.staff, req.params.id, body);
+  if (result.sessionId) await publishSession(result.sessionId);
+  publishStaff();
+  res.json({ ok: true });
+}));
+
 router.post('/staff/bookings/:id/recovery', ...requireWaiter, asyncHandler(async (req, res) => {
   const { customerPhone } = z.object({ customerPhone: phone }).strict().parse(req.body);
   res.json(await createRecovery(req.staff, req.params.id, customerPhone));

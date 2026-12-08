@@ -10,6 +10,26 @@ import { occupiedSeats, freeSeats, pickGuestSeats, normalizeGuestPhone } from '.
 
 const Count = ({ n, label, cls }) => n > 0 && <span className={`chip ${cls}`}>{n} {label}</span>;
 
+function SessionPages({ table, children }) {
+  const rail = useRef(null);
+  const multiple = table.bookings.length > 1;
+  const move = (direction) => {
+    const el = rail.current;
+    const card = el?.firstElementChild;
+    if (card) el.scrollBy({ left: direction * (card.getBoundingClientRect().width + 10), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  };
+  return <section className="table-session-pages" aria-label={`${table.name} sessions`}>
+    <div className="table-session-heading">
+      <span>{table.bookings.length} {multiple ? 'sessions · Swipe to view' : 'session'}</span>
+      {multiple && <div className="flex gap-1">
+        <button type="button" onClick={() => move(-1)} aria-label={`Previous session at ${table.name}`}>‹</button>
+        <button type="button" onClick={() => move(1)} aria-label={`Next session at ${table.name}`}>›</button>
+      </div>}
+    </div>
+    <div ref={rail} className={`table-session-rail ${multiple ? 'has-multiple' : ''}`}>{children}</div>
+  </section>;
+}
+
 export default function Tables() {
   const nav = useNavigate();
   const [tables, setTables] = useState(null);
@@ -137,10 +157,11 @@ export default function Tables() {
                 </div>
               </div>
 
+              {t.bookings.length === 0 && <div className="table-session-empty">No active sessions · Ready for guests</div>}
               {t.bookings.length > 0 && (
-                <div className="mt-3 space-y-2 border-t border-line/10 pt-3">
+                <SessionPages table={t}>
                   {[...t.bookings].sort((a, b) => (b.session?.status === 'BILLING') - (a.session?.status === 'BILLING')).map((b) => (
-                    <Link key={b.id} to={`/staff/booking/${b.id}`} className={`block rounded-2xl p-3 transition active:scale-[.98] ${b.session?.status === 'BILLING' ? 'border border-amber-glow/70 bg-amber-glow/10 animate-pulseGlow' : 'bg-tint/[0.06]'}`}>
+                    <Link key={b.id} to={`/staff/booking/${b.id}`} className={`table-session-page block rounded-2xl p-3 transition active:scale-[.98] ${b.session?.status === 'BILLING' ? 'border border-amber-glow/70 bg-amber-glow/10 animate-pulseGlow' : 'bg-tint/[0.06]'}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0 break-words font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-accent">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
                         <span className="chip border-line/15 text-content/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : 'Not scanned'}</span>
@@ -158,7 +179,7 @@ export default function Tables() {
                       </div>
                     </Link>
                   ))}
-                </div>
+                </SessionPages>
               )}
             </div>
           );

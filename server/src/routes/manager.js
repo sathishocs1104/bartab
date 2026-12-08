@@ -170,6 +170,45 @@ router.delete('/admin/sessions/:id', ...requireManager, asyncHandler(async (req,
   res.json({ ok: true });
 }));
 
+// Orders are visible to managers before a customer creates a session by scanning.
+router.get('/admin/bookings', ...requireManager, asyncHandler(async (req, res) => {
+  const q = z.object({ cursor: z.string().optional(), tableId: z.string().optional(), waiterId: z.string().optional(), status: z.enum(['ACTIVE', 'CLOSED']).optional(), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).parse(req.query);
+  if (q.from && q.to && q.from > q.to) throw new HttpError(400, 'From date must be on or before To date');
+  const where = { session: { is: null }, rounds: { some: { sentAt: { not: null } } } };
+  if (q.tableId) where.OR = [{ tableId: q.tableId }, { extraTables: { array_contains: [{ tableId: q.tableId }] } }];
+  if (q.waiterId) where.createdByStaffId = q.waiterId;
+  if (q.status) where.status = q.status === 'ACTIVE' ? 'ACTIVE' : { in: ['CLOSED', 'CANCELLED'] };
+  if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00+05:30`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00+05:30`).getTime() + 86400000) }) };
+  const page = await prisma.booking.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 101, ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}), include: { table: true, rounds: { orderBy: { createdAt: 'asc' }, include: { items: true } } } });
+  const rows = page.slice(0, 100);
+  const staff = await prisma.staff.findMany({ select: { id: true, name: true } });
+  const names = await tableNames();
+  const logs = rows.length ? await prisma.auditLog.findMany({ where: { action: 'BOOKING_CLOSED_BY_MANAGER', OR: rows.map(b => ({ data: { path: ['bookingId'], equals: b.id } })) }, orderBy: { createdAt: 'desc' } }) : [];
+  res.json({ nextCursor: page.length > 100 ? rows.at(-1).id : null, bookings: rows.map(b => ({
+    id: b.id, table: b.table.name, layout: layoutOf(b, names), customerName: b.customerName, createdAt: b.createdAt, status: b.status,
+    waiter: staff.find(w => w.id === b.createdByStaffId)?.name || 'Staff',
+    closure: logs.find(l => l.data?.bookingId === b.id)?.data || null,
+    rounds: b.rounds.map((r, n) => ({ id: r.id, n: n + 1, status: r.status, sentAt: r.sentAt, items: r.items.map(i => ({ id: i.id, name: i.nameSnapshot, qty: i.qty, status: i.status, note: i.waiterNote, amount: lineAmount(i) })) })),
+  })) });
+}));
+
+router.post('/admin/bookings/:id/close', ...requireManager, asyncHandler(async (req, res) => {
+  const { reason: why } = z.object({ reason }).strict().parse(req.body);
+  await prisma.$transaction(async tx => {
+    const id = req.params.id;
+    // The same lock protects customer scans and waiter edits.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+    const b = await tx.booking.findUnique({ where: { id }, include: { session: true } });
+    if (!b) throw new HttpError(404, 'Booking not found');
+    if (b.session) throw new HttpError(409, 'Customer has started this session. Refresh and open its bill to close it.');
+    if (b.status !== 'ACTIVE') throw new HttpError(409, 'This booking is already closed');
+    await tx.booking.update({ where: { id }, data: { status: 'CLOSED' } });
+    await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'BOOKING_CLOSED_BY_MANAGER', data: { bookingId: id, reason: why, manager: req.staff.name, closedAt: new Date().toISOString() } });
+  });
+  publishStaff();
+  res.json({ ok: true });
+}));
+
 // Bill history: filter by waiter / table / status / India calendar date range.
 router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) => {
   const q = z.object({

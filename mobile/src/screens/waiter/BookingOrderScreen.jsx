@@ -1,3 +1,4 @@
+import AddSeatsSheet from '../../components/AddSeatsSheet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, Animated, Easing, Keyboard, Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -481,6 +482,7 @@ export default function BookingOrderScreen({ navigation, route }) {
   const verificationInFlight = useRef(false);
   const [verifying, setVerifying] = useState(null);
   const [confirmKind, setConfirmKind] = useState(null); // 'cancel' | 'bill'
+  const [addSeatsOpen, setAddSeatsOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryPhone, setRecoveryPhone] = useState('');
@@ -706,6 +708,7 @@ export default function BookingOrderScreen({ navigation, route }) {
     setPaying(false);
     setConfirmKind(null);
     setActionsOpen(false);
+    setAddSeatsOpen(false);
     setRecoveryOpen(false);
     setEscaping(false);
     setRepeating(null);
@@ -720,13 +723,13 @@ export default function BookingOrderScreen({ navigation, route }) {
       setVerifying(null);
       return;
     }
-    if (bookingEnded || !online || verifying || paying || qrToken || actionsOpen || recoveryOpen || escaping || voiding || noting || repeating) return;
+    if (bookingEnded || !online || verifying || paying || qrToken || addSeatsOpen || actionsOpen || recoveryOpen || escaping || voiding || noting || repeating) return;
     const next = readyToVerify.find((round) => !openedVerification.current.has(round.id));
     if (next) {
       openedVerification.current.add(next.id);
       setVerifying(next);
     }
-  }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, actionsOpen, recoveryOpen, escaping, voiding, noting, repeating]);
+  }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, addSeatsOpen, actionsOpen, recoveryOpen, escaping, voiding, noting, repeating]);
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
   const canAdd = online && !billing && !bookingEnded;
   const repeatServing = repeating ? menu.find((item) => item.id === repeating.menuItemId && item.active !== false) : null;
@@ -1221,6 +1224,9 @@ export default function BookingOrderScreen({ navigation, route }) {
             </View>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              {!bookingEnded && data?.booking.status === 'ACTIVE' && !billing ? (
+                <GhostButton small title="Add table / seats" icon="add-circle-outline" disabled={!online || busy} onPress={() => setAddSeatsOpen(true)} />
+              ) : null}
               {!bookingEnded && data && !tab && !data.sent.length ? (
                 <GhostButton small danger title="Cancel booking" disabled={busy || !online} onPress={cancelBooking} />
               ) : !bookingEnded && data?.booking.status === 'ACTIVE' ? (
@@ -2348,6 +2354,7 @@ export default function BookingOrderScreen({ navigation, route }) {
         />
       ) : null}
 
+      <AddSeatsSheet open={addSeatsOpen} onClose={() => setAddSeatsOpen(false)} bookingId={bookingId} online={online} onSaved={load} />
       {/* Sheets */}
       <Sheet open={actionsOpen} onClose={() => setActionsOpen(false)} title="More booking actions">
         <View style={{ gap: 10 }}>

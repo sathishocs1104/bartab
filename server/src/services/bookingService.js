@@ -45,6 +45,45 @@ export function createBooking(staff, tableId, { seats, extraTables = [], partySi
   });
 }
 
+// Extend the existing party; session and orders retain their identities.
+export function addBookingSeats(staff, bookingId, { groups, additionalGuests }) {
+  return prisma.$transaction(async (tx) => {
+    // Match billing's session -> booking lock order.
+    const session = await tx.session.findUnique({ where: { bookingId } });
+    if (session) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.id}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${bookingId}))`;
+    const b = await tx.booking.findUnique({ where: { id: bookingId }, include: { session: true } });
+    if (!b) throw new HttpError(404, 'Booking not found');
+    if (b.status !== 'ACTIVE' || (b.session && b.session.status !== 'OPEN')) throw new HttpError(409, 'Seats can only be added before billing');
+    const ids = groups.map(g => g.tableId);
+    if (new Set(ids).size !== ids.length) throw new HttpError(400, 'Each table can appear only once');
+    const layout = groupsOf(b).map(g => ({ ...g, seats: [...g.seats] }));
+    if (new Set([...layout.map(g => g.tableId), ...ids]).size > 11) throw new HttpError(400, 'A party can use up to 11 tables');
+    for (const id of [...ids].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+    const tables = await tx.table.findMany({ where: { id: { in: ids } } });
+    const occ = await occupancy(tx);
+    let addedSeats = 0;
+    for (const g of groups) {
+      const t = tables.find(t => t.id === g.tableId);
+      if (!t?.active) throw new HttpError(404, 'Table not available');
+      const seats = [...new Set(g.seats)].sort((a, b) => a - b);
+      if (seats.some(n => n < 1 || n > t.seats)) throw new HttpError(400, `${t.name}: invalid seats`);
+      if (seats.some(n => occ.get(t.id)?.has(n))) throw new HttpError(409, `${t.name}: selected seats are already taken. Refresh and choose free seats.`);
+      addedSeats += seats.length;
+      const existing = layout.find(g => g.tableId === t.id);
+      if (existing) existing.seats = [...existing.seats, ...seats].sort((a, b) => a - b);
+      else layout.push({ tableId: t.id, seats });
+    }
+    if (additionalGuests > addedSeats) throw new HttpError(400, 'Select a seat for each additional guest');
+    const partySize = b.partySize === null ? null : b.partySize + additionalGuests;
+    if (partySize > 200) throw new HttpError(400, 'A party can have up to 200 guests');
+    const [first, ...extraTables] = layout;
+    await tx.booking.update({ where: { id: bookingId }, data: { seats: first.seats, extraTables, partySize } });
+    await audit(tx, { sessionId: b.session?.id ?? null, actorType: 'STAFF', actorId: staff.id, action: 'BOOKING_SEATS_ADDED', data: { bookingId, groups, additionalGuests } });
+    return { sessionId: b.session?.id ?? null };
+  });
+}
+
 export function cancelBooking(staff, bookingId) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${bookingId}))`;

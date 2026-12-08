@@ -21,13 +21,10 @@ Bar
 Soft Drinks
 Food
 Tobacco
-FILTER BY CATEGORY
+Filter by Category
 Swipe categories ↔
 Active: Domestic Whisky
-
-LOCAL
-15
-
+LOCAL (15)
 🥃
 Domestic Whisky
 🥃
@@ -58,74 +55,49 @@ Signature Cocktail
 Shooters
 🍹
 Pitcher - Cocktail
-
-IMPORTED
-2
-
+IMPORTED (2)
 🥃
 Imported Brandy
 🍸
 Imported Vodka
-🍸
 Place Order
-🍲
-🍸
+0
+🥃
 Antiquity
 Local
 
+Domestic Whisky
+
 30 ml
-
 ₹249
-
-−
 0
-+
-
 750 ml
-
 ₹4,980
-
-−
 0
-+
-🍸
+🥃
 Royal Challenge
 Local
 
+Domestic Whisky
+
 30 ml
-
 ₹219
-
-−
 0
-+
-
 750 ml
-
 ₹4,380
-
-−
 0
-+
-🍸
+🥃
 Signature
 Local
 
+Domestic Whisky
+
 30 ml
-
 ₹219
-
-−
 0
-+
-
 750 ml
-
 ₹4,380
-
-−
 0
-+
 Collect payment
 Close ✕
 Subtotal
