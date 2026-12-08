@@ -1,7 +1,7 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 
 // Crisp isometric 3D-style table illustrations matching the Waiter Tables view.
-export function TableIllustration({ number = '1', seats = 4, round = true, ring = 'mint' }) {
+export const TableIllustration = memo(function TableIllustration({ number = '1', seats = 4, round = true, ring = 'mint' }) {
   const id = useId().replace(/:/g, '');
   const ringColors = {
     mint: { stroke: '#6ee7b7', glow: 'rgba(110, 231, 183, 0.30)' },
@@ -109,7 +109,7 @@ export function TableIllustration({ number = '1', seats = 4, round = true, ring 
       {frontChairs}
     </svg>
   );
-}
+});
 
 export function HeroCornerArt() {
   return (
