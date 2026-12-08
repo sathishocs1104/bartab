@@ -159,7 +159,7 @@ export default function DashboardScreen({ navigation }) {
 
           {data && valid ? (
             <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
-              {displayDate(data.range.from)} — {displayDate(data.range.to)}
+              {displayDate(data.range.from)} — {displayDate(data.range.to)} · Collections filtered by payment collector; live work by seating/order waiter.
             </Text>
           ) : null}
         </GlassCard>
@@ -242,7 +242,15 @@ export default function DashboardScreen({ navigation }) {
             <GlassCard style={{ gap: 10 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>Payment split</Text>
-                <Pressable onPress={() => navigation.navigate('Sessions')}>
+                <Pressable
+                  onPress={() =>
+                    navigation.navigate('Sessions', {
+                      waiterId: waiter,
+                      from: data?.range?.from || '',
+                      to: data?.range?.to || '',
+                    })
+                  }
+                >
                   <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.sky }}>Session history →</Text>
                 </Pressable>
               </View>
@@ -291,8 +299,18 @@ export default function DashboardScreen({ navigation }) {
                       <Text style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentMuted }}>{m.category}</Text>
                     </View>
                   ))}
+                  {data.stock.count > 8 ? (
+                    <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                      Showing first 8; open Menu for all {data.stock.count} unavailable servings.
+                    </Text>
+                  ) : null}
                 </>
               )}
+              {data.otherCollections > 0 ? (
+                <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                  Manager / unattributed collections: {rupees(data.otherCollections)}. Included in overall sales, not assigned to waiters.
+                </Text>
+              ) : null}
             </GlassCard>
 
             {/* Needs attention */}
@@ -331,6 +349,11 @@ export default function DashboardScreen({ navigation }) {
                   </Pressable>
                 ))
               )}
+              {data.otherCollections > 0 ? (
+                <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                  Manager / unattributed collections: {rupees(data.otherCollections)}. Included in overall sales, not assigned to waiters.
+                </Text>
+              ) : null}
             </GlassCard>
 
             {/* Waiter performance */}
@@ -365,6 +388,11 @@ export default function DashboardScreen({ navigation }) {
                   </View>
                 ))
               )}
+              {data.otherCollections > 0 ? (
+                <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                  Manager / unattributed collections: {rupees(data.otherCollections)}. Included in overall sales, not assigned to waiters.
+                </Text>
+              ) : null}
             </GlassCard>
           </PanelMotionView>
         ) : null}

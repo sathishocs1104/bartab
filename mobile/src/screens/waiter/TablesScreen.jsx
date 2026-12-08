@@ -31,6 +31,86 @@ import { TableIllustration } from '../../components/TableArt';
 const LOUNGE_BG = require('../../../assets/restaurant-lounge.webp');
 const CountChip = ({ n, label, tone }) => (n > 0 ? <Chip label={`${n} ${label}`} tone={tone} /> : null);
 
+function SessionPages({ tableName, count, stepWidth, children }) {
+  const { theme } = useTheme();
+  const railRef = useRef(null);
+  const offsetRef = useRef(0);
+  const multiple = count > 1;
+
+  const move = (direction) => {
+    const next = Math.max(0, offsetRef.current + direction * stepWidth);
+    railRef.current?.scrollTo({ x: next, animated: true });
+  };
+
+  return (
+    <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36, gap: 8 }}>
+        <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.contentMuted }}>
+          {count} {multiple ? 'sessions · Swipe to view' : 'session'}
+        </Text>
+        {multiple ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Pressable
+              unstable_pressDelay={0}
+              accessibilityLabel={`Previous session at ${tableName}`}
+              onPress={() => move(-1)}
+              style={({ pressed }) => ({
+                width: 36,
+                height: 36,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? theme.surfaceSoft : 'transparent',
+              })}
+            >
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 22, lineHeight: 24, color: theme.content }}>‹</Text>
+            </Pressable>
+            <Pressable
+              unstable_pressDelay={0}
+              accessibilityLabel={`Next session at ${tableName}`}
+              onPress={() => move(1)}
+              style={({ pressed }) => ({
+                width: 36,
+                height: 36,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? theme.surfaceSoft : 'transparent',
+              })}
+            >
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 22, lineHeight: 24, color: theme.content }}>›</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      <ScrollView
+        ref={railRef}
+        horizontal={multiple}
+        scrollEnabled={multiple}
+        nestedScrollEnabled={multiple}
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="always"
+        decelerationRate="fast"
+        snapToInterval={multiple ? stepWidth : undefined}
+        snapToAlignment="start"
+        onScroll={(e) => {
+          offsetRef.current = e.nativeEvent.contentOffset.x;
+        }}
+        scrollEventThrottle={16}
+        contentContainerStyle={{
+          flexDirection: multiple ? 'row' : 'column',
+          gap: 10,
+          paddingVertical: 3,
+          paddingRight: multiple ? 48 : 0,
+        }}
+      >
+        {children}
+      </ScrollView>
+    </View>
+  );
+}
+
 export default function TablesScreen({ navigation }) {
   const { theme } = useTheme();
   const r = useResponsive();
@@ -422,102 +502,91 @@ export default function TablesScreen({ navigation }) {
                 </View>
               </View>
 
-              {sortedBookings.length > 0 ? (
-                <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 10 }}>
-                  {multiBookings ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <Ionicons name="swap-horizontal-outline" size={13} color={theme.accent} />
-                        <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.accent }}>
-                          {sortedBookings.length} sessions · swipe horizontally
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  <ScrollView
-                    horizontal={multiBookings}
-                    scrollEnabled={multiBookings}
-                    nestedScrollEnabled={multiBookings}
-                    showsHorizontalScrollIndicator={false}
-                    keyboardShouldPersistTaps="always"
-                    decelerationRate="fast"
-                    snapToInterval={multiBookings ? sessionCardW + 10 : undefined}
-                    snapToAlignment="start"
-                    contentContainerStyle={{
-                      flexDirection: multiBookings ? 'row' : 'column',
-                      gap: 10,
-                      paddingVertical: 3,
-                      paddingRight: multiBookings ? 4 : 0,
-                    }}
-                  >
-                    {sortedBookings.map((b) => {
-                      const isBilling = b.session?.status === 'BILLING';
-                      return (
-                        <PulseGlowView
-                          key={b.id}
-                          active={isBilling}
-                          color={theme.amber}
-                          borderRadius={18}
-                          style={{ width: multiBookings ? sessionCardW : '100%' }}
-                        >
-                          <Pressable
-                            unstable_pressDelay={0}
-                            onPress={() => isWaiter && openBooking(b.id)}
-                            style={({ pressed }) => ({
-                              borderRadius: 18,
-                              padding: 12,
-                              gap: 8,
-                              backgroundColor: isBilling ? theme.amberBg : theme.surfaceSoft,
-                              borderWidth: 1,
-                              borderColor: isBilling ? theme.amberBorder : theme.line,
-                              transform: [{ scale: pressed && isWaiter ? 0.98 : 1 }],
-                            })}
-                          >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                              <Text
-                                numberOfLines={1}
-                                style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content, flex: 1 }}
-                              >
-                                Seat {b.seats.join(', ')}
-                                {b.customerName ? ` · ${b.customerName}` : ''}
-                              </Text>
-                              <Chip
-                                label={b.session ? (isBilling ? 'Bill req' : 'Open') : 'Not scanned'}
-                                icon={b.session ? (isBilling ? 'receipt-outline' : 'ellipse-outline') : undefined}
-                                tone={isBilling ? 'amber' : b.session ? 'mint' : 'neutral'}
-                              />
-                            </View>
-
-                            {b.layout?.length > 1 ? (
-                              <Chip
-                                tone="accent"
-                                icon="people-outline"
-                                label={`${b.partySize ? `Party of ${b.partySize} · ` : ''}${b.layout.map((g) => g.table).join(' + ')}`}
-                              />
-                            ) : null}
-
-                            <BookingTimer startedAt={b.createdAt} />
-
-                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                              <CountChip n={b.draft} label="draft" tone="neutral" />
-                              <CountChip n={b.awaitingScan} label="QR waiting" tone="accent" />
-                              {b.session ? (
-                                <>
-                                  <CountChip n={b.session.counts.PENDING} label="pending" tone="amber" />
-                                  <CountChip n={b.session.counts.DISPUTED} label="disputed" tone="rose" />
-                                  <CountChip n={b.session.counts.VOID_REQUESTED} label="void?" tone="sky" />
-                                  <CountChip n={b.session.counts.CONFIRMED} label="delivered" tone="mint" />
-                                </>
-                              ) : null}
-                            </View>
-                          </Pressable>
-                        </PulseGlowView>
-                      );
-                    })}
-                  </ScrollView>
+              {sortedBookings.length === 0 ? (
+                <View
+                  style={{
+                    minHeight: 44,
+                    marginTop: 2,
+                    borderTopWidth: 1,
+                    borderTopColor: theme.line,
+                    paddingTop: 10,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12, color: theme.contentSubtle, textAlign: 'center' }}>
+                    No active sessions · Ready for guests
+                  </Text>
                 </View>
-              ) : null}
+              ) : (
+                <SessionPages tableName={t.name} count={sortedBookings.length} stepWidth={sessionCardW + 10}>
+                  {sortedBookings.map((b) => {
+                    const isBilling = b.session?.status === 'BILLING';
+                    return (
+                      <PulseGlowView
+                        key={b.id}
+                        active={isBilling}
+                        color={theme.amber}
+                        borderRadius={18}
+                        style={{ width: multiBookings ? sessionCardW : '100%' }}
+                      >
+                        <Pressable
+                          unstable_pressDelay={0}
+                          onPress={() => isWaiter && openBooking(b.id)}
+                          style={({ pressed }) => ({
+                            minHeight: 112,
+                            borderRadius: 18,
+                            padding: 12,
+                            gap: 8,
+                            backgroundColor: isBilling ? theme.amberBg : theme.surfaceSoft,
+                            borderWidth: 1,
+                            borderColor: isBilling ? theme.amberBorder : theme.line,
+                            transform: [{ scale: pressed && isWaiter ? 0.98 : 1 }],
+                          })}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <Text
+                              numberOfLines={1}
+                              style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content, flex: 1 }}
+                            >
+                              Seat {b.seats.join(', ')}
+                              {b.customerName ? ` · ${b.customerName}` : ''}
+                            </Text>
+                            <Chip
+                              label={b.session ? (isBilling ? 'Bill req' : 'Open') : 'Not scanned'}
+                              icon={b.session ? (isBilling ? 'receipt-outline' : 'ellipse-outline') : undefined}
+                              tone={isBilling ? 'amber' : b.session ? 'mint' : 'neutral'}
+                            />
+                          </View>
+
+                          {b.layout?.length > 1 ? (
+                            <Chip
+                              tone="accent"
+                              icon="people-outline"
+                              label={`${b.partySize ? `Party of ${b.partySize} · ` : ''}${b.layout.map((g) => g.table).join(' + ')}`}
+                            />
+                          ) : null}
+
+                          <BookingTimer startedAt={b.createdAt} />
+
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                            <CountChip n={b.draft} label="draft" tone="neutral" />
+                            <CountChip n={b.awaitingScan} label="QR waiting" tone="accent" />
+                            {b.session ? (
+                              <>
+                                <CountChip n={b.session.counts.PENDING} label="pending" tone="amber" />
+                                <CountChip n={b.session.counts.DISPUTED} label="disputed" tone="rose" />
+                                <CountChip n={b.session.counts.VOID_REQUESTED} label="void?" tone="sky" />
+                                <CountChip n={b.session.counts.CONFIRMED} label="delivered" tone="mint" />
+                              </>
+                            ) : null}
+                          </View>
+                        </Pressable>
+                      </PulseGlowView>
+                    );
+                  })}
+                </SessionPages>
+              )}
             </GlassCard>
           );
         })}

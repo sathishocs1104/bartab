@@ -481,7 +481,10 @@ export default function BookingOrderScreen({ navigation, route }) {
   const openedVerification = useRef(new Set());
   const verificationInFlight = useRef(false);
   const [verifying, setVerifying] = useState(null);
-  const [confirmKind, setConfirmKind] = useState(null); // 'cancel' | 'bill'
+  const [confirmKind, setConfirmKind] = useState(null); // 'bill'
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const cancelInFlight = useRef(false);
   const [addSeatsOpen, setAddSeatsOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
@@ -707,6 +710,7 @@ export default function BookingOrderScreen({ navigation, route }) {
     setVerifying(null);
     setPaying(false);
     setConfirmKind(null);
+    setCancelOpen(false);
     setActionsOpen(false);
     setAddSeatsOpen(false);
     setRecoveryOpen(false);
@@ -723,13 +727,13 @@ export default function BookingOrderScreen({ navigation, route }) {
       setVerifying(null);
       return;
     }
-    if (bookingEnded || !online || verifying || paying || qrToken || addSeatsOpen || actionsOpen || recoveryOpen || escaping || voiding || noting || repeating) return;
+    if (bookingEnded || !online || verifying || paying || qrToken || addSeatsOpen || cancelOpen || actionsOpen || recoveryOpen || escaping || voiding || noting || repeating) return;
     const next = readyToVerify.find((round) => !openedVerification.current.has(round.id));
     if (next) {
       openedVerification.current.add(next.id);
       setVerifying(next);
     }
-  }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, addSeatsOpen, actionsOpen, recoveryOpen, escaping, voiding, noting, repeating]);
+  }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, addSeatsOpen, cancelOpen, actionsOpen, recoveryOpen, escaping, voiding, noting, repeating]);
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
   const canAdd = online && !billing && !bookingEnded;
   const repeatServing = repeating ? menu.find((item) => item.id === repeating.menuItemId && item.active !== false) : null;
@@ -853,22 +857,32 @@ export default function BookingOrderScreen({ navigation, route }) {
       setPrintId(id);
     });
 
-  const cancelBooking = () => setConfirmKind('cancel');
+  const cancelBooking = async () => {
+    if (busy || !online || cancelInFlight.current) return;
+    cancelInFlight.current = true;
+    setBusy(true);
+    setCancelError('');
+    try {
+      await staffApi.post(`/staff/bookings/${bookingId}/cancel`);
+      setCancelOpen(false);
+      navigation.goBack();
+    } catch (e) {
+      setCancelError(e.message);
+      if (e?.status === 404) setBookingRemoved(true);
+    } finally {
+      cancelInFlight.current = false;
+      setBusy(false);
+    }
+  };
   const requestBill = () => setConfirmKind('bill');
 
   const submitConfirm = async () => {
     const kind = confirmKind;
-    if (!kind || busy) return;
+    if (kind !== 'bill' || busy || !tab) return;
     await run(async () => {
-      if (kind === 'cancel') {
-        await staffApi.post(`/staff/bookings/${bookingId}/cancel`);
-        setConfirmKind(null);
-        navigation.goBack();
-      } else if (kind === 'bill' && tab) {
-        await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`);
-        setConfirmKind(null);
-        await load();
-      }
+      await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`);
+      setConfirmKind(null);
+      await load();
     });
   };
 
@@ -1228,7 +1242,16 @@ export default function BookingOrderScreen({ navigation, route }) {
                 <GhostButton small title="Add table / seats" icon="add-circle-outline" disabled={!online || busy} onPress={() => setAddSeatsOpen(true)} />
               ) : null}
               {!bookingEnded && data && !tab && !data.sent.length ? (
-                <GhostButton small danger title="Cancel booking" disabled={busy || !online} onPress={cancelBooking} />
+                <GhostButton
+                  small
+                  danger
+                  title="Cancel booking"
+                  disabled={busy || !online}
+                  onPress={() => {
+                    setCancelError('');
+                    setCancelOpen(true);
+                  }}
+                />
               ) : !bookingEnded && data?.booking.status === 'ACTIVE' ? (
                 <View style={{ justifyContent: 'center' }}>
                   <BookingTimer startedAt={data.booking.createdAt} />
@@ -3184,19 +3207,95 @@ export default function BookingOrderScreen({ navigation, route }) {
         </View>
       </Sheet>
 
+      <Sheet
+        open={cancelOpen}
+        onClose={() => {
+          if (!cancelInFlight.current) setCancelOpen(false);
+        }}
+        title="Cancel this booking?"
+      >
+        <View style={{ gap: 14 }}>
+          <View
+            style={{
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: theme.roseBorder,
+              backgroundColor: theme.roseBg,
+              padding: 14,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 999,
+                  backgroundColor: theme.isDark ? 'rgba(244, 63, 94, 0.22)' : '#FFE4E6',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="warning-outline" size={22} color={theme.rose} />
+              </View>
+              <Text style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 15, color: theme.rose }}>
+                This will release the selected seats
+              </Text>
+            </View>
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, lineHeight: 20, color: theme.content }}>
+              This booking will be cancelled. You cannot continue adding orders to it. To seat these guests again, start a new booking.
+            </Text>
+          </View>
+
+          {cancelError ? (
+            <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.rose }}>{cancelError}</Text>
+          ) : null}
+          {!online ? (
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+              Reconnect to cancel this booking.
+            </Text>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <GhostButton
+              style={{ flex: 1 }}
+              title="Keep booking"
+              disabled={busy}
+              onPress={() => setCancelOpen(false)}
+            />
+            <Pressable
+              disabled={busy || !online}
+              unstable_pressDelay={0}
+              onPress={cancelBooking}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 50,
+                borderRadius: 16,
+                backgroundColor: '#DC2626',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 14,
+                opacity: busy || !online ? 0.5 : pressed ? 0.9 : 1,
+                transform: [{ scale: pressed && !busy && online ? 0.98 : 1 }],
+              })}
+            >
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: '#FFFFFF' }}>
+                {busy ? 'Cancelling…' : 'Cancel booking'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Sheet>
+
       <AlertDialog
-        open={!!confirmKind}
+        open={confirmKind === 'bill'}
         onClose={() => setConfirmKind(null)}
-        title={confirmKind === 'cancel' ? 'Cancel booking?' : 'Generate the bill?'}
-        message={
-          confirmKind === 'cancel'
-            ? 'This frees the seats and cancels the booking.'
-            : 'No more items can be added after this.'
-        }
-        icon={confirmKind === 'cancel' ? 'close-circle-outline' : 'receipt-outline'}
-        cancelLabel={confirmKind === 'cancel' ? 'Keep' : 'Not yet'}
-        confirmLabel={confirmKind === 'cancel' ? 'Cancel booking' : 'Generate bill'}
-        danger={confirmKind === 'cancel'}
+        title="Generate the bill?"
+        message="No more items can be added after this."
+        icon="receipt-outline"
+        cancelLabel="Not yet"
+        confirmLabel="Generate bill"
+        danger={false}
         loading={busy}
         onConfirm={submitConfirm}
       />
