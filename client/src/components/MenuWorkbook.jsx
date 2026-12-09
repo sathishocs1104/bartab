@@ -113,15 +113,15 @@ export default function MenuWorkbook({ onImported }) {
     <p className="mt-1 text-xs text-content/65">Type = Bar / Food / Beverages / Tobacco. Subcategory = Rum, Whisky, Starters, etc. Keep exported Item IDs when editing. Maximum 2 MB / 2000 rows.</p>
     <p className="mt-3 text-sm font-medium text-content/80">Sample includes: 30 ml · 60 ml · Bottle · Beer · Food · Soft drinks · Tobacco</p>
     <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:max-w-2xl">
-      <button type="button" className="btn-primary !rounded-xl !text-sm" disabled={!!busy || !online} onClick={() => download(true)}>
+      <button type="button" className="btn !rounded-xl !text-sm bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-[0_6px_16px_-6px_rgba(217,119,6,0.45)] hover:from-amber-600 hover:to-orange-700" disabled={!!busy || !online} onClick={() => download(true)}>
         <svg aria-hidden="true" className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></svg>
         {busy === 'sample' ? 'Preparing sample…' : 'Sample XLSX'}
       </button>
-      <button type="button" className="btn-primary !rounded-xl !text-sm" disabled={!!busy || !online} onClick={() => download(false)}>
+      <button type="button" className="btn !rounded-xl !text-sm bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-[0_6px_16px_-6px_rgba(2,132,199,0.45)] hover:from-sky-600 hover:to-blue-700" disabled={!!busy || !online} onClick={() => download(false)}>
         <svg aria-hidden="true" className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4" /></svg>
         {busy === 'export' ? 'Exporting…' : 'Export menu'}
       </button>
-      <button type="button" className="btn-primary !rounded-xl !text-sm" disabled={!!busy || !online} onClick={() => input.current?.click()}>
+      <button type="button" className="btn !rounded-xl !text-sm bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white shadow-[0_6px_16px_-6px_rgba(21,128,61,0.45)] hover:from-[#15803D] hover:to-[#166534]" disabled={!!busy || !online} onClick={() => input.current?.click()}>
         <svg aria-hidden="true" className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M5 16v4h14v-4" /></svg>
         {busy === 'import' ? 'Importing…' : 'Import XLSX'}
       </button>

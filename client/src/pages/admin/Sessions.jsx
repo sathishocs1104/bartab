@@ -4,7 +4,7 @@ import RoundBill from '../../components/RoundBill.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
-import { layoutLabel, rupees, timeOf } from '../../lib/format.js';
+import { dateOf, layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive } from '../../components/StaffContext.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 import PrintBill from '../../components/PrintBill.jsx';
@@ -12,7 +12,23 @@ import Select from '../../components/Select.jsx';
 
 const today = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 
-const TONE = { OPEN: 'border-mint/40 bg-mint/10 text-mint', BILLING: 'border-sky-glow/50 bg-sky-glow/10 text-sky-glow', CLOSED: 'border-accent/30 bg-accent/10 text-accent', ESCAPED: 'border-rose-glow/40 bg-rose-glow/10 text-rose-glow' };
+const TONE = {
+  OPEN: 'border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300',
+  BILLING: 'border-sky-200 bg-sky-100 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/20 dark:text-sky-300',
+  PAID: 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300',
+  CLOSED: 'border-slate-200 bg-slate-200/80 text-slate-700 dark:border-slate-600/40 dark:bg-slate-700/40 dark:text-slate-300',
+  ESCAPED: 'border-rose-200 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300',
+};
+
+const CARD_TONE = {
+  OPEN: '!border-amber-200 !bg-amber-50/80 dark:!border-amber-500/30 dark:!bg-amber-950/25',
+  BILLING: '!border-sky-200 !bg-sky-50/85 dark:!border-sky-500/30 dark:!bg-sky-950/30',
+  PAID: '!border-emerald-200 !bg-emerald-50/75 dark:!border-emerald-500/30 dark:!bg-emerald-950/30',
+  CLOSED: '!border-slate-200 !bg-slate-50/95 dark:!border-slate-600/30 dark:!bg-slate-900/40',
+  ESCAPED: '!border-rose-200 !bg-rose-50/80 dark:!border-rose-500/30 dark:!bg-rose-950/30',
+};
+
+const sessionKey = (s) => (s.paymentMethod === 'ESCAPED' ? 'ESCAPED' : s.status === 'CLOSED' ? (s.paymentMethod ? 'PAID' : 'CLOSED') : s.status);
 
 const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Round confirmed within seconds' };
 
@@ -77,17 +93,20 @@ export default function Sessions() {
           <Select ariaLabel="Waiter" value={fWaiter} onChange={setFWaiter} options={[{ value: '', label: 'All waiters' }, ...waiters.map((w) => ({ value: w.id, label: w.name + (w.active ? '' : ' (disabled)') }))]} />
           <Select ariaLabel="Table" value={fTable} onChange={setFTable} placeholder="All tables" options={[{ value: '', label: 'All tables' }, ...tables.map((t) => ({ value: t.id, label: t.name }))]} />
           <Select ariaLabel="Status" value={fStatus} onChange={setFStatus} options={[{ value: '', label: 'Any status' }, { value: 'ACTIVE', label: 'Active' }, { value: 'PAID', label: 'Paid' }, { value: 'ESCAPED', label: 'Abscond' }]} />
-          <input className="input !text-base" type="date" aria-label="From" value={fFrom} onChange={(e) => setFFrom(e.target.value)} />
-          <input className="input !text-base" type="date" aria-label="To" value={fTo} onChange={(e) => setFTo(e.target.value)} />
+          <input className="input cursor-pointer !text-base" type="date" aria-label="From" value={fFrom} onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {} }} onChange={(e) => setFFrom(e.target.value)} />
+          <input className="input cursor-pointer !text-base" type="date" aria-label="To" value={fTo} onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {} }} onChange={(e) => setFTo(e.target.value)} />
         </div>
         {!sessionId && <UnscannedOrders tableId={fTable} waiterId={fWaiter} status={fStatus} from={fFrom} to={fTo} />}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {rows?.map((s) => (
-            <div key={s.id} className={`sales-card sales-card--${s.paymentMethod === 'ESCAPED' ? 'abscond' : s.status.toLowerCase()} glass rounded-4xl p-5 animate-rise`}>
+          {rows?.map((s) => {
+            const key = sessionKey(s);
+            const label = key === 'ESCAPED' ? 'Abscond' : key === 'PAID' ? 'Paid' : key === 'CLOSED' ? 'Closed' : key === 'BILLING' ? 'Billing' : 'Active';
+            return (
+            <div key={s.id} className={`glass flex flex-col rounded-4xl p-5 animate-rise ${CARD_TONE[key] || ''}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="text-3xl font-black">{s.table}</div>
                 <div className="flex items-center gap-2">
-                  <span className={`chip ${TONE[s.paymentMethod === 'ESCAPED' ? 'ESCAPED' : s.status]}`}>{s.paymentMethod === 'ESCAPED' ? 'Abscond' : s.status === 'CLOSED' ? (s.paymentMethod ? 'Paid' : 'Closed') : s.status === 'BILLING' ? 'Billing' : 'Active'}</span>
+                  <span className={`chip ${TONE[key]}`}>{label}</span>
                   <button
                     type="button"
                     aria-label={`Delete ${s.table} session`}
@@ -100,31 +119,48 @@ export default function Sessions() {
                 </div>
               </div>
               {(s.flags?.length > 0 || s.reports > 0) && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {s.flags.map((f) => <span key={f} className="chip border-amber-glow/60 bg-amber-glow/15 text-amber-glow">⚠ {FLAG_TEXT[f]}</span>)}
-                  {s.reports > 0 && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">🚩 {s.reports} customer report{s.reports > 1 ? 's' : ''}</span>}
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {s.flags.map((f) => <span key={f} className="chip border-amber-300/80 bg-amber-100/90 text-amber-800 dark:border-amber-glow/50 dark:bg-amber-glow/15 dark:text-amber-glow">⚠ {FLAG_TEXT[f]}</span>)}
+                  {s.reports > 0 && <span className="chip border-rose-300/80 bg-rose-100/90 text-rose-700 dark:border-rose-glow/50 dark:bg-rose-glow/15 dark:text-rose-glow">🚩 {s.reports} customer report{s.reports > 1 ? 's' : ''}</span>}
                 </div>
               )}
               <div className="mt-3 flex items-start justify-between gap-3 text-sm">
-                <div className="min-w-0 flex-1 text-content/70">
-                  <div>{s.layout?.length ? layoutLabel(s.layout) : `${s.table} · Seats ${s.seats.join(', ') || '—'}`}</div>
-                  <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums"><svg aria-label="Time" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{timeOf(s.createdAt)} – {s.closedAt ? timeOf(s.closedAt) : 'Ongoing'}</div>
+                <div className="min-w-0 flex-1 text-content/75">
+                  <div className="font-medium">{s.layout?.length ? layoutLabel(s.layout) : `${s.table} · Seats ${s.seats.join(', ') || '—'}`}</div>
+                  <div className="mt-1.5 flex items-center gap-1.5 text-xs tabular-nums text-content/70"><svg aria-label="Date" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>{dateOf(s.createdAt)}</div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums text-content/65"><svg aria-label="Time" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{timeOf(s.createdAt)} – {s.closedAt ? timeOf(s.closedAt) : 'Ongoing'}</div>
                 </div>
-                {(s.customerName || s.customerPhone) && <div className="min-w-0 max-w-[48%] space-y-1 text-right text-content/80"><div className="break-words">👤 {s.customerName || 'Guest'}</div>{s.customerPhone && <a className="block break-words text-xs tabular-nums" href={`tel:${s.customerPhone}`}>📞 {s.customerPhone}</a>}</div>}
+                {(s.customerName || s.customerPhone) && <div className="min-w-0 max-w-[48%] space-y-1 text-right text-content/85"><div className="break-words font-medium">👤 {s.customerName || 'Guest'}</div>{s.customerPhone && <a className="block break-words text-xs tabular-nums text-content/70" href={`tel:${s.customerPhone}`}>📞 {s.customerPhone}</a>}</div>}
               </div>
-              <div className="mt-3 text-3xl font-extrabold gradient-text">{rupees(s.totals.confirmedTotal)}</div>
-              {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' && <div className="text-sm font-bold text-rose-glow">🚪 Abscond · unpaid {rupees(s.unpaidTotal || 0)}</div>}
-              {s.status === 'CLOSED' && s.paymentMethod && s.paymentMethod !== 'ESCAPED' && <div className="text-sm font-semibold text-mint">Paid {rupees(s.paidTotal)} · {s.paymentMethod.replace('_', ' ').toLowerCase()}</div>}
-              <div className="text-sm text-content/70">{s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}</div>
-              <div className="mt-4 grid gap-2">
+              <div className="mt-3.5 flex items-end justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-content/55">Item subtotal</div>
+                  <div className="text-xl font-bold tracking-tight text-content/85">{rupees(s.totals.confirmedTotal)}</div>
+                </div>
+                {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' && (
+                  <div className="text-right">
+                    <div className="text-xs font-bold text-rose-700 dark:text-rose-glow">🚪 Abscond · unpaid</div>
+                    <div className="text-2xl font-black tracking-tight text-rose-700 dark:text-rose-glow">{rupees(s.unpaidTotal || 0)}</div>
+                  </div>
+                )}
+                {s.status === 'CLOSED' && s.paymentMethod && s.paymentMethod !== 'ESCAPED' && (
+                  <div className="text-right">
+                    <div className="text-xs font-semibold text-emerald-700 dark:text-mint">Paid · {s.paymentMethod.replace('_', ' ')}</div>
+                    <div className="text-2xl font-black tracking-tight text-emerald-700 dark:text-mint">{rupees(s.paidTotal)}</div>
+                  </div>
+                )}
+              </div>
+              <div className="mt-1 text-xs text-content/65">{s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}</div>
+              <div className="mt-auto grid gap-2 pt-4">
                 {s.status === 'BILLING' && <button className="btn-green !min-h-[52px]" disabled={s.unresolved > 0} onClick={() => setPaying(s)}>{s.unresolved ? 'Resolve disputes first' : '✓ Record payment & close'}</button>}
                 {s.status !== 'CLOSED' && <button className="btn-danger !min-h-[52px]" onClick={() => { setEsc(s); setEscReason(''); }}>🚪 Customer abscond</button>}
                 {s.status !== 'CLOSED' && <button className="btn-ghost !min-h-[52px]" onClick={() => { setReset(s); setReason(''); }}>Reset session</button>}
-                <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => openBill(s)}>🧾 View bill</button>
-                <Link className="text-center text-sm text-content/75 underline" to={`/admin/audit?sessionId=${s.id}`}>Audit trail</Link>
+                <button className="btn !min-h-[46px] !rounded-xl border border-slate-200 bg-white/95 !text-sm text-content transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-line/20 dark:bg-tint/10 dark:hover:border-accent/40 dark:hover:bg-accent/15 dark:hover:text-accent" onClick={() => openBill(s)}>🧾 View bill</button>
+                <Link className="text-center text-xs font-semibold text-content/70 underline hover:text-content" to={`/admin/audit?sessionId=${s.id}`}>Audit trail</Link>
               </div>
             </div>
-          ))}
+            );
+          })}
           {rows?.length === 0 && <div className="text-content/75">No sales match these filters.</div>}
         </div>
         {nextCursor && <button className="btn-ghost mt-4" disabled={loadingMore} onClick={() => load(nextCursor)}>{loadingMore ? 'Loading…' : 'Load older sales'}</button>}

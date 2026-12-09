@@ -46,7 +46,7 @@ export default function AuditLog() {
                   <div className={`rounded-xl p-2 ${w.rejectRate >= 20 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.rejectRate}%</div>rejected by customers</div>
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{rupees(w.billed)}</div>billed</div>
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.voidRequests}</div>void requests</div>
-                  <div className={`rounded-xl p-2 ${w.escapedTabs >= 2 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.escapedTabs}</div>escaped tabs</div>
+                  <div className={`rounded-xl p-2 ${w.escapedTabs >= 2 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.escapedTabs}</div>absconded tabs</div>
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.manualVerifies}</div>manual verifies</div>
                   <div className={`rounded-xl p-2 ${w.repeatOwnerDevices > 0 ? 'bg-amber-glow/15 text-amber-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.repeatOwnerDevices}</div>repeat owner phones</div>
                   <div className={`rounded-xl p-2 ${w.fastConfirms >= 3 ? 'bg-amber-glow/15 text-amber-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.fastConfirms}</div>instant confirms</div>
@@ -61,7 +61,7 @@ export default function AuditLog() {
         {logs?.map((l) => (
           <div key={l.id} className="glass flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-3">
             <span className="w-20 shrink-0 text-sm text-content/70">{new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
-            <span className={`chip ${TONE(l.action)}`}>{l.action}</span>
+            <span className={`chip ${TONE(l.action)}`}>{l.action === 'SESSION_ESCAPED' ? 'SESSION_ABSCONDED' : l.action}</span>
             <span className="chip border-line/10 text-content/75">{l.actorType}</span>
             {l.table && <span className="text-sm text-content/75">{l.table}</span>}
             <span className="min-w-0 basis-full text-sm text-content/90 sm:basis-auto">{summary(l)}</span>

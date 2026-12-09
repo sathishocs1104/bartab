@@ -5,6 +5,7 @@ export function rupees(paise) {
 }
 
 export const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export const dateOf = (iso) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export const menuTypeIcon = (type) => ({ BAR: '🍸', FOOD: '🍽️', BEVERAGES: '🥤', TOBACCO: '🚬' }[type] || '🍽️');
 

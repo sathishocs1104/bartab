@@ -78,7 +78,7 @@ export default function StaffShell() {
         </div>
       </Sheet>
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
-      <aside className="staff-bottom-nav fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-[32px] border border-white/80 dark:border-line/10 bg-white/95 dark:bg-ink/95 p-1.5 shadow-[0_10px_30px_rgba(20,20,50,0.10)] backdrop-blur-xl xl:static xl:m-4 xl:flex-col xl:gap-1 xl:rounded-4xl xl:p-4 xl:h-[calc(100vh-2rem)] xl:sticky xl:top-4">
+      <aside className="staff-bottom-nav fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-[32px] border border-white/80 dark:border-line/10 bg-white/95 dark:bg-ink/95 p-1.5 shadow-[0_10px_30px_rgba(20,20,50,0.10)] backdrop-blur-xl xl:static xl:m-4 xl:flex-col xl:gap-1 xl:overflow-y-auto xl:rounded-4xl xl:p-4 xl:h-[calc(100vh-2rem)] xl:sticky xl:top-4">
         <div className="hidden xl:flex items-center gap-3 px-2 pb-6">
           <UnwindMark />
           <div className="min-w-0">
@@ -136,7 +136,18 @@ export default function StaffShell() {
             </div>
           </div>
         </header>
-        <div className="staff-page mx-auto max-w-6xl px-4 pt-5 xl:px-6 xl:pt-8">
+        <div className="mx-auto hidden max-w-6xl items-center justify-end gap-2.5 px-6 pt-4 xl:flex">
+          <button
+            type="button"
+            onClick={logout}
+            aria-label="Logout"
+            title="Logout"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-rose-200 bg-white text-rose-600 shadow-[0_6px_18px_rgba(244,63,94,0.16)] transition hover:scale-105 hover:border-rose-500 hover:bg-rose-500 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-rose-500/35 dark:bg-ink/90 dark:text-rose-400 dark:hover:border-rose-500 dark:hover:bg-rose-500 dark:hover:text-white"
+          >
+            <LogoutSvg className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="staff-page mx-auto max-w-6xl px-4 pt-5 xl:px-6 xl:pt-2">
           <Outlet />
         </div>
       </div>

@@ -51,19 +51,34 @@ export default function ManageTables() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {tables?.map((t) => (
-          <div key={t.id} className={`glass rounded-4xl p-5 animate-rise ${t.active ? '' : 'opacity-50'}`}>
-            <div className="flex items-center justify-between">
-              <div className="text-4xl font-black">{t.name}</div>
-              <span className="chip border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
+          <div key={t.id} className="glass rounded-4xl p-5 animate-rise">
+            <div className="flex items-center justify-between gap-2">
+              <div className={`text-4xl font-black ${t.active ? '' : 'text-content/60'}`}>{t.name}</div>
+              <div className="flex items-center gap-1.5">
+                <span className={`chip ${t.active ? 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300' : 'border-rose-200 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300'}`}>
+                  {t.active ? 'Enabled' : 'Disabled'}
+                </span>
+                <span className="chip border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
+              </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => (
-                <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${t.occupiedSeats.includes(n) ? 'bg-amber-glow/20 text-amber-glow ring-1 ring-amber-glow/50' : 'bg-tint/[0.07] text-content/80'}`}>{n}</span>
+                <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${t.occupiedSeats.includes(n) ? 'bg-amber-glow/20 text-amber-glow ring-1 ring-amber-glow/50' : t.active ? 'bg-tint/[0.07] text-content/80' : 'bg-tint/[0.05] text-content/50'}`}>{n}</span>
               ))}
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => open({ edit: t }, t)}>Edit</button>
-              <button className="btn-ghost !min-h-[48px] !text-base" onClick={() => toggle(t)}>{t.active ? 'Disable' : 'Enable'}</button>
+              <button
+                className="btn !min-h-[48px] border border-slate-200 bg-white/90 !text-base text-content transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-line/20 dark:bg-tint/[0.08] dark:hover:border-accent/40 dark:hover:bg-accent/15 dark:hover:text-accent"
+                onClick={() => open({ edit: t }, t)}
+              >
+                Edit
+              </button>
+              <button
+                className={`btn !min-h-[48px] border !text-base transition ${t.active ? 'border-rose-200 bg-rose-100/80 text-rose-700 hover:border-rose-600 hover:bg-rose-600 hover:text-white dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white' : 'border-emerald-200 bg-emerald-100/85 text-emerald-700 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white'}`}
+                onClick={() => toggle(t)}
+              >
+                {t.active ? 'Disable' : 'Enable'}
+              </button>
             </div>
           </div>
         ))}

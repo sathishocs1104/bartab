@@ -54,7 +54,7 @@ export default function ManageMenu() {
   };
   return <div>
     <PageHeader title="Menu & stock" subtitle="Out of stock stops new orders only. Existing orders keep their original size and price.">
-      <Link className="btn-ghost !w-auto !px-3 !text-sm" to="/admin/categories">Categories</Link>
+      <Link className="btn-ghost !w-auto !px-3 !text-sm hover:!border-accent/40 hover:!bg-accent/10 hover:!text-accent" to="/admin/categories">Categories</Link>
       <button className="btn-primary !w-auto !px-3 !text-sm" disabled={!categories.length} onClick={() => open()}>＋ Item / size</button>
     </PageHeader>
     <MenuWorkbook onImported={refreshMenu} />
@@ -78,8 +78,8 @@ export default function ManageMenu() {
         </div>
         <div className="space-y-2">{g.variants.map((m) => <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-tint/5 p-3">
           <div className="min-w-0 flex-1"><div className="font-semibold">{m.size || 'Standard serving'} · {rupees(m.price)} · Position {m.sortOrder ?? 0}</div>{m.priceNote && <p className="mt-1 text-xs text-amber-glow">{m.priceNote}</p>}<div className={`text-xs ${m.active && availableCategory(m.category) ? 'text-mint' : 'text-content/60'}`}>{!m.active ? 'Out of stock' : !availableCategory(m.category) ? 'Unavailable — category off' : 'In stock'}</div></div>
-          <button className="min-h-[44px] rounded-xl bg-tint/10 px-3" disabled={busy} onClick={() => open(m)}>Edit</button>
-          <button className={`min-h-[44px] rounded-xl px-3 text-sm font-bold ${m.active ? 'bg-rose-glow/15 text-rose-glow' : 'bg-mint/15 text-mint'}`} disabled={busy} onClick={() => run(() => staffApi.patch(`/admin/menu/${m.id}`, { active: !m.active }))}>{m.active ? 'Stock off' : 'Stock on'}</button>
+          <button className="min-h-[44px] rounded-xl bg-tint/10 px-3 font-medium transition hover:bg-accent/15 hover:text-accent" disabled={busy} onClick={() => open(m)}>Edit</button>
+          <button className={`min-h-[44px] rounded-xl px-3 text-sm font-bold transition ${m.active ? 'bg-rose-glow/15 text-rose-glow hover:bg-rose-600 hover:text-white' : 'bg-mint/15 text-mint hover:bg-emerald-600 hover:text-white'}`} disabled={busy} onClick={() => run(() => staffApi.patch(`/admin/menu/${m.id}`, { active: !m.active }))}>{m.active ? 'Stock off' : 'Stock on'}</button>
         </div>)}</div>
       </section>)}
     </div>
