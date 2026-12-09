@@ -1,3 +1,4 @@
+import OwnerQuickGuide from '../../components/OwnerQuickGuide.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { staffApi } from '../../lib/api.js';
 import { rupees } from '../../lib/format.js';
@@ -27,14 +28,17 @@ const DEMAND_TONE = {
   LOW: 'border-amber-glow/40 bg-amber-glow/10 text-amber-glow',
 };
 
+const DEMAND_LABEL = { HIGH: 'Busy', MEDIUM: 'Usual', LOW: 'Quiet' };
+
 const TABS = [
-  ['weekdays', 'Day-by-Day (Mon–Sun)'],
-  ['matrix', 'Bar & Food Trends'],
-  ['festivals', 'Festival Stocking'],
+  ['overview', 'Quick guide'],
+  ['weekdays', 'Daily sales'],
+  ['matrix', 'Drinks & food sales'],
+  ['festivals', 'Festival planning'],
   ['monthly', 'Customers & Waiters'],
-  ['hours', 'Peak Hours & Offers'],
-  ['combos', 'Combos & Stock Health'],
-  ['operations', 'Tables & Leakage'],
+  ['hours', 'Busy hours & offers'],
+  ['combos', 'Food pairs & stock'],
+  ['operations', 'Tables & unpaid bills'],
 ];
 
 const pillBtn = (active) =>
@@ -56,7 +60,7 @@ function BarFill({ value, max, color = 'bg-accent' }) {
 export default function Predictions() {
   const [days, setDays] = useState(90);
   const [month, setMonth] = useState(monthInIndia);
-  const [tab, setTab] = useState('weekdays');
+  const [tab, setTab] = useState('overview');
   const [selectedDay, setSelectedDay] = useState(null);
   const [selectedFestivalId, setSelectedFestivalId] = useState(null);
   const [data, setData] = useState(null);
@@ -100,8 +104,8 @@ export default function Predictions() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sales predictions & stats"
-        subtitle="Weekday demand, bar & food category trends, festival stocking, and monthly customer/waiter insights."
+        title="Understand your bar sales"
+        subtitle="See what is selling, when you are busy, and what to check next."
       >
         <button className="btn-ghost !w-auto !text-sm" disabled={loading} onClick={load}>
           {loading ? 'Updating…' : 'Refresh'}
@@ -140,7 +144,7 @@ export default function Predictions() {
         </div>
         {data && (
           <p className="mt-3 text-sm text-content/65">
-            Analyzed {data.meta.totalConfirmedItems} confirmed order lines ({data.meta.totalQty} units · {rupees(data.meta.totalRevenue)}) over {data.meta.dataSpanDays} active days.
+            {data.meta.totalQty} items sold · {rupees(data.meta.totalRevenue)} in sales · {data.meta.dataSpanDays} days with sales.
           </p>
         )}
       </div>
@@ -153,7 +157,7 @@ export default function Predictions() {
 
       {data && (
         <>
-          {data.highlights.length > 0 && (
+          {tab !== 'overview' && data.highlights.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {data.highlights.map((h) => (
                 <div key={h.kind} className={`${card} animate-rise`}>
@@ -179,7 +183,9 @@ export default function Predictions() {
             ))}
           </div>
 
-          {!data.meta.hasEnoughData && tab !== 'festivals' && tab !== 'monthly' && (
+          {tab === 'overview' && <OwnerQuickGuide data={data} insights={insights} onDetails={setTab} />}
+
+          {!data.meta.hasEnoughData && tab !== 'overview' && tab !== 'festivals' && tab !== 'monthly' && (
             <div className={card}>
               <p className="font-semibold text-amber-glow">No closed paid sales found in the selected {days}-day window yet.</p>
               <p className="mt-1 text-sm text-content/65">
@@ -207,7 +213,7 @@ export default function Predictions() {
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-extrabold">{d.short}</span>
                         <span className={`chip !px-2 !py-0.5 !text-[10px] ${DEMAND_TONE[d.demandLevel]}`}>
-                          {d.demandLevel}
+                          {DEMAND_LABEL[d.demandLevel]}
                         </span>
                       </div>
                       <div className="mt-2 text-lg font-black">{rupees(d.predictedRevenue)}</div>
@@ -223,14 +229,14 @@ export default function Predictions() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-extrabold">
-                      {activeDay.name} forecast · {formatDateDisplay(activeDay.predictedNextDate)}
+                      {activeDay.name}: expected sales · {formatDateDisplay(activeDay.predictedNextDate)}
                     </h2>
                     <p className="text-sm text-content/65">
-                      Based on {activeDay.observedDays} active {activeDay.name}s · Avg {activeDay.avgBills} bills/day · Avg {activeDay.avgQty} items/day
+                      Sales recorded on {activeDay.observedDays} past {activeDay.name}s. Average per day: {activeDay.avgBills} bills and {activeDay.avgQty} items. Future sales may change.
                     </p>
                   </div>
                   <span className={`chip ${DEMAND_TONE[activeDay.demandLevel]}`}>
-                    {activeDay.demandLevel} DEMAND ({activeDay.demandIndex}x weekly avg)
+                    {DEMAND_LABEL[activeDay.demandLevel]} compared with a usual day
                   </span>
                 </div>
 
@@ -318,7 +324,7 @@ export default function Predictions() {
           {tab === 'matrix' && (
             <div className="space-y-5 animate-rise">
               <section className={card}>
-                <h2 className="text-lg font-bold">Bar drink types · Mon to Sun avg daily qty</h2>
+                <h2 className="text-lg font-bold">Drinks sold on each day of the week</h2>
                 <p className="mt-1 text-sm text-content/65">Spot which days Beer, Whiskey, Vodka, Rum, or Cocktails peak.</p>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left text-sm">
@@ -328,8 +334,8 @@ export default function Predictions() {
                         {data.weekdays.map((w) => (
                           <th key={w.short} className="px-2 py-3 text-right">{w.short}</th>
                         ))}
-                        <th className="px-2 py-3 text-right">Peak Day</th>
-                        <th className="px-2 py-3 text-right">Next 7d Est.</th>
+                        <th className="px-2 py-3 text-right">Busiest day</th>
+                        <th className="px-2 py-3 text-right">Next 7 days (estimate)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -362,7 +368,7 @@ export default function Predictions() {
                           <th key={w.short} className="px-2 py-3 text-right">{w.short}</th>
                         ))}
                         <th className="px-2 py-3 text-right">Peak</th>
-                        <th className="px-2 py-3 text-right">7d Forecast</th>
+                        <th className="px-2 py-3 text-right">Next 7 days (estimate)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -410,8 +416,8 @@ export default function Predictions() {
                         {data.weekdays.map((w) => (
                           <th key={w.short} className="px-2 py-3 text-right">{w.short}</th>
                         ))}
-                        <th className="px-2 py-3 text-right">Peak Day</th>
-                        <th className="px-2 py-3 text-right">7d Forecast</th>
+                        <th className="px-2 py-3 text-right">Busiest day</th>
+                        <th className="px-2 py-3 text-right">Next 7 days (estimate)</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -457,13 +463,13 @@ export default function Predictions() {
                   <div>
                     <h2 className="text-xl font-extrabold">{activeFestival.name}</h2>
                     <p className="text-sm text-content/65">
-                      {formatDateDisplay(activeFestival.date)} · {activeFestival.windowDays}-day surge window · Focus: {activeFestival.focus}
+                      {formatDateDisplay(activeFestival.date)} · Planning for {activeFestival.windowDays} days · Focus: {activeFestival.focus}
                     </p>
                   </div>
                   <span className="chip border-amber-glow/40 bg-amber-glow/10 text-amber-glow">
                     {activeFestival.source === 'HISTORICAL'
                       ? 'Based on your past festival sales'
-                      : `Projected (+${activeFestival.expectedSurgePercent}% bar / +${activeFestival.foodSurgePercent}% food)`}
+                      : `Estimate: ${activeFestival.expectedSurgePercent}% more drinks / ${activeFestival.foodSurgePercent}% more food`}
                   </span>
                 </div>
 
@@ -482,7 +488,7 @@ export default function Predictions() {
                           </div>
                           <div className="shrink-0 text-right">
                             <div className="font-extrabold text-sky-glow">{item.recommendedWindowQty} units</div>
-                            <div className="text-[11px] font-semibold text-mint">+{item.upliftPercent}% surge</div>
+                            <div className="text-[11px] font-semibold text-mint">{item.upliftPercent}% above usual</div>
                           </div>
                         </li>
                       ))}
@@ -503,7 +509,7 @@ export default function Predictions() {
                           </div>
                           <div className="shrink-0 text-right">
                             <div className="font-extrabold text-mint">{item.recommendedWindowQty} orders</div>
-                            <div className="text-[11px] font-semibold text-mint">+{item.upliftPercent}% surge</div>
+                            <div className="text-[11px] font-semibold text-mint">{item.upliftPercent}% above usual</div>
                           </div>
                         </li>
                       ))}
@@ -553,8 +559,8 @@ export default function Predictions() {
                         <tr>
                           <th className="py-3 pr-2">Customer</th>
                           <th className="px-2 py-3 text-right">Visits</th>
-                          <th className="px-2 py-3 text-right">Total Spend</th>
-                          <th className="py-3 pl-2 text-right">Avg / Visit</th>
+                          <th className="px-2 py-3 text-right">Total spent</th>
+                          <th className="py-3 pl-2 text-right">Average spend per visit</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -589,7 +595,7 @@ export default function Predictions() {
                         <tr>
                           <th className="py-3 pr-2">Customer</th>
                           <th className="px-2 py-3 text-right">Visits</th>
-                          <th className="py-3 pl-2 text-right">Total Spend</th>
+                          <th className="py-3 pl-2 text-right">Total spent</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -614,7 +620,7 @@ export default function Predictions() {
               </div>
 
               <section className={card}>
-                <h2 className="text-lg font-bold">Waiter customer attendance ({formatMonthDisplay(monthly.month)})</h2>
+                <h2 className="text-lg font-bold">Customers served by each waiter ({formatMonthDisplay(monthly.month)})</h2>
                 <p className="mt-1 text-sm text-content/65">Which waiter attended the most customers (based on party headcount & sessions served).</p>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[520px] text-left text-sm">
@@ -624,7 +630,7 @@ export default function Predictions() {
                         <th className="px-2 py-3 text-right">Customers Attended</th>
                         <th className="px-2 py-3 text-right">Tables Seated</th>
                         <th className="px-2 py-3 text-right">Sessions Served</th>
-                        <th className="px-2 py-3 text-right">Bills Revenue</th>
+                        <th className="px-2 py-3 text-right">Bill sales</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -652,7 +658,7 @@ export default function Predictions() {
               {insights?.retention && (
                 <div className="grid gap-5 lg:grid-cols-2">
                   <section className={card}>
-                    <h2 className="text-lg font-bold">At-risk regulars (inactive 30+ days)</h2>
+                    <h2 className="text-lg font-bold">Regular customers absent for 30+ days</h2>
                     <p className="mt-1 text-sm text-content/65">Repeat guests from the last {insights.lookbackDays} days who haven&apos;t visited recently.</p>
                     <div className="mt-4 overflow-x-auto">
                       <table className="w-full text-left text-sm">
@@ -660,7 +666,7 @@ export default function Predictions() {
                           <tr>
                             <th className="py-3 pr-2">Guest</th>
                             <th className="px-2 py-3 text-right">Past Visits</th>
-                            <th className="px-2 py-3 text-right">Total Spend</th>
+                            <th className="px-2 py-3 text-right">Total spent</th>
                             <th className="py-3 pl-2 text-right">Last Seen</th>
                           </tr>
                         </thead>
@@ -680,7 +686,7 @@ export default function Predictions() {
                             </tr>
                           ))}
                           {!insights.retention.atRiskRegulars.length && (
-                            <tr><td colSpan={4} className="py-4 text-center text-content/60">No lapsed regulars detected.</td></tr>
+                            <tr><td colSpan={4} className="py-4 text-center text-content/60">No regular customers absent for 30+ days found.</td></tr>
                           )}
                         </tbody>
                       </table>
@@ -697,7 +703,7 @@ export default function Predictions() {
                             <th className="py-3 pr-2">Host</th>
                             <th className="px-2 py-3 text-right">Avg Group</th>
                             <th className="px-2 py-3 text-right">Visits</th>
-                            <th className="py-3 pl-2 text-right">Total Spend</th>
+                            <th className="py-3 pl-2 text-right">Total spent</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -742,7 +748,7 @@ export default function Predictions() {
                   <p className="mt-2 text-xs text-content/60">Slowest afternoon/evening slots (14:00–21:00)</p>
                 </div>
                 <div className={card}>
-                  <p className="text-sm font-semibold text-content/70">Offer net revenue</p>
+                  <p className="text-sm font-semibold text-content/70">Sales after offer discounts</p>
                   <div className="mt-2 text-3xl font-black text-mint">{rupees(insights.offerRoi.totalOfferRevenue)}</div>
                   <p className="mt-2 text-xs text-content/60">Sales generated on discounted lines</p>
                 </div>
@@ -793,18 +799,18 @@ export default function Predictions() {
               </section>
 
               <section className={card}>
-                <h2 className="text-lg font-bold">Offer & Happy Hour ROI</h2>
-                <p className="mt-1 text-sm text-content/65">Compares discount given against net revenue earned per configured offer.</p>
+                <h2 className="text-lg font-bold">Sales from offers</h2>
+                <p className="mt-1 text-sm text-content/65">See sales after discounts for each offer. These amounts are sales, not profit; item costs are not included.</p>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[540px] text-left text-sm">
                     <thead className="border-b border-line/15 text-content/60">
                       <tr>
                         <th className="px-2 py-3">Offer</th>
                         <th className="px-2 py-3">Type</th>
-                        <th className="px-2 py-3 text-right">Units Sold</th>
+                        <th className="px-2 py-3 text-right">Items sold</th>
                         <th className="px-2 py-3 text-right">Discount Given</th>
-                        <th className="px-2 py-3 text-right">Net Revenue</th>
-                        <th className="px-2 py-3 text-right">Return / ₹1 Disc.</th>
+                        <th className="px-2 py-3 text-right">Sales after discount</th>
+                        <th className="px-2 py-3 text-right">Sales per ₹1 discount</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -835,7 +841,7 @@ export default function Predictions() {
               <div className="grid gap-5 lg:grid-cols-2">
                 <section className={card}>
                   <h2 className="text-lg font-bold">Top Drink + Food combos</h2>
-                  <p className="mt-1 text-sm text-content/65">Items most frequently ordered together in the same session. Great for waiter upsells.</p>
+                  <p className="mt-1 text-sm text-content/65">Customers often order these drinks and food together. Waiters can suggest the food when a guest orders the drink.</p>
                   <ul className="mt-4 space-y-2 text-sm">
                     {insights.combos.map((c, idx) => (
                       <li key={`${c.drinkId}-${c.foodId}`} className="flex items-center justify-between gap-3 rounded-2xl bg-tint/5 px-3.5 py-2.5">
@@ -845,9 +851,9 @@ export default function Predictions() {
                           <span className="mx-1.5 text-content/50">+</span>
                           <span className="font-semibold text-mint">{c.foodName}</span>
                         </div>
-                        <div className="shrink-0 text-right">
+                        <div className="max-w-[45%] shrink-0 text-right">
                           <div className="font-bold">{c.count}×</div>
-                          <div className="text-[11px] text-content/60">{c.confidencePercent}% attach</div>
+                          <div className="text-xs text-content/70">Food included in {c.confidencePercent}% of visits with this drink</div>
                         </div>
                       </li>
                     ))}
@@ -857,14 +863,14 @@ export default function Predictions() {
 
                 <section className={card}>
                   <h2 className="text-lg font-bold">Weekend stock prep list (Fri–Sun)</h2>
-                  <p className="mt-1 text-sm text-content/65">Fastest-moving items with estimated weekend & weekly stock needed.</p>
+                  <p className="mt-1 text-sm text-content/65">Expected sales in menu servings, using each item’s listed size. Check stock already available before buying more.</p>
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="border-b border-line/15 text-content/60">
                         <tr>
                           <th className="py-2.5 pr-2">Item</th>
-                          <th className="px-2 py-2.5 text-right">Fri–Sun Est.</th>
-                          <th className="py-2.5 pl-2 text-right">7d Est.</th>
+                          <th className="px-2 py-2.5 text-right">Fri–Sun (estimate)</th>
+                          <th className="py-2.5 pl-2 text-right">7 days (estimate)</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -879,7 +885,7 @@ export default function Predictions() {
                           </tr>
                         ))}
                         {!insights.menuHealth.weekendPrepList.length && (
-                          <tr><td colSpan={3} className="py-4 text-center text-content/60">No velocity data yet.</td></tr>
+                          <tr><td colSpan={3} className="py-4 text-center text-content/60">Record paid sales to see suggested quantities.</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -889,7 +895,7 @@ export default function Predictions() {
 
               {insights.menuHealth.unavailableTopSellers.length > 0 && (
                 <section className={card}>
-                  <h2 className="text-lg font-bold text-amber-glow">Urgent restock: popular items currently unavailable</h2>
+                  <h2 className="text-lg font-bold text-amber-glow">Check these popular items: marked unavailable</h2>
                   <p className="mt-1 text-sm text-content/65">These items had strong sales but are currently marked unavailable on the menu.</p>
                   <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {insights.menuHealth.unavailableTopSellers.map((m) => (
@@ -906,8 +912,8 @@ export default function Predictions() {
               )}
 
               <section className={card}>
-                <h2 className="text-lg font-bold">Dead stock & slow-moving menu (0–2 orders)</h2>
-                <p className="mt-1 text-sm text-content/65">Active items with minimal sales in the last {insights.lookbackDays} days — consider discounting or trimming.</p>
+                <h2 className="text-lg font-bold">Items selling slowly (0–2 sold)</h2>
+                <p className="mt-1 text-sm text-content/65">These available items sold little in the last {insights.lookbackDays} days. Check demand and existing stock before ordering more.</p>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[500px] text-left text-sm">
                     <thead className="border-b border-line/15 text-content/60">
@@ -915,7 +921,7 @@ export default function Predictions() {
                         <th className="px-2 py-2.5">Item</th>
                         <th className="px-2 py-2.5">Category</th>
                         <th className="px-2 py-2.5 text-right">Menu Price</th>
-                        <th className="px-2 py-2.5 text-right">Qty Sold</th>
+                        <th className="px-2 py-2.5 text-right">Items sold</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -928,7 +934,7 @@ export default function Predictions() {
                         </tr>
                       ))}
                       {!insights.menuHealth.slowMovers.length && (
-                        <tr><td colSpan={4} className="py-4 text-center text-mint">All active menu items are selling well.</td></tr>
+                        <tr><td colSpan={4} className="py-4 text-center text-mint">No slow-selling items found in this report.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -941,24 +947,24 @@ export default function Predictions() {
             <div className="space-y-5 animate-rise">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className={card}>
-                  <p className="text-sm font-semibold text-content/70">Voided items</p>
+                  <p className="text-sm font-semibold text-content/70">Cancelled items</p>
                   <div className="mt-2 text-3xl font-black text-amber-glow">{insights.leakage.voidedQty}</div>
                   <p className="mt-2 text-xs text-content/60">Value: {rupees(insights.leakage.voidedValue)}</p>
                 </div>
                 <div className={card}>
-                  <p className="text-sm font-semibold text-content/70">Disputed items</p>
+                  <p className="text-sm font-semibold text-content/70">Items questioned by customers</p>
                   <div className="mt-2 text-3xl font-black text-rose-glow">{insights.leakage.disputedQty}</div>
                   <p className="mt-2 text-xs text-content/60">Value: {rupees(insights.leakage.disputedValue)}</p>
                 </div>
                 <div className={card}>
-                  <p className="text-sm font-semibold text-content/70">Escaped / unpaid tabs</p>
+                  <p className="text-sm font-semibold text-content/70">Left without paying</p>
                   <div className="mt-2 text-3xl font-black text-rose-glow">{insights.leakage.escapedCount}</div>
                   <p className="mt-2 text-xs text-content/60">
                     Unpaid: {rupees(insights.leakage.escapedValue)}{insights.leakage.peakEscapeHour ? ` · Peak: ${insights.leakage.peakEscapeHour}` : ''}
                   </p>
                 </div>
                 <div className={card}>
-                  <p className="text-sm font-semibold text-content/70">Avg bill-to-pay time</p>
+                  <p className="text-sm font-semibold text-content/70">Usual time to pay</p>
                   <div className="mt-2 text-3xl font-black">
                     {insights.leakage.avgBillingWaitMinutes !== null ? `${insights.leakage.avgBillingWaitMinutes}m` : '—'}
                   </div>
@@ -967,8 +973,8 @@ export default function Predictions() {
               </div>
 
               <section className={card}>
-                <h2 className="text-lg font-bold">Table turnover & seat utilization</h2>
-                <p className="mt-1 text-sm text-content/65">Average stay duration, bill value, and revenue per seat across tables.</p>
+                <h2 className="text-lg font-bold">How your tables are used</h2>
+                <p className="mt-1 text-sm text-content/65">See how long guests stay and how much they spend at each table.</p>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[540px] text-left text-sm">
                     <thead className="border-b border-line/15 text-content/60">
@@ -976,10 +982,10 @@ export default function Predictions() {
                         <th className="px-2 py-3">Table</th>
                         <th className="px-2 py-3 text-right">Seats</th>
                         <th className="px-2 py-3 text-right">Sessions</th>
-                        <th className="px-2 py-3 text-right">Avg Stay</th>
-                        <th className="px-2 py-3 text-right">Avg Bill</th>
-                        <th className="px-2 py-3 text-right">Rev / Seat</th>
-                        <th className="px-2 py-3 text-right">Total Revenue</th>
+                        <th className="px-2 py-3 text-right">Average stay</th>
+                        <th className="px-2 py-3 text-right">Average bill</th>
+                        <th className="px-2 py-3 text-right">Sales per seat</th>
+                        <th className="px-2 py-3 text-right">Total sales</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1004,7 +1010,7 @@ export default function Predictions() {
 
               <div className="grid gap-5 lg:grid-cols-2">
                 <section className={card}>
-                  <h2 className="text-lg font-bold">Most voided items</h2>
+                  <h2 className="text-lg font-bold">Most cancelled items</h2>
                   <ul className="mt-3 space-y-2 text-sm">
                     {insights.leakage.topVoidedItems.map((v) => (
                       <li key={v.name} className="flex justify-between rounded-xl bg-tint/5 px-3 py-2">
@@ -1016,7 +1022,7 @@ export default function Predictions() {
                   </ul>
                 </section>
                 <section className={card}>
-                  <h2 className="text-lg font-bold">Most disputed items</h2>
+                  <h2 className="text-lg font-bold">Items customers questioned most</h2>
                   <ul className="mt-3 space-y-2 text-sm">
                     {insights.leakage.topDisputedItems.map((d) => (
                       <li key={d.name} className="flex justify-between rounded-xl bg-tint/5 px-3 py-2">
