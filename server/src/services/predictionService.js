@@ -806,6 +806,7 @@ export async function buildPredictions(query = {}, now = new Date()) {
         discountSnapshot: true,
         qty: true,
         typeSnapshot: true,
+        status: true,
         createdAt: true,
       },
     }),
