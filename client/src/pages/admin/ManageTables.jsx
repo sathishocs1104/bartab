@@ -55,15 +55,13 @@ export default function ManageTables() {
             key={t.id}
             className={`glass flex flex-col rounded-3xl p-4 animate-rise ${t.active ? '' : '!border-slate-200 !bg-slate-100/95 dark:!border-slate-700/50 dark:!bg-slate-800/60'}`}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className={`min-w-0 break-words text-2xl font-black leading-tight ${t.active ? '' : 'text-content/60'}`}>{t.name}</div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span className={`chip whitespace-nowrap ${t.active ? 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300' : 'border-slate-300 bg-slate-200/80 text-slate-600 dark:border-slate-600/40 dark:bg-slate-700/60 dark:text-slate-300'}`}>
-                  {t.active ? 'Enabled' : 'Disabled'}
-                </span>
-                <span className="chip whitespace-nowrap border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className={`chip whitespace-nowrap ${t.active ? 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300' : 'border-slate-300 bg-slate-200/80 text-slate-600 dark:border-slate-600/40 dark:bg-slate-700/60 dark:text-slate-300'}`}>
+                {t.active ? 'Enabled' : 'Disabled'}
+              </span>
+              <span className="chip whitespace-nowrap border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
             </div>
+            <div className={`mt-2.5 truncate text-2xl font-black leading-tight ${t.active ? '' : 'text-content/60'}`} title={t.name}>{t.name}</div>
             <div className="mt-3.5 flex flex-wrap gap-1.5">
               {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => (
                 <span key={n} className={`grid h-9 w-9 place-items-center rounded-xl text-xs font-bold ${t.occupiedSeats.includes(n) ? 'bg-amber-glow/20 text-amber-glow ring-1 ring-amber-glow/50' : t.active ? 'bg-tint/[0.07] text-content/80' : 'bg-white/80 text-content/50 dark:bg-tint/[0.05]'}`}>{n}</span>
