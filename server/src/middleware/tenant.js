@@ -7,7 +7,7 @@ export const baseHost = () => (process.env.BAR_BASE_DOMAIN || 'bareasy.oclocksof
 export const legacyHost = () => (process.env.LEGACY_BAR_HOST || baseHost()).toLowerCase();
 export const hostOf = value => { try { return new URL(`http://${value}`).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch { return ''; } };
 export async function resolveHost(host) {
-  if (host === platformHost()) return { platform: true };
+  if (host === platformHost() || (process.env.NODE_ENV !== 'production' && host === 'platform.localhost')) return { platform: true };
   const bar = await platformDb.bar.findUnique({ where: { hostname: host }, select: { id: true, name: true, schemaName: true, enabled: true, accessVersion: true, hostname: true } });
   if (bar) {
     if (!bar.enabled) throw new HttpError(403, 'This bar is disabled. Contact the platform administrator.');

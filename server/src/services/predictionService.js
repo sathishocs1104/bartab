@@ -584,7 +584,7 @@ export function analyzeSalesHistory({
     if (nextFest) {
       highlights.push({
         kind: 'FESTIVAL',
-        title: `Next festival: ${nextFest.name} (${nextFest.daysUntil >= 0 ? `in ${nextFest.daysUntil} days` : nextFest.date})`,
+        title: `Next festival: ${nextFest.name} (${nextFest.daysUntil >= 0 ? `in ${nextFest.daysUntil} days` : nextFest.date.split('-').reverse().join('/')})`,
         detail: `Expected +${nextFest.expectedSurgePercent}% bar surge · Focus: ${nextFest.focus}.`,
       });
     }

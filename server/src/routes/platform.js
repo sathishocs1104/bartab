@@ -164,7 +164,8 @@ router.post('/bars/:id/access', asyncHandler(async (req, res) => {
   const token = crypto.randomBytes(32).toString('base64url');
   await platformDb.barAccessGrant.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   await platformDb.barAccessGrant.create({ data: { tokenHash: hashToken(token), barId: bar.id, adminId: req.platformAdmin.id, adminVersion: req.platformAdmin.tokenVersion, accessVersion: bar.accessVersion, expiresAt: new Date(Date.now() + 60000) } });
-  const origin = !config.prod && process.env.BAR_DEV_PORT ? `http://${bar.hostname}:${Number(process.env.BAR_DEV_PORT)}` : `https://${bar.hostname}`;
+  const devPort = process.env.BAR_DEV_PORT || ((bar.hostname === 'localhost' || bar.hostname.endsWith('.localhost')) ? 5173 : '');
+  const origin = !config.prod && devPort ? `http://${bar.hostname}:${Number(devPort)}` : `https://${bar.hostname}`;
   res.json({ url: `${origin}/platform-access#${token}` });
 }));
 

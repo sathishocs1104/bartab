@@ -21,6 +21,7 @@ import { lockMenu, listCategories, requireCategory, checkDuplicate, sortMenu } f
 
 import { buildDashboard } from '../services/dashboardService.js';
 import { buildPredictions } from '../services/predictionService.js';
+import { buildBusinessInsights } from '../services/businessInsightsService.js';
 
 const router = Router();
 router.get('/admin/offers', ...requireManager, asyncHandler(async (_req, res) => {
@@ -67,6 +68,13 @@ router.get('/admin/predictions', ...requireManager, asyncHandler(async (req, res
     month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   }).parse(req.query);
   res.json(await buildPredictions(query));
+}));
+
+router.get('/admin/insights', ...requireManager, asyncHandler(async (req, res) => {
+  const query = z.object({
+    days: z.coerce.number().int().min(7).max(365).default(90),
+  }).parse(req.query);
+  res.json(await buildBusinessInsights(query));
 }));
 
 const waiterName = z.string().trim().min(1).max(40);

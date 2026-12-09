@@ -2,10 +2,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { staffApi } from '../../lib/api.js';
 import { rupees } from '../../lib/format.js';
 import { ErrorToast, PageHeader } from '../../components/ui.jsx';
+import Select from '../../components/Select.jsx';
 
 const card = 'glass rounded-3xl p-5';
 const monthInIndia = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(new Date());
+
+const formatMonthDisplay = (ym) => (/^\d{4}-\d{2}$/.test(ym || '') ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : ym);
+const formatDateDisplay = (ymd) => (/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}` : ymd);
+
+const recentMonthOptions = () => {
+  const [y, m] = monthInIndia().split('-').map(Number);
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    const value = d.toISOString().slice(0, 7);
+    const label = formatMonthDisplay(value);
+    return { value, label };
+  });
+};
 
 const DEMAND_TONE = {
   HIGH: 'border-mint/40 bg-mint/10 text-mint',
@@ -17,7 +31,10 @@ const TABS = [
   ['weekdays', 'Day-by-Day (Mon–Sun)'],
   ['matrix', 'Bar & Food Trends'],
   ['festivals', 'Festival Stocking'],
-  ['monthly', 'Monthly Customers & Waiters'],
+  ['monthly', 'Customers & Waiters'],
+  ['hours', 'Peak Hours & Offers'],
+  ['combos', 'Combos & Stock Health'],
+  ['operations', 'Tables & Leakage'],
 ];
 
 const pillBtn = (active) =>
@@ -43,6 +60,8 @@ export default function Predictions() {
   const [selectedDay, setSelectedDay] = useState(null);
   const [selectedFestivalId, setSelectedFestivalId] = useState(null);
   const [data, setData] = useState(null);
+  const [insights, setInsights] = useState(null);
+  const [selectedHour, setSelectedHour] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const reqRef = useRef(0);
@@ -52,9 +71,13 @@ export default function Predictions() {
     setLoading(true);
     try {
       const qs = new URLSearchParams({ days: String(days), month });
-      const res = await staffApi.get(`/admin/predictions?${qs}`);
+      const [res, ins] = await Promise.all([
+        staffApi.get(`/admin/predictions?${qs}`),
+        staffApi.get(`/admin/insights?days=${days}`),
+      ]);
       if (id === reqRef.current) {
         setData(res);
+        setInsights(ins);
         setErr('');
         setSelectedDay((prev) => (prev !== null ? prev : res.meta.todayWeekday));
         setSelectedFestivalId((prev) => prev || res.festivals?.[0]?.id || null);
@@ -104,16 +127,16 @@ export default function Predictions() {
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-content/75">
+          <div className="flex items-center gap-2 text-sm font-semibold text-content/75">
             <span>Monthly report</span>
-            <input
-              type="month"
-              className="input !min-h-[44px] !w-auto !py-2 !text-base"
+            <Select
+              ariaLabel="Monthly report"
+              className="!min-h-[44px] !w-40"
               value={month}
-              max={monthInIndia()}
-              onChange={(e) => setMonth(e.target.value || monthInIndia())}
+              onChange={setMonth}
+              options={recentMonthOptions()}
             />
-          </label>
+          </div>
         </div>
         {data && (
           <p className="mt-3 text-sm text-content/65">
@@ -189,7 +212,7 @@ export default function Predictions() {
                       </div>
                       <div className="mt-2 text-lg font-black">{rupees(d.predictedRevenue)}</div>
                       <div className="mt-0.5 text-xs text-content/65">
-                        ~{d.predictedQty} items · {isToday ? 'Today' : d.predictedNextDate.slice(5)}
+                        ~{d.predictedQty} items · {isToday ? 'Today' : formatDateDisplay(d.predictedNextDate)}
                       </div>
                     </button>
                   );
@@ -200,7 +223,7 @@ export default function Predictions() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-xl font-extrabold">
-                      {activeDay.name} forecast · {activeDay.predictedNextDate}
+                      {activeDay.name} forecast · {formatDateDisplay(activeDay.predictedNextDate)}
                     </h2>
                     <p className="text-sm text-content/65">
                       Based on {activeDay.observedDays} active {activeDay.name}s · Avg {activeDay.avgBills} bills/day · Avg {activeDay.avgQty} items/day
@@ -423,7 +446,7 @@ export default function Predictions() {
                   >
                     <div>{f.name}</div>
                     <div className="text-[11px] font-medium opacity-75">
-                      {f.date} {f.daysUntil >= 0 ? `· in ${f.daysUntil}d` : ''}
+                      {formatDateDisplay(f.date)} {f.daysUntil >= 0 ? `· in ${f.daysUntil}d` : ''}
                     </div>
                   </button>
                 ))}
@@ -434,7 +457,7 @@ export default function Predictions() {
                   <div>
                     <h2 className="text-xl font-extrabold">{activeFestival.name}</h2>
                     <p className="text-sm text-content/65">
-                      {activeFestival.date} · {activeFestival.windowDays}-day surge window · Focus: {activeFestival.focus}
+                      {formatDateDisplay(activeFestival.date)} · {activeFestival.windowDays}-day surge window · Focus: {activeFestival.focus}
                     </p>
                   </div>
                   <span className="chip border-amber-glow/40 bg-amber-glow/10 text-amber-glow">
@@ -495,7 +518,7 @@ export default function Predictions() {
             <div className="space-y-5 animate-rise">
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div className={card}>
-                  <p className="text-sm font-semibold text-content/70">Repeat customers ({monthly.month})</p>
+                  <p className="text-sm font-semibold text-content/70">Repeat customers ({formatMonthDisplay(monthly.month)})</p>
                   <div className="mt-2 text-3xl font-black">{monthly.repeatCustomerCount}</div>
                   <p className="mt-2 text-xs text-content/60">{monthly.repeatVisitsTotal} repeat visits out of {monthly.uniqueCustomers} guests</p>
                 </div>
@@ -522,7 +545,7 @@ export default function Predictions() {
 
               <div className="grid gap-5 lg:grid-cols-2">
                 <section className={card}>
-                  <h2 className="text-lg font-bold">Repeated customers & spend ({monthly.month})</h2>
+                  <h2 className="text-lg font-bold">Repeated customers & spend ({formatMonthDisplay(monthly.month)})</h2>
                   <p className="mt-1 text-sm text-content/65">Guests with 2+ paid visits this month, ranked by total spend.</p>
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full text-left text-sm">
@@ -550,7 +573,7 @@ export default function Predictions() {
                           </tr>
                         ))}
                         {!monthly.repeatedCustomers.length && (
-                          <tr><td colSpan={4} className="py-4 text-center text-content/60">No repeat customers recorded in {monthly.month} yet.</td></tr>
+                          <tr><td colSpan={4} className="py-4 text-center text-content/60">No repeat customers recorded in {formatMonthDisplay(monthly.month)} yet.</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -559,7 +582,7 @@ export default function Predictions() {
 
                 <section className={card}>
                   <h2 className="text-lg font-bold">Most frequent visitors (max times)</h2>
-                  <p className="mt-1 text-sm text-content/65">Ranked by number of visits in {monthly.month}.</p>
+                  <p className="mt-1 text-sm text-content/65">Ranked by number of visits in {formatMonthDisplay(monthly.month)}.</p>
                   <div className="mt-4 overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="border-b border-line/15 text-content/60">
@@ -582,7 +605,7 @@ export default function Predictions() {
                           </tr>
                         ))}
                         {!monthly.maxVisitCustomers.length && (
-                          <tr><td colSpan={3} className="py-4 text-center text-content/60">No paid visits in {monthly.month} yet.</td></tr>
+                          <tr><td colSpan={3} className="py-4 text-center text-content/60">No paid visits in {formatMonthDisplay(monthly.month)} yet.</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -591,7 +614,7 @@ export default function Predictions() {
               </div>
 
               <section className={card}>
-                <h2 className="text-lg font-bold">Waiter customer attendance ({monthly.month})</h2>
+                <h2 className="text-lg font-bold">Waiter customer attendance ({formatMonthDisplay(monthly.month)})</h2>
                 <p className="mt-1 text-sm text-content/65">Which waiter attended the most customers (based on party headcount & sessions served).</p>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[520px] text-left text-sm">
@@ -625,6 +648,386 @@ export default function Predictions() {
                   </table>
                 </div>
               </section>
+
+              {insights?.retention && (
+                <div className="grid gap-5 lg:grid-cols-2">
+                  <section className={card}>
+                    <h2 className="text-lg font-bold">At-risk regulars (inactive 30+ days)</h2>
+                    <p className="mt-1 text-sm text-content/65">Repeat guests from the last {insights.lookbackDays} days who haven&apos;t visited recently.</p>
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-line/15 text-content/60">
+                          <tr>
+                            <th className="py-3 pr-2">Guest</th>
+                            <th className="px-2 py-3 text-right">Past Visits</th>
+                            <th className="px-2 py-3 text-right">Total Spend</th>
+                            <th className="py-3 pl-2 text-right">Last Seen</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {insights.retention.atRiskRegulars.map((c) => (
+                            <tr key={c.key} className="border-b border-line/5">
+                              <td className="py-3 pr-2">
+                                <div className="font-semibold">{c.name}</div>
+                                <div className="text-xs text-content/60">
+                                  {c.phone || 'Device-matched'}
+                                  {c.favoriteItems.length ? ` · Fav: ${c.favoriteItems.join(', ')}` : ''}
+                                </div>
+                              </td>
+                              <td className="px-2 py-3 text-right font-bold">{c.visits}</td>
+                              <td className="px-2 py-3 text-right font-semibold">{rupees(c.totalSpent)}</td>
+                              <td className="py-3 pl-2 text-right text-amber-glow font-semibold">{c.daysSinceLastVisit}d ago</td>
+                            </tr>
+                          ))}
+                          {!insights.retention.atRiskRegulars.length && (
+                            <tr><td colSpan={4} className="py-4 text-center text-content/60">No lapsed regulars detected.</td></tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+
+                  <section className={card}>
+                    <h2 className="text-lg font-bold">VIP & big-group hosts</h2>
+                    <p className="mt-1 text-sm text-content/65">High-spend guests and hosts bringing larger groups (last {insights.lookbackDays} days).</p>
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-line/15 text-content/60">
+                          <tr>
+                            <th className="py-3 pr-2">Host</th>
+                            <th className="px-2 py-3 text-right">Avg Group</th>
+                            <th className="px-2 py-3 text-right">Visits</th>
+                            <th className="py-3 pl-2 text-right">Total Spend</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {insights.retention.vipGroupHosts.map((c) => (
+                            <tr key={c.key} className="border-b border-line/5">
+                              <td className="py-3 pr-2">
+                                <div className="font-semibold">{c.name}</div>
+                                <div className="text-xs text-content/60">{c.phone || 'Device-matched'}</div>
+                              </td>
+                              <td className="px-2 py-3 text-right font-bold text-sky-glow">{c.avgPartySize}</td>
+                              <td className="px-2 py-3 text-right">{c.visits}</td>
+                              <td className="py-3 pl-2 text-right font-bold text-mint">{rupees(c.totalSpent)}</td>
+                            </tr>
+                          ))}
+                          {!insights.retention.vipGroupHosts.length && (
+                            <tr><td colSpan={4} className="py-4 text-center text-content/60">No VIP group hosts yet.</td></tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === 'hours' && insights && (
+            <div className="space-y-5 animate-rise">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Busiest hour</p>
+                  <div className="mt-2 text-3xl font-black">{insights.hourlyDemand.peakHours[0]?.label || '—'}</div>
+                  <p className="mt-2 text-xs text-content/60">
+                    {insights.hourlyDemand.peakHours[0] ? `${insights.hourlyDemand.peakHours[0].itemsQty} items · ${insights.hourlyDemand.peakHours[0].bills} bills` : 'No hourly data yet'}
+                  </p>
+                </div>
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Suggested Happy Hours</p>
+                  <div className="mt-2 text-xl font-black text-sky-glow">
+                    {insights.hourlyDemand.suggestedHappyHours.length ? insights.hourlyDemand.suggestedHappyHours.join(', ') : '—'}
+                  </div>
+                  <p className="mt-2 text-xs text-content/60">Slowest afternoon/evening slots (14:00–21:00)</p>
+                </div>
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Offer net revenue</p>
+                  <div className="mt-2 text-3xl font-black text-mint">{rupees(insights.offerRoi.totalOfferRevenue)}</div>
+                  <p className="mt-2 text-xs text-content/60">Sales generated on discounted lines</p>
+                </div>
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Total discount given</p>
+                  <div className="mt-2 text-3xl font-black text-amber-glow">{rupees(insights.offerRoi.totalDiscountGiven)}</div>
+                  <p className="mt-2 text-xs text-content/60">Across all offers in last {insights.lookbackDays} days</p>
+                </div>
+              </div>
+
+              <section className={card}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold">Hour-by-hour demand (India time)</h2>
+                    <p className="text-sm text-content/65">Tap an hour bar to see item volume, weekday vs weekend split, and bill revenue.</p>
+                  </div>
+                </div>
+                {(() => {
+                  const maxH = Math.max(1, ...insights.hourlyDemand.hours.map((h) => h.itemsQty));
+                  return (
+                    <>
+                      <div className="mt-5 overflow-x-auto pb-2">
+                        <div className="flex h-48 items-end gap-2" style={{ minWidth: 640 }}>
+                          {insights.hourlyDemand.hours.map((h) => (
+                            <button
+                              key={h.hour}
+                              onClick={() => setSelectedHour(h.hour)}
+                              className="group flex h-full min-w-0 flex-1 flex-col justify-end gap-2 text-center"
+                              title={`${h.label}: ${h.itemsQty} items · ${rupees(h.revenue)}`}
+                            >
+                              <span
+                                className={`block w-full rounded-t-md ${selectedHour === h.hour ? 'bg-mint' : 'bg-violet-400 group-hover:bg-sky-glow'}`}
+                                style={{ height: Math.max(3, (h.itemsQty / maxH) * 150) }}
+                              />
+                              <span className="h-5 text-[10px] text-content/65">{String(h.hour).padStart(2, '0')}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="mt-2 text-sm text-content/75">
+                        {selectedHour !== null && insights.hourlyDemand.hours[selectedHour]
+                          ? `${insights.hourlyDemand.hours[selectedHour].label}: ${insights.hourlyDemand.hours[selectedHour].itemsQty} items (Weekday: ${insights.hourlyDemand.hours[selectedHour].weekdayQty} · Weekend: ${insights.hourlyDemand.hours[selectedHour].weekendQty}) · ${insights.hourlyDemand.hours[selectedHour].bills} bills · ${rupees(insights.hourlyDemand.hours[selectedHour].revenue)}`
+                          : 'Tap any hour bar for staffing & rush details.'}
+                      </p>
+                    </>
+                  );
+                })()}
+              </section>
+
+              <section className={card}>
+                <h2 className="text-lg font-bold">Offer & Happy Hour ROI</h2>
+                <p className="mt-1 text-sm text-content/65">Compares discount given against net revenue earned per configured offer.</p>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[540px] text-left text-sm">
+                    <thead className="border-b border-line/15 text-content/60">
+                      <tr>
+                        <th className="px-2 py-3">Offer</th>
+                        <th className="px-2 py-3">Type</th>
+                        <th className="px-2 py-3 text-right">Units Sold</th>
+                        <th className="px-2 py-3 text-right">Discount Given</th>
+                        <th className="px-2 py-3 text-right">Net Revenue</th>
+                        <th className="px-2 py-3 text-right">Return / ₹1 Disc.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insights.offerRoi.offers.map((o) => (
+                        <tr key={o.id} className="border-b border-line/5">
+                          <td className="px-2 py-3 font-semibold">
+                            {o.name} {!o.active && <span className="text-xs text-content/50">(paused)</span>}
+                          </td>
+                          <td className="px-2 py-3"><span className="chip border-line/20 bg-tint/5">{o.kind}</span></td>
+                          <td className="px-2 py-3 text-right">{o.unitsSold}</td>
+                          <td className="px-2 py-3 text-right text-amber-glow">{rupees(o.discountGiven)}</td>
+                          <td className="px-2 py-3 text-right font-bold text-mint">{rupees(o.netRevenue)}</td>
+                          <td className="px-2 py-3 text-right font-bold">{o.roiMultiple ? `${o.roiMultiple}x` : '—'}</td>
+                        </tr>
+                      ))}
+                      {!insights.offerRoi.offers.length && (
+                        <tr><td colSpan={6} className="py-4 text-center text-content/60">No offers configured yet.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {tab === 'combos' && insights && (
+            <div className="space-y-5 animate-rise">
+              <div className="grid gap-5 lg:grid-cols-2">
+                <section className={card}>
+                  <h2 className="text-lg font-bold">Top Drink + Food combos</h2>
+                  <p className="mt-1 text-sm text-content/65">Items most frequently ordered together in the same session. Great for waiter upsells.</p>
+                  <ul className="mt-4 space-y-2 text-sm">
+                    {insights.combos.map((c, idx) => (
+                      <li key={`${c.drinkId}-${c.foodId}`} className="flex items-center justify-between gap-3 rounded-2xl bg-tint/5 px-3.5 py-2.5">
+                        <div className="min-w-0">
+                          <span className="mr-2 text-xs font-bold text-accent">#{idx + 1}</span>
+                          <span className="font-semibold">{c.drinkName}</span>
+                          <span className="mx-1.5 text-content/50">+</span>
+                          <span className="font-semibold text-mint">{c.foodName}</span>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="font-bold">{c.count}×</div>
+                          <div className="text-[11px] text-content/60">{c.confidencePercent}% attach</div>
+                        </div>
+                      </li>
+                    ))}
+                    {!insights.combos.length && <p className="py-4 text-center text-content/60">Need more sessions with both drinks and food.</p>}
+                  </ul>
+                </section>
+
+                <section className={card}>
+                  <h2 className="text-lg font-bold">Weekend stock prep list (Fri–Sun)</h2>
+                  <p className="mt-1 text-sm text-content/65">Fastest-moving items with estimated weekend & weekly stock needed.</p>
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-line/15 text-content/60">
+                        <tr>
+                          <th className="py-2.5 pr-2">Item</th>
+                          <th className="px-2 py-2.5 text-right">Fri–Sun Est.</th>
+                          <th className="py-2.5 pl-2 text-right">7d Est.</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {insights.menuHealth.weekendPrepList.map((item) => (
+                          <tr key={item.menuItemId} className="border-b border-line/5">
+                            <td className="py-2.5 pr-2">
+                              <div className="font-semibold">{item.name} {item.size ? `(${item.size})` : ''}</div>
+                              <div className="text-xs text-content/60">{item.category}</div>
+                            </td>
+                            <td className="px-2 py-2.5 text-right font-bold text-sky-glow">{item.predictedWeekendQty}</td>
+                            <td className="py-2.5 pl-2 text-right font-bold">{item.predictedWeeklyQty}</td>
+                          </tr>
+                        ))}
+                        {!insights.menuHealth.weekendPrepList.length && (
+                          <tr><td colSpan={3} className="py-4 text-center text-content/60">No velocity data yet.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+
+              {insights.menuHealth.unavailableTopSellers.length > 0 && (
+                <section className={card}>
+                  <h2 className="text-lg font-bold text-amber-glow">Urgent restock: popular items currently unavailable</h2>
+                  <p className="mt-1 text-sm text-content/65">These items had strong sales but are currently marked unavailable on the menu.</p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {insights.menuHealth.unavailableTopSellers.map((m) => (
+                      <div key={m.id} className="flex items-center justify-between rounded-2xl border border-amber-glow/30 bg-amber-glow/10 px-3.5 py-2.5 text-sm">
+                        <div className="min-w-0">
+                          <div className="truncate font-bold">{m.name}</div>
+                          <div className="text-xs text-content/70">{m.category}</div>
+                        </div>
+                        <span className="shrink-0 font-extrabold">{m.qtySold} sold</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className={card}>
+                <h2 className="text-lg font-bold">Dead stock & slow-moving menu (0–2 orders)</h2>
+                <p className="mt-1 text-sm text-content/65">Active items with minimal sales in the last {insights.lookbackDays} days — consider discounting or trimming.</p>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[500px] text-left text-sm">
+                    <thead className="border-b border-line/15 text-content/60">
+                      <tr>
+                        <th className="px-2 py-2.5">Item</th>
+                        <th className="px-2 py-2.5">Category</th>
+                        <th className="px-2 py-2.5 text-right">Menu Price</th>
+                        <th className="px-2 py-2.5 text-right">Qty Sold</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insights.menuHealth.slowMovers.map((m) => (
+                        <tr key={m.id} className="border-b border-line/5">
+                          <td className="px-2 py-2.5 font-semibold">{m.name} {m.size ? `(${m.size})` : ''}</td>
+                          <td className="px-2 py-2.5 text-content/70">{m.category}</td>
+                          <td className="px-2 py-2.5 text-right">{rupees(m.price)}</td>
+                          <td className="px-2 py-2.5 text-right font-bold text-amber-glow">{m.qtySold}</td>
+                        </tr>
+                      ))}
+                      {!insights.menuHealth.slowMovers.length && (
+                        <tr><td colSpan={4} className="py-4 text-center text-mint">All active menu items are selling well.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {tab === 'operations' && insights && (
+            <div className="space-y-5 animate-rise">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Voided items</p>
+                  <div className="mt-2 text-3xl font-black text-amber-glow">{insights.leakage.voidedQty}</div>
+                  <p className="mt-2 text-xs text-content/60">Value: {rupees(insights.leakage.voidedValue)}</p>
+                </div>
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Disputed items</p>
+                  <div className="mt-2 text-3xl font-black text-rose-glow">{insights.leakage.disputedQty}</div>
+                  <p className="mt-2 text-xs text-content/60">Value: {rupees(insights.leakage.disputedValue)}</p>
+                </div>
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Escaped / unpaid tabs</p>
+                  <div className="mt-2 text-3xl font-black text-rose-glow">{insights.leakage.escapedCount}</div>
+                  <p className="mt-2 text-xs text-content/60">
+                    Unpaid: {rupees(insights.leakage.escapedValue)}{insights.leakage.peakEscapeHour ? ` · Peak: ${insights.leakage.peakEscapeHour}` : ''}
+                  </p>
+                </div>
+                <div className={card}>
+                  <p className="text-sm font-semibold text-content/70">Avg bill-to-pay time</p>
+                  <div className="mt-2 text-3xl font-black">
+                    {insights.leakage.avgBillingWaitMinutes !== null ? `${insights.leakage.avgBillingWaitMinutes}m` : '—'}
+                  </div>
+                  <p className="mt-2 text-xs text-content/60">From bill request to payment close</p>
+                </div>
+              </div>
+
+              <section className={card}>
+                <h2 className="text-lg font-bold">Table turnover & seat utilization</h2>
+                <p className="mt-1 text-sm text-content/65">Average stay duration, bill value, and revenue per seat across tables.</p>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[540px] text-left text-sm">
+                    <thead className="border-b border-line/15 text-content/60">
+                      <tr>
+                        <th className="px-2 py-3">Table</th>
+                        <th className="px-2 py-3 text-right">Seats</th>
+                        <th className="px-2 py-3 text-right">Sessions</th>
+                        <th className="px-2 py-3 text-right">Avg Stay</th>
+                        <th className="px-2 py-3 text-right">Avg Bill</th>
+                        <th className="px-2 py-3 text-right">Rev / Seat</th>
+                        <th className="px-2 py-3 text-right">Total Revenue</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insights.tableTurnover.map((t) => (
+                        <tr key={t.id} className="border-b border-line/5">
+                          <td className="px-2 py-3 font-extrabold">{t.name}</td>
+                          <td className="px-2 py-3 text-right">{t.seats}</td>
+                          <td className="px-2 py-3 text-right">{t.sessions}</td>
+                          <td className="px-2 py-3 text-right">{t.avgDurationMinutes}m</td>
+                          <td className="px-2 py-3 text-right">{rupees(t.avgBill)}</td>
+                          <td className="px-2 py-3 text-right text-sky-glow font-semibold">{rupees(t.revenuePerSeat)}</td>
+                          <td className="px-2 py-3 text-right font-bold text-mint">{rupees(t.revenue)}</td>
+                        </tr>
+                      ))}
+                      {!insights.tableTurnover.length && (
+                        <tr><td colSpan={7} className="py-4 text-center text-content/60">No closed table sessions yet.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <div className="grid gap-5 lg:grid-cols-2">
+                <section className={card}>
+                  <h2 className="text-lg font-bold">Most voided items</h2>
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {insights.leakage.topVoidedItems.map((v) => (
+                      <li key={v.name} className="flex justify-between rounded-xl bg-tint/5 px-3 py-2">
+                        <span className="font-semibold">{v.name} <span className="text-xs text-content/60">({v.category})</span></span>
+                        <span className="font-bold text-amber-glow">{v.qty}× · {rupees(v.value)}</span>
+                      </li>
+                    ))}
+                    {!insights.leakage.topVoidedItems.length && <p className="text-sm text-mint">No voided items in this period.</p>}
+                  </ul>
+                </section>
+                <section className={card}>
+                  <h2 className="text-lg font-bold">Most disputed items</h2>
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {insights.leakage.topDisputedItems.map((d) => (
+                      <li key={d.name} className="flex justify-between rounded-xl bg-tint/5 px-3 py-2">
+                        <span className="font-semibold">{d.name} <span className="text-xs text-content/60">({d.category})</span></span>
+                        <span className="font-bold text-rose-glow">{d.qty}× · {rupees(d.value)}</span>
+                      </li>
+                    ))}
+                    {!insights.leakage.topDisputedItems.length && <p className="text-sm text-mint">No disputed items in this period.</p>}
+                  </ul>
+                </section>
+              </div>
             </div>
           )}
         </>
