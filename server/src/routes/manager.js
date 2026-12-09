@@ -42,6 +42,7 @@ const taxSettingsBody = z.object({
   vatEnabled: z.boolean(),
   vatRate: z.number().min(0).max(100),
   upiId: z.string().trim().refine((v) => v === '' || (v.includes('@') && !/\s/.test(v)), 'Enter a valid UPI ID (e.g. name@bank)').optional(),
+  showPricesInCustomerApp: z.boolean().optional(),
 }).strict();
 router.get('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => res.json(await getBillingSettings())));
 router.patch('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => {
@@ -50,6 +51,8 @@ router.patch('/admin/billing-settings', ...requireManager, asyncHandler(async (r
     await tx.billingSettings.upsert({ where: { id: 'default' }, create: { id: 'default', ...data }, update: data });
     await audit(tx, { actorType: 'MANAGER', actorId: req.staff.id, action: 'BILLING_SETTINGS_CHANGED', data });
   });
+  const activeSessions = await prisma.session.findMany({ where: { status: { in: ['OPEN', 'BILLING'] } }, select: { id: true } });
+  await Promise.all(activeSessions.map((s) => publishSession(s.id)));
   res.json(await getBillingSettings());
 }));
 const reason = z.string().trim().min(1).max(300);

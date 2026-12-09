@@ -1,3 +1,5 @@
+import { predictRegularVisits } from './regularVisitService.js';
+
 const DAY = 86400000;
 const OFFSET = 330 * 60000;
 const dateKey = date => new Date(+new Date(date) + OFFSET).toISOString().slice(0, 10);
@@ -20,6 +22,7 @@ export function computeDailyPlan({ sessions = [], items = [], menuItems = [], ta
   }
   const dates = [...byDate.keys()].sort();
   const base = { date: today, sampleDays: dates.length, ready: dates.length >= 3, customers: null, peak: null, drinks: [], food: [], foodGroups: [], availableTables: tables.filter(t => t.active).length, availableWaiters: staff.filter(s => s.active && s.role === 'WAITER').length, tablesPerWaiter: 4 };
+  base.regularCustomers = predictRegularVisits({ visits, items, menuItems, now });
   if (!base.ready) return base;
   // Recent four matching weekdays contribute 40%; all observed matching days 60%.
   const estimate = values => average(values) * 0.6 + average(values.slice(-4)) * 0.4;

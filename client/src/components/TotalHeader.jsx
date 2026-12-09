@@ -7,7 +7,8 @@ import { LangToggle, useCountUp } from './ui.jsx';
 export default function TotalHeader({ tab, onInvite }) {
   const { t } = useT();
   const { confirmedTotal, confirmedCount, pendingTotal, pendingCount } = tab.totals;
-  const shown = useCountUp(confirmedTotal);
+  const showPrices = tab.showPrices !== false;
+  const shown = useCountUp(confirmedTotal ?? 0);
   return (
     <header className="customer-header sticky top-0 z-40 px-4 pt-safe pb-3">
       <div className="glass mx-auto max-w-5xl rounded-3xl px-4 py-3 sm:rounded-4xl sm:px-5 sm:py-4">
@@ -26,16 +27,31 @@ export default function TotalHeader({ tab, onInvite }) {
             {onInvite && <button onClick={onInvite} className="chip min-h-[44px] shrink-0 border-line/25 bg-tint/10 px-3 text-sm text-content">👥 {t('invite')}</button>}
           </div>
         )}
-        <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-content/70">{t('subtotal')}</div>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-          <span className="break-all text-[33px] font-extrabold tracking-tight gradient-text sm:text-[57px]">{rupees(shown)}</span>
-          <span className="text-base font-semibold text-content/80 sm:text-xl">· {confirmedCount} {confirmedCount === 1 ? t('item') : t('items')}</span>
-        </div>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('subtotalHint')}</p>
-        {pendingCount > 0 && (
-          <div className="mt-1.5 inline-flex items-center gap-2 rounded-full bg-amber-glow/15 px-3 py-1 text-sm font-semibold text-amber-glow">
-            ● +{rupees(pendingTotal)} {t('awaiting')} ({pendingCount})
-          </div>
+        {showPrices ? (
+          <>
+            <div className="mt-2 text-xs font-semibold uppercase tracking-wide text-content/70">{t('subtotal')}</div>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+              <span className="break-all text-[33px] font-extrabold tracking-tight gradient-text sm:text-[57px]">{rupees(shown)}</span>
+              <span className="text-base font-semibold text-content/80 sm:text-xl">· {confirmedCount} {confirmedCount === 1 ? t('item') : t('items')}</span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('subtotalHint')}</p>
+            {pendingCount > 0 && (
+              <div className="mt-1.5 inline-flex items-center gap-2 rounded-full bg-amber-glow/15 px-3 py-1 text-sm font-semibold text-amber-glow">
+                ● +{rupees(pendingTotal)} {t('awaiting')} ({pendingCount})
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-3">
+              <span className="text-2xl font-extrabold tracking-tight text-content sm:text-3xl">{confirmedCount} {confirmedCount === 1 ? t('item') : t('items')}</span>
+            </div>
+            {pendingCount > 0 && (
+              <div className="mt-1.5 inline-flex items-center gap-2 rounded-full bg-amber-glow/15 px-3 py-1 text-sm font-semibold text-amber-glow">
+                ● {pendingCount} {t('awaiting')}
+              </div>
+            )}
+          </>
         )}
       </div>
     </header>

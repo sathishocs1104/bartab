@@ -31,6 +31,8 @@ export default function BillPage() {
   if (tab.session.status === 'OPEN') return <Navigate to="/tab" replace />;
 
   const { me, items } = tab;
+  const showPrices = tab.showPrices !== false && bill?.showPrices !== false;
+  const confirmedQty = tab.totals.confirmedCount;
   const pending = items.filter((i) => i.status === 'PENDING');
   const unresolved = items.filter((i) => i.status === 'DISPUTED' || i.status === 'VOID_REQUESTED');
   const closed = tab.session.status === 'CLOSED';
@@ -53,7 +55,7 @@ export default function BillPage() {
             <>
               <p className="px-1 font-semibold text-amber-glow">{t('mustConfirm')}</p>
               {pending.map((i) => (
-                <ItemCard key={i.id} item={i} me={me} queued={queued[i.id]?.kind || (queued.all ? 'confirm' : undefined)} onConfirm={() => confirm(i)} onDispute={() => dispute(i)} />
+                <ItemCard key={i.id} item={i} me={me} showPrices={showPrices} queued={queued[i.id]?.kind || (queued.all ? 'confirm' : undefined)} onConfirm={() => confirm(i)} onDispute={() => dispute(i)} />
               ))}
             </>
           )}
@@ -61,31 +63,40 @@ export default function BillPage() {
           {unresolved.length > 0 && (
             <>
               <p className="px-1 font-semibold text-rose-glow">{t('resolving')}</p>
-              {unresolved.map((i) => <ItemCard key={i.id} item={i} me={{ ...me, isOwner: false }} />)}
+              {unresolved.map((i) => <ItemCard key={i.id} item={i} me={{ ...me, isOwner: false }} showPrices={showPrices} />)}
             </>
           )}
 
           {bill && bill.lines.length > 0 && (
             <div className="glass rounded-4xl p-5 animate-rise">
               <div className="mb-3 text-sm font-semibold uppercase tracking-widest text-content/75">{t('receipt')}</div>
-              <RoundBill rounds={bill.rounds} />
-              <BillCharges bill={bill} subtotalHint={t('subtotalHint')} />
+              <RoundBill rounds={bill.rounds} showPrices={showPrices} />
+              {showPrices && <BillCharges bill={bill} subtotalHint={t('subtotalHint')} />}
             </div>
           )}
         </section>
 
         <aside className={`space-y-4 ${pending.length + unresolved.length === 0 ? 'order-first lg:order-none' : ''}`}>
           <div className="glass rounded-4xl p-6 text-center animate-rise">
-            <div className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('finalTotal')}</div>
-            <div className="mt-1 break-all text-4xl sm:text-6xl font-black gradient-text">{bill ? rupees(bill.total) : '…'}</div>
-            {bill && <p className="mt-2 text-sm text-content/75">{t('taxIncluded')}</p>}
+            {showPrices ? (
+              <>
+                <div className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('finalTotal')}</div>
+                <div className="mt-1 break-all text-4xl sm:text-6xl font-black gradient-text">{bill ? rupees(bill.total) : '…'}</div>
+                {bill && <p className="mt-2 text-sm text-content/75">{t('taxIncluded')}</p>}
+              </>
+            ) : (
+              <>
+                <div className="text-sm font-semibold uppercase tracking-widest text-content/70">{t('orders')}</div>
+                <div className="mt-1 text-3xl font-black text-content sm:text-4xl">{confirmedQty} {confirmedQty === 1 ? t('item') : t('items')}</div>
+              </>
+            )}
             {bill && bill.lines.length > 0 && (
               <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-tint/[0.06] px-3 py-1 text-xs font-semibold text-content/75 lg:hidden">
                 <span aria-hidden="true">↓</span>
                 <span>{t('billBelowHint')}</span>
               </p>
             )}
-            {bill && !bill.sponsorPays && bill.memberCount > 1 && (
+            {showPrices && bill && !bill.sponsorPays && bill.memberCount > 1 && (
               <div className="mt-4 rounded-2xl bg-tint/[0.06] p-4">
                 <div className="text-sm text-content/75">{t('perPerson')} ({bill.memberCount} {t('people')})</div>
                 <div className="text-3xl font-extrabold">{rupees(bill.perMember)}</div>

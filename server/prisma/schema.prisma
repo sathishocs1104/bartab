@@ -121,6 +121,7 @@ model BillingSettings {
   gstRate Float @default(0)
   vatEnabled Boolean @default(false)
   vatRate Float @default(0)
+  showPricesInCustomerApp Boolean @default(true)
 }
 
 model Session {

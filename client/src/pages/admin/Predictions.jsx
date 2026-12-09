@@ -121,6 +121,22 @@ export default function Predictions() {
         </>}
 
         <section className={card}>
+          <h2 className="text-xl font-extrabold">Regular customers likely to visit today</h2>
+          <p className="mt-2 text-sm text-content/70">Visited on at least 3 of the last 5 {today?.name}s, including one of the last two. These are possible visits, not bookings. They are not extra customers to add to today’s estimate.</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {(plan?.regularCustomers || []).map(customer => <article key={customer.id} className="rounded-2xl bg-tint/5 p-4">
+              <h3 className="text-lg font-bold">{customer.name}</h3>
+              <p className="mt-1 text-xs text-content/60">Phone ending {customer.phoneLast4}</p>
+              <p className="mt-3 font-semibold">Visited {customer.visitedDays} of the last {customer.comparedDays} {today?.name}s</p>
+              <p className="mt-2 text-sm text-content/75">{customer.arrivalHour !== null ? `Usually arrives ${hourLabel(customer.arrivalHour)} – ${hourLabel((customer.arrivalHour + 1) % 24)} IST` : 'Arrival time varies'}</p>
+              {customer.usualGroupSize !== null && <p className="mt-2 text-sm text-content/75">Usually a group of {customer.usualGroupSize}, including this guest</p>}
+              {customer.favouriteOrders.length > 0 && <p className="mt-2 text-sm text-content/75">Their group often orders: {customer.favouriteOrders.map(itemLabel).join(', ')}</p>}
+            </article>)}
+          </div>
+          {!plan?.regularCustomers?.length && <p className="mt-2 text-sm text-content/70">No regular visit pattern found yet. Record the guest’s phone number when seating a group to recognise repeat visits.</p>}
+        </section>
+
+        <section className={card}>
           <h2 className="text-xl font-extrabold">Needs your attention</h2>
           <p className="mt-1 text-sm text-content/70">From the last 90 days.</p>
           <div className="mt-4 space-y-4">

@@ -12,7 +12,7 @@ const FRAME = {
 };
 
 /** Customer-facing item card. `queued` = 'confirm' | 'dispute' while the 5s undo window is open. */
-export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoid }) {
+export default function ItemCard({ item, me, queued, showPrices = true, onConfirm, onDispute, onVoid }) {
   const { t } = useT();
   const [rejectOpen, setRejectOpen] = useState(false);
   const shown = queued ? (queued === 'confirm' ? 'CONFIRMED' : 'VOIDED') : item.status;
@@ -34,12 +34,16 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
               )}
             </div>
           </div>
-          <div className="item-quantity-price mt-1 text-[21px] font-black leading-tight sm:text-[27px]">{item.qty} × {rupees(item.price)}</div>
+          <div className="item-quantity-price mt-1 text-[21px] font-black leading-tight sm:text-[27px]">{showPrices ? `${item.qty} × ${rupees(item.price)}` : `Qty ${item.qty}`}</div>
           <div className="mt-1 break-words text-xs text-content/75">{timeOf(item.createdAt)} · {t('byWaiter')} {item.waiter}</div>
         </div>
         <div className="min-w-0 text-right">
-          <div className="break-words text-[19px] font-extrabold tabular-nums">{rupees(item.amount ?? item.price * item.qty)}</div>
-          {item.discount > 0 && <div className="text-xs tabular-nums text-content/50 line-through">{rupees(item.price * item.qty)}</div>}
+          {showPrices && (
+            <>
+              <div className="break-words text-[19px] font-extrabold tabular-nums">{rupees(item.amount ?? item.price * item.qty)}</div>
+              {item.discount > 0 && <div className="text-xs tabular-nums text-content/50 line-through">{rupees(item.price * item.qty)}</div>}
+            </>
+          )}
           <div className={`mt-1 ${shown === 'PENDING' ? '[&>.chip]:text-[11px] [&>.chip]:px-2 [&>.chip]:py-0.5' : ''}`}><StatusBadge status={shown} /></div>
           {item.status === 'PENDING' && !queued && (
             <div className="mt-2 flex items-center justify-end gap-2">
@@ -71,7 +75,7 @@ export default function ItemCard({ item, me, queued, onConfirm, onDispute, onVoi
 
       <Sheet open={rejectOpen && item.status === 'PENDING' && !queued} onClose={() => setRejectOpen(false)} title={t('rejectTitle')}>
         <p className="font-bold">{item.name}</p>
-        <p className="item-quantity-price mt-2 text-2xl font-black">{item.qty} × {rupees(item.price)}</p>
+        <p className="item-quantity-price mt-2 text-2xl font-black">{showPrices ? `${item.qty} × ${rupees(item.price)}` : `Qty ${item.qty}`}</p>
         <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-rose-700 [[data-theme='dark']_&]:border-rose-500/40 [[data-theme='dark']_&]:bg-rose-500/15 [[data-theme='dark']_&]:text-rose-200">
           <span aria-hidden="true" className="mt-0.5 shrink-0">⚠️</span>
           <p>{t('rejectWarning')}</p>

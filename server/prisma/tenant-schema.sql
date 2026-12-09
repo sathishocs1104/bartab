@@ -119,6 +119,7 @@ CREATE TABLE "BillingSettings" (
     "gstRate" DOUBLE PRECISION NOT NULL DEFAULT 0,
     "vatEnabled" BOOLEAN NOT NULL DEFAULT false,
     "vatRate" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "showPricesInCustomerApp" BOOLEAN NOT NULL DEFAULT true,
 
     CONSTRAINT "BillingSettings_pkey" PRIMARY KEY ("id")
 );

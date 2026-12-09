@@ -1,6 +1,7 @@
 import { publicPricing } from './offerService.js';
 import { prisma } from '../db.js';
 import { totals } from './billService.js';
+import { getBillingSettings } from './billingSettings.js';
 import { layoutOf, tableNames } from './layout.js';
 
 // Pull everything once; render a per-viewer view from it (customers must never see more than their role allows).
@@ -18,8 +19,8 @@ export async function loadSessionData(sessionId) {
   const activityLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ACT } }, orderBy: { createdAt: 'asc' } });
   const actorStaff = await prisma.staff.findMany({ where: { id: { in: [...new Set(activityLogs.map((l) => l.actorId))] } }, select: { id: true, name: true } });
   const voidLogs = await prisma.auditLog.findMany({ where: { sessionId, action: { in: ['ITEM_VOID_REQUESTED', 'ITEM_CANCELLED'] } }, orderBy: { createdAt: 'asc' } });
-  const names = await tableNames();
-  return { session, names, rounds, awaitingScanCount, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
+  const [names, settings] = await Promise.all([tableNames(), getBillingSettings()]);
+  return { session, names, showPrices: settings.showPricesInCustomerApp !== false, rounds, awaitingScanCount, activityLogs, actorName: Object.fromEntries([...session.members.map((m) => [m.id, m.name]), ...actorStaff.map((x) => [x.id, x.name])]), staffName: Object.fromEntries(staff.map((s) => [s.id, s.name])), voidReason: Object.fromEntries(voidLogs.map((l) => [l.data.itemId, l.data.reason])) };
 }
 
 const publicItem = (i, d) => ({
@@ -90,8 +91,12 @@ export function viewTab(data, viewer) {
   const owner = session.members.find((m) => m.isOwner);
   if (!me.approved) return { session: { ...base, id: undefined }, me: meView, pending: true, host: owner?.name ?? null };
 
+  const showPrices = data.showPrices !== false;
+  const rawItems = session.items.map((i) => publicItem(i, data));
+  const rawTotals = totals(session.items);
   return {
     session: base,
+    showPrices,
     me: meView,
     members: session.members.filter((m) => m.approved).map(({ id, name, isOwner }) => ({ id, name, isOwner })),
     pendingMembers: me.isOwner ? session.members.filter((m) => !m.approved).map(({ id, name }) => ({ id, name })) : [],
@@ -99,8 +104,8 @@ export function viewTab(data, viewer) {
     booking: { name: session.booking?.customerName ?? null, phone: me.isOwner ? session.booking?.customerPhone ?? null : maskPhone(session.booking?.customerPhone) },
     activity: buildActivity(data, me.id),
     rounds: roundsView(data, true), // all approved customers can show the waiter verification code
-    items: session.items.map((i) => publicItem(i, data)),
-    totals: totals(session.items),
+    items: showPrices ? rawItems : rawItems.map(({ price, discount, amount, ...rest }) => ({ ...rest, price: null, discount: 0, amount: null })),
+    totals: showPrices ? rawTotals : { ...rawTotals, confirmedTotal: null, pendingTotal: null },
   };
 }
 

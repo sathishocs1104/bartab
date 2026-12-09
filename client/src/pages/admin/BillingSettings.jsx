@@ -15,6 +15,7 @@ export default function BillingSettings() {
         vatEnabled: !!form.vatEnabled,
         vatRate: Number(form.vatRate),
         upiId: upiTrimmed,
+        showPricesInCustomerApp: form.showPricesInCustomerApp !== false,
       });
       setForm(saved);
       setMessage('Saved. Applies to new bills and payment UPI QR codes from now on.');
@@ -47,6 +48,24 @@ export default function BillingSettings() {
                 <label>{label} rate (%)<input className="input mt-2" type="number" min="0" max="100" step="0.01" value={form[key + 'Rate']} onChange={(e) => setForm({ ...form, [key + 'Rate']: e.target.value })} /></label>
               </div>
             ))}
+          </div>
+          <div className="border-t border-line/15 pt-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="text-lg font-bold">Show prices in customer app</div>
+                <p className="mt-1 text-sm text-content/75">When off, the customer QR view shows ordered items and quantities without prices or totals. Staff billing still shows amounts.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.showPricesInCustomerApp !== false}
+                aria-label="Show prices in customer app"
+                onClick={() => setForm({ ...form, showPricesInCustomerApp: form.showPricesInCustomerApp === false })}
+                className={`relative mt-1 inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors ${form.showPricesInCustomerApp !== false ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'}`}
+              >
+                <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${form.showPricesInCustomerApp !== false ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
           </div>
           <p className="text-sm text-content/75">Tax is added after the waiter’s bill discount. Grand total rounds to the nearest rupee. Enter the rates applicable to your business; both taxes start disabled.</p>
           <button

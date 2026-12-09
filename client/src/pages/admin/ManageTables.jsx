@@ -53,13 +53,13 @@ export default function ManageTables() {
         {tables?.map((t) => (
           <div
             key={t.id}
-            className={`glass flex flex-col rounded-3xl p-4 animate-rise ${t.active ? '' : '!border-slate-200 !bg-slate-100/95 dark:!border-slate-700/50 dark:!bg-slate-800/60'}`}
+            className={`glass flex flex-col rounded-3xl p-4 animate-rise ${t.active ? '' : '!border-slate-300/85 !bg-slate-200/75 dark:!border-slate-700/60 dark:!bg-slate-800/75'}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className={`chip whitespace-nowrap ${t.active ? 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300' : 'border-slate-300 bg-slate-200/80 text-slate-600 dark:border-slate-600/40 dark:bg-slate-700/60 dark:text-slate-300'}`}>
+              <span className={`chip whitespace-nowrap ${t.active ? 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300' : 'border-rose-200 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300'}`}>
                 {t.active ? 'Enabled' : 'Disabled'}
               </span>
-              <span className="chip whitespace-nowrap border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
+              <span className={`chip whitespace-nowrap border-line/15 text-content/90 ${t.active ? 'bg-tint/5' : 'bg-white/80 dark:bg-tint/10'}`}>{t.seats} seats</span>
             </div>
             <div className={`mt-2.5 truncate text-2xl font-black leading-tight ${t.active ? '' : 'text-content/60'}`} title={t.name}>{t.name}</div>
             <div className="mt-3.5 flex flex-wrap gap-1.5">

@@ -67,7 +67,7 @@ export default function StaffShell() {
     }`;
 
   return (
-    <div className={`staff-shell min-h-screen xl:grid xl:grid-cols-[250px_1fr] ${tableHome ? 'table-dashboard-shell' : ''}`}>
+    <div className={`staff-shell min-h-screen xl:grid xl:grid-cols-[250px_minmax(0,1fr)] ${tableHome ? 'table-dashboard-shell' : ''}`}>
       <Aurora />
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
         <div className="space-y-3">
@@ -136,7 +136,7 @@ export default function StaffShell() {
             </div>
           </div>
         </header>
-        <div className="mx-auto hidden max-w-6xl items-center justify-end gap-2.5 px-6 pt-4 xl:flex">
+        {!tableHome && <div className="mx-auto hidden max-w-6xl items-center justify-end gap-2.5 px-6 pt-4 xl:flex">
           <button
             type="button"
             onClick={logout}
@@ -146,7 +146,7 @@ export default function StaffShell() {
           >
             <LogoutSvg className="h-5 w-5" />
           </button>
-        </div>
+        </div>}
         <div className="staff-page mx-auto max-w-6xl px-4 pt-5 xl:px-6 xl:pt-2">
           <Outlet />
         </div>

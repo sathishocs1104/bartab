@@ -533,6 +533,9 @@ h1 { font-weight: 700; }
 .table-dashboard-shell { position: relative; isolation: isolate; }
 [data-theme="light"] .table-dashboard-shell { background: radial-gradient(ellipse at 15% 10%,#ded4ff,transparent 50%),linear-gradient(150deg,#f9f7ff,#eeeaff 70%,#e4ddff); }
 .table-dashboard-shell > .aurora { display: none; }
+@media (min-width: 1280px) {
+  .table-dashboard-shell .staff-page { max-width: none; padding-top: 24px; }
+}
 .tables-hero { position: relative; isolation: isolate; min-height: 150px; padding: 14px 4px 24px; display: flex; flex-direction: column; justify-content: center; }
 .tables-hero::before { content: ''; position: absolute; z-index: -1; inset: -20px -16px 0 25%; background: url('/images/restaurant-lounge.webp') right 53% / cover no-repeat; mask-image: linear-gradient(to right,transparent,#000 65%); opacity: .8; border-radius: 20px; }
 .tables-hero h1 { font-size: clamp(34px,5vw,56px); font-weight: 800; letter-spacing: -.045em; line-height: 1.1; }
@@ -574,6 +577,17 @@ h1 { font-weight: 700; }
   .restaurant-table-art { flex-basis: 36%; }
   .restaurant-table-card { padding: 22px; }
   .table-seat-action { font-size: 15px !important; min-height: 50px !important; }
+}
+/* Leave room for the desktop sidebar and keep eight-seat cards readable. */
+@media (min-width: 1280px) {
+  .tables-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+  .restaurant-table-card { padding: 16px; }
+  .restaurant-table-overview { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .restaurant-table-art { width: 120px; justify-self: center; }
+  .table-name { font-size: 26px; }
+}
+@media (min-width: 1800px) {
+  .tables-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 @media (max-width: 359px) {
   .restaurant-table-card { padding: 12px; border-radius: 22px; }

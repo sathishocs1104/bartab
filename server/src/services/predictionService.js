@@ -824,7 +824,7 @@ export async function buildPredictions(query = {}, now = new Date()) {
         closedAt: true,
         paidTotal: true,
         tableId: true,
-        booking: { select: { partySize: true, createdAt: true, extraTables: true } },
+        booking: { select: { partySize: true, createdAt: true, extraTables: true, customerName: true, customerPhone: true } },
       },
     }),
     prisma.session.findMany({

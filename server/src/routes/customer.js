@@ -8,6 +8,7 @@ import * as sessions from '../services/sessionService.js';
 import { claimRound } from '../services/roundService.js';
 import * as items from '../services/itemService.js';
 import { computeBill, buildBillRounds } from '../services/billService.js';
+import { getBillingSettings } from '../services/billingSettings.js';
 import { buildTab } from '../services/tabService.js';
 import { publishSession, joinDevice, removeDevice, notifyBillRequested } from '../socket/index.js';
 
@@ -123,12 +124,28 @@ router.post('/session/report', requireCustomer, asyncHandler(async (req, res) =>
 router.get('/session/bill', requireCustomer, asyncHandler(async (req, res) => {
   const m = await sessions.requireMembership(req.deviceId);
   const booking = m.session.bookingId ? await prisma.booking.findUnique({ where: { id: m.session.bookingId } }) : null;
-  const [orderItems, memberCount] = await Promise.all([
+  const [orderItems, memberCount, settings] = await Promise.all([
     prisma.orderItem.findMany({ where: { sessionId: m.sessionId } }),
     prisma.member.count({ where: { sessionId: m.sessionId, approved: true } }),
+    getBillingSettings(),
   ]);
+  const showPrices = settings.showPricesInCustomerApp !== false;
   const { upiUri, ...bill } = computeBill(orderItems, memberCount, { partySize: booking?.partySize, sponsorPays: booking?.sponsorPays, discountPercent: m.session.discountPercent, billingSettings: m.session.billingSettings }); // customers never get a UPI link: the waiter takes payment
-  res.json({ status: m.session.status, ...bill, rounds: await buildBillRounds(m.sessionId, orderItems) });
+  const rounds = await buildBillRounds(m.sessionId, orderItems);
+  if (!showPrices) {
+    return res.json({
+      status: m.session.status,
+      showPrices: false,
+      lines: bill.lines.map(({ name, qty, offer }) => ({ name, qty, offer })),
+      rounds: rounds.map(({ id, n, confirmedAt, lines }) => ({
+        id,
+        n,
+        confirmedAt,
+        lines: lines.map(({ name, qty, offer }) => ({ name, qty, offer })),
+      })),
+    });
+  }
+  res.json({ status: m.session.status, showPrices: true, ...bill, rounds });
 }));
 
 export default router;
