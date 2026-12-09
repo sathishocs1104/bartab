@@ -1,5 +1,6 @@
 import { prisma } from '../db.js';
 import { lineAmount } from './offerService.js';
+import { computeDailyPlan } from './dailyPlanService.js';
 
 const DAY = 86_400_000;
 const OFFSET = 330 * 60_000; // Asia/Kolkata (+05:30)
@@ -787,7 +788,7 @@ export async function buildPredictions(query = {}, now = new Date()) {
   nextMonthDate.setUTCMonth(nextMonthDate.getUTCMonth() + 1);
   const sessionQueryStart = new Date(Math.min(+since, +monthStart));
 
-  const [items, sessions, monthSessions, staff, menuItems, menuCategories] = await Promise.all([
+  const [items, sessions, monthSessions, staff, menuItems, menuCategories, tables] = await Promise.all([
     prisma.orderItem.findMany({
       where: {
         status: 'CONFIRMED',
@@ -801,6 +802,7 @@ export async function buildPredictions(query = {}, now = new Date()) {
       select: {
         id: true,
         menuItemId: true,
+        sessionId: true,
         nameSnapshot: true,
         priceSnapshot: true,
         discountSnapshot: true,
@@ -821,6 +823,8 @@ export async function buildPredictions(query = {}, now = new Date()) {
         createdAt: true,
         closedAt: true,
         paidTotal: true,
+        tableId: true,
+        booking: { select: { partySize: true, createdAt: true, extraTables: true } },
       },
     }),
     prisma.session.findMany({
@@ -873,6 +877,7 @@ export async function buildPredictions(query = {}, now = new Date()) {
     prisma.menuCategory.findMany({
       select: { name: true, type: true },
     }),
+    prisma.table.findMany({ select: { id: true, active: true } }),
   ]);
 
   const predictions = analyzeSalesHistory({
@@ -893,6 +898,7 @@ export async function buildPredictions(query = {}, now = new Date()) {
 
   return {
     ...predictions,
+    dailyPlan: computeDailyPlan({ sessions, items, menuItems, tables, staff, now, lookbackDays, classifyFood: classifyFoodSegment }),
     monthlyStats,
   };
 }

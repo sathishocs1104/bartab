@@ -4,6 +4,7 @@ vi.mock('../src/db.js', () => ({
   prisma: {
     orderItem: { findMany: vi.fn() },
     session: { findMany: vi.fn().mockResolvedValue([]) },
+    table: { findMany: vi.fn().mockResolvedValue([]) },
     staff: { findMany: vi.fn().mockResolvedValue([]) },
     menuItem: { findMany: vi.fn().mockResolvedValue([]) },
     menuCategory: { findMany: vi.fn().mockResolvedValue([]) },

@@ -38,13 +38,8 @@ export default function Predictions() {
   const sales = report?.sales;
   const insights = report?.insights;
   const today = sales?.weekdays?.[sales.meta.todayWeekday];
-  // A single visit should not be presented as a dependable daily pattern.
-  const ready = sales?.meta.hasEnoughData && today?.observedDays >= 3;
-  const peak = insights?.hourlyDemand.peakHours[0];
-  const paidVisits = insights?.tableTurnover.reduce((sum, table) => sum + table.sessions, 0) || 0;
+  const plan = sales?.dailyPlan;
   const unavailable = insights?.menuHealth.unavailableTopSellers || [];
-  const popular = [...(sales?.barMatrix.topBrands || []), ...(sales?.foodInsights.topItems || [])]
-    .sort((a, b) => b.totalQty - a.totalQty).slice(0, 5);
   const combo = insights?.combos.find(pair => pair.count >= 3);
   const leakage = insights?.leakage;
 
@@ -71,38 +66,59 @@ export default function Predictions() {
           <p className="mt-2 text-content/75">Keep recording orders and closing paid bills. Your popular items and sales estimates will appear here automatically.</p>
         </section>}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <section className={card}>
-            <h2 className="text-base font-bold text-content/75">Today’s expected sales</h2>
-            <p className="mt-3 text-3xl font-extrabold">{ready ? `About ${rupees(today.predictedRevenue)}` : 'Still learning'}</p>
-            <p className="mt-3 text-sm leading-relaxed text-content/70">
-              {ready ? `Based on past ${today.name}s. Actual sales may be higher or lower.` : `We need sales from at least 3 different ${today?.name || 'matching week'}s before showing an estimate.`}
-            </p>
-            {ready && <p className="mt-4 rounded-2xl bg-tint/5 p-3 font-semibold">
-              {today.demandLevel === 'HIGH' ? 'Usually a busy day. Have staff and popular items ready.' : today.demandLevel === 'LOW' ? 'Usually a quieter day. Prepare smaller batches and top up as needed.' : 'Plan for your usual service. Check today’s bookings too.'}
-            </p>}
-          </section>
-          <section className={card}>
-            <h2 className="text-base font-bold text-content/75">Your busiest time</h2>
-            <p className="mt-3 text-3xl font-extrabold">{peak && paidVisits >= 3 ? `${hourLabel(peak.hour)} – ${hourLabel((peak.hour + 1) % 24)}` : 'Still learning'}</p>
-            <p className="mt-3 text-sm leading-relaxed text-content/70">
-              {peak && paidVisits >= 3 ? 'This hour had the most items ordered on paid bills. Times are in India time.' : 'More paid visits are needed to find a useful busy time.'}
-            </p>
-            {peak && paidVisits >= 3 && <p className="mt-4 rounded-2xl bg-tint/5 p-3 font-semibold">Have waiters, the bar and kitchen ready before this time.</p>}
-          </section>
-        </div>
+        <section className={card}>
+          <h2 className="text-xl font-extrabold">Today’s plan · {today?.name}</h2>
+          <p className="mt-2 text-sm text-content/70">{plan?.ready
+            ? `Based on ${plan.sampleDays} past ${today?.name}s at your bar. Recent weeks get more weight. Allow for bookings and local events; these are estimates.`
+            : `Keep recording paid bills. We need at least 3 past ${today?.name}s to make a daily plan.`}</p>
+        </section>
 
-        {popular.length > 0 && <section className={card}>
-          <h2 className="text-xl font-extrabold">Keep these items ready</h2>
-          <p className="mt-1 text-sm text-content/70">Your best-selling drinks and food in the last 90 days. Check what you already have before buying more.</p>
-          <ul className="mt-4 divide-y divide-line/10">
-            {popular.map(item => <li key={item.menuItemId} className="flex items-center justify-between gap-4 py-3">
-              <span className="min-w-0 font-semibold">{itemLabel(item)}</span>
-              <span className="shrink-0 text-sm text-content/70">{item.totalQty} sold</span>
-            </li>)}
-          </ul>
-          <p className="mt-3 text-sm text-content/65">Counts use each item’s menu size, such as a plate, bottle or 30 ml serving.</p>
-        </section>}
+        {plan?.ready && <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <section className={card}>
+              <h2 className="font-bold text-content/75">Customers today</h2>
+              <p className="mt-3 text-3xl font-extrabold">{plan.customers ? `About ${plan.customers.expected}` : 'Guest counts needed'}</p>
+              <p className="mt-3 text-sm text-content/70">{plan.customers ? `Past ${today?.name}s had ${plan.customers.low}–${plan.customers.high} customers. Repeat visits count separately.` : 'Record the number of guests when seating each group. Some past visits have no guest count.'}</p>
+            </section>
+            <section className={card}>
+              <h2 className="font-bold text-content/75">Busiest hour</h2>
+              <p className="mt-3 text-2xl font-extrabold">{plan.peak ? `${hourLabel(plan.peak.hour)} – ${hourLabel((plan.peak.hour + 1) % 24)}` : 'Still learning'}</p>
+              <p className="mt-3 text-sm text-content/70">{plan.peak?.nextDay ? 'After midnight, following today’s service. India time.' : 'India time. Based on when the most tables were occupied on matching days.'}</p>
+            </section>
+            <section className={card}>
+              <h2 className="font-bold text-content/75">Tables to keep ready</h2>
+              <p className="mt-3 text-3xl font-extrabold">{plan.peak ? `About ${plan.peak.tables}` : 'Still learning'}</p>
+              <p className="mt-3 text-sm text-content/70">Needed at the same time during the rush. You have {plan.availableTables} active tables.</p>
+              {plan.peak?.tables > plan.availableTables && <p className="mt-2 text-sm font-bold text-amber-glow">Expected need is above your current table count. Plan seating and waiting times.</p>}
+            </section>
+            <section className={card}>
+              <h2 className="font-bold text-content/75">Waiters for the rush</h2>
+              <p className="mt-3 text-3xl font-extrabold">{plan.peak ? `${plan.peak.waiters} ready` : 'Still learning'}</p>
+              <p className="mt-3 text-sm text-content/70">Starting guide: 1 waiter for every {plan.tablesPerWaiter} busy tables. Add help for large groups or slower service.</p>
+              <p className="mt-2 text-sm text-content/70">{plan.availableWaiters} active waiter accounts. Check who is on shift.</p>
+            </section>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            {[['Drinks likely to sell today', plan.drinks], ['Food likely to sell today', plan.food]].map(([title, products]) => <section key={title} className={card}>
+              <h2 className="text-xl font-extrabold">{title}</h2>
+              <p className="mt-2 text-sm text-content/70">Expected orders for the full day, in the menu size shown.</p>
+              <ul className="mt-4 divide-y divide-line/10">
+                {products.map(item => <li key={item.menuItemId} className="flex justify-between gap-4 py-3">
+                  <div className="min-w-0 font-semibold">{itemLabel(item)}{!item.active && <p className="mt-1 text-sm text-amber-glow">Unavailable — check before service</p>}</div>
+                  <span className="shrink-0 font-bold">About {item.qty}</span>
+                </li>)}
+              </ul>
+              {!products.length && <p className="mt-3 text-sm text-content/70">Not enough orders on matching days to suggest quantities yet.</p>}
+            </section>)}
+          </div>
+          {plan.foodGroups.length > 0 && <section className={card}>
+            <h2 className="text-xl font-extrabold">Kitchen preparation</h2>
+            <div className="mt-4 flex flex-wrap gap-3">{plan.foodGroups.map(group => <p key={group.name} className="rounded-2xl bg-tint/5 p-3"><span className="font-bold">{group.name}</span> · About {group.qty} servings</p>)}</div>
+            <p className="mt-3 text-sm text-content/70">These totals include the food listed above. Use your recipes to work out ingredients. Check existing stock and prepare in batches.</p>
+          </section>}
+          <p className="text-sm text-content/65">Quantities are expected sales, not extra stock to buy. This plan uses recorded paid visits on matching days; days without records are not included.</p>
+        </>}
 
         <section className={card}>
           <h2 className="text-xl font-extrabold">Needs your attention</h2>
