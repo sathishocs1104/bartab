@@ -19,6 +19,7 @@ import ManageCategories from './pages/admin/ManageCategories.jsx';
 import ManageWaiters from './pages/admin/ManageWaiters.jsx';
 import ManageMenu from './pages/admin/ManageMenu.jsx';
 import Dashboard from './pages/admin/Dashboard.jsx';
+import Predictions from './pages/admin/Predictions.jsx';
 import Sessions from './pages/admin/Sessions.jsx';
 import BillingSettings from './pages/admin/BillingSettings.jsx';
 import Offers from './pages/admin/Offers.jsx';
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="/admin/offers" element={<RequireStaff role="MANAGER"><Offers /></RequireStaff>} />
           <Route path="/admin/menu" element={<RequireStaff role="MANAGER"><ManageMenu /></RequireStaff>} />
           <Route path="/admin/dashboard" element={<RequireStaff role="MANAGER"><Dashboard /></RequireStaff>} />
+          <Route path="/admin/predictions" element={<RequireStaff role="MANAGER"><Predictions /></RequireStaff>} />
           <Route path="/admin/sessions" element={<RequireStaff role="MANAGER"><Sessions /></RequireStaff>} />
           <Route path="/admin/billing" element={<RequireStaff role="MANAGER"><BillingSettings /></RequireStaff>} />
           <Route path="/admin/audit" element={<RequireStaff role="MANAGER"><AuditLog /></RequireStaff>} />

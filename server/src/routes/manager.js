@@ -20,6 +20,7 @@ import { publishSession, publishStaff, publishMenu, publishWaiters } from '../so
 import { lockMenu, listCategories, requireCategory, checkDuplicate, sortMenu } from '../services/menuService.js';
 
 import { buildDashboard } from '../services/dashboardService.js';
+import { buildPredictions } from '../services/predictionService.js';
 
 const router = Router();
 router.get('/admin/offers', ...requireManager, asyncHandler(async (_req, res) => {
@@ -58,6 +59,14 @@ router.get('/admin/dashboard', ...requireManager, asyncHandler(async (req, res) 
     from: z.string().optional(), to: z.string().optional(), waiterId: z.string().min(1).optional(),
   }).parse(req.query);
   res.json(await buildDashboard(query));
+}));
+
+router.get('/admin/predictions', ...requireManager, asyncHandler(async (req, res) => {
+  const query = z.object({
+    days: z.coerce.number().int().min(7).max(365).default(90),
+    month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  }).parse(req.query);
+  res.json(await buildPredictions(query));
 }));
 
 const waiterName = z.string().trim().min(1).max(40);

@@ -25,6 +25,7 @@ const NAV = {
   WAITER: [{ to: '/staff', icon: <ChairSvg className="h-5 w-5 xl:h-6 xl:w-6" />, label: 'Tables' }],
   MANAGER: [
     { to: '/admin/dashboard', icon: '📊', label: 'Dashboard' },
+    { to: '/admin/predictions', icon: '📈', label: 'Insights' },
     { to: '/admin/waiters', icon: '🧑‍🍳', label: 'Waiters' },
     { to: '/admin/tables', icon: '🪑', label: 'Tables' },
     { to: '/admin/menu', icon: '🥘', label: 'Menu' },
