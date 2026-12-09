@@ -19,7 +19,7 @@ import { publishSession, publishStaff, publishMenu, publishWaiters } from '../so
 
 import { lockMenu, listCategories, requireCategory, checkDuplicate, sortMenu } from '../services/menuService.js';
 
-import { buildDashboard } from '../services/dashboardService.js';
+import { buildDashboard, dashboardRange } from '../services/dashboardService.js';
 import { buildPredictions } from '../services/predictionService.js';
 import { buildBusinessInsights } from '../services/businessInsightsService.js';
 
@@ -293,12 +293,14 @@ router.get('/admin/sessions/:id/bill', ...requireManager, asyncHandler(async (re
 
 // Fraud signals per waiter: how often customers reject what they add, voids, escaped tabs, manual verifies.
 router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req, res) => {
-  const q = z.object({ days: z.coerce.number().int().min(1).max(90).default(7) }).parse(req.query);
-  const since = new Date(Date.now() - q.days * 86_400_000);
+  const q = z.object({ days: z.coerce.number().int().min(1).max(90).optional() }).parse(req.query);
+  const week = dashboardRange({ period: 'week' });
+  const start = q.days ? new Date(Date.now() - q.days * 86_400_000) : week.start;
+  const end = q.days ? new Date() : week.end;
   const [staff, items, logs] = await Promise.all([
     prisma.staff.findMany({ where: { role: 'WAITER' }, select: { id: true, name: true } }),
-    prisma.orderItem.findMany({ where: { createdAt: { gte: since }, NOT: { sessionId: null } }, select: { id: true, sessionId: true, addedByStaffId: true, qty: true, priceSnapshot: true, discountSnapshot: true, status: true } }),
-    prisma.auditLog.findMany({ where: { createdAt: { gte: since }, action: { in: ['ITEM_DISPUTED', 'ITEM_REJECTED', 'ITEM_VOID_REQUESTED', 'SESSION_ESCAPED', 'ROUND_ACKNOWLEDGED'] } }, select: { action: true, actorId: true, data: true } }),
+    prisma.orderItem.findMany({ where: { createdAt: { gte: start, lt: end }, NOT: { sessionId: null } }, select: { id: true, sessionId: true, addedByStaffId: true, qty: true, priceSnapshot: true, discountSnapshot: true, status: true } }),
+    prisma.auditLog.findMany({ where: { createdAt: { gte: start, lt: end }, action: { in: ['ITEM_DISPUTED', 'ITEM_REJECTED', 'ITEM_VOID_REQUESTED', 'SESSION_ESCAPED', 'ROUND_ACKNOWLEDGED'] } }, select: { action: true, actorId: true, data: true } }),
   ]);
   const sessionIds = [...new Set(items.map((i) => i.sessionId))];
   const [sess, fast] = await Promise.all([prisma.session.findMany({ where: { id: { in: sessionIds } }, select: { id: true, ownerDeviceId: true } }), fastConfirmCounts(sessionIds)]);
@@ -322,7 +324,7 @@ router.get('/admin/reports/waiters', ...requireManager, asyncHandler(async (req,
     const fastConfirms = mySessions.reduce((n, sid) => n + (fast[sid] || 0), 0);
     return { ...row, repeatOwnerDevices, fastConfirms, flagged: (mine.length >= 5 && rejectRate >= 0.2) || escaped >= 2 || repeatOwnerDevices > 0 || fastConfirms >= 3 };
   });
-  res.json({ days: q.days, waiters: rows });
+  res.json({ days: q.days ?? week.days, range: { from: week.from, to: week.to }, waiters: rows });
 }));
 
 // ---- Menu management (manager only). Items are never deleted, only disabled; old orders keep their price snapshot. ----

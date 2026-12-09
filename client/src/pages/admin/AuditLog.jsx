@@ -4,6 +4,8 @@ import { staffApi } from '../../lib/api.js';
 import { PageHeader } from '../../components/ui.jsx';
 import { rupees } from '../../lib/format.js';
 
+const displayDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('-') : value;
+
 const TONE = (a) =>
   /DISPUTED|REJECTED|RESET|ESCAPED|REPORT/.test(a) ? 'text-rose-glow border-rose-glow/40' :
   /CONFIRMED|APPROVED|CLOSED|STARTED/.test(a) ? 'text-mint border-mint/40' :
@@ -20,7 +22,7 @@ export default function AuditLog() {
   const sessionId = params.get('sessionId') || '';
   const [logs, setLogs] = useState(null);
   const [report, setReport] = useState(null);
-  useEffect(() => { staffApi.get('/admin/reports/waiters?days=7').then(setReport).catch(() => {}); }, []);
+  useEffect(() => { staffApi.get('/admin/reports/waiters').then(setReport).catch(() => {}); }, []);
 
   useEffect(() => {
     staffApi.get(`/admin/audit${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`).then((r) => setLogs(r.logs)).catch(() => {});
@@ -33,7 +35,9 @@ export default function AuditLog() {
       </PageHeader>
       {report && !sessionId && (
         <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/75">Waiter report · last {report.days} days</h2>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/75">
+            Waiter report · This week (Mon–Sun){report.range ? ` · ${displayDate(report.range.from)} — ${displayDate(report.range.to)}` : ''}
+          </h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {report.waiters.map((w) => (
               <div key={w.id} className={`glass rounded-3xl p-4 ${w.flagged ? 'border-rose-glow/60' : ''}`}>
@@ -42,11 +46,11 @@ export default function AuditLog() {
                   {w.flagged && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">⚠ Review</span>}
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
-                  <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.itemsAdded}</div>items added</div>
+                  <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.itemsAdded}</div>items sold</div>
                   <div className={`rounded-xl p-2 ${w.rejectRate >= 20 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.rejectRate}%</div>rejected by customers</div>
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{rupees(w.billed)}</div>billed</div>
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.voidRequests}</div>void requests</div>
-                  <div className={`rounded-xl p-2 ${w.escapedTabs >= 2 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.escapedTabs}</div>absconded tabs</div>
+                  <div className={`rounded-xl p-2 ${w.escapedTabs >= 2 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.escapedTabs}</div>abscond count</div>
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.manualVerifies}</div>manual verifies</div>
                   <div className={`rounded-xl p-2 ${w.repeatOwnerDevices > 0 ? 'bg-amber-glow/15 text-amber-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.repeatOwnerDevices}</div>repeat owner phones</div>
                   <div className={`rounded-xl p-2 ${w.fastConfirms >= 3 ? 'bg-amber-glow/15 text-amber-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.fastConfirms}</div>instant confirms</div>

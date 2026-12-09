@@ -112,7 +112,7 @@ export default function Sessions() {
                     aria-label={`Delete ${s.table} session`}
                     title="Delete test session"
                     onClick={() => setDeleting(s)}
-                    className="grid h-8 w-8 place-items-center rounded-full border border-rose-500/25 bg-rose-500/10 text-sm font-bold text-rose-600 transition hover:bg-rose-500/20 dark:border-rose-400/35 dark:text-rose-300"
+                    className="grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white/80 text-sm font-bold text-content/55 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-600 dark:border-line/20 dark:bg-tint/10 dark:text-content/60 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
                   >
                     ✕
                   </button>
@@ -150,7 +150,11 @@ export default function Sessions() {
                   </div>
                 )}
               </div>
-              <div className="mt-1 text-xs text-content/65">{s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}</div>
+              {(s.totals.pendingCount > 0 || s.unresolved > 0) && (
+                <div className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-glow">
+                  {[s.totals.pendingCount > 0 && `${s.totals.pendingCount} pending`, s.unresolved > 0 && `${s.unresolved} unresolved`].filter(Boolean).join(' · ')}
+                </div>
+              )}
               <div className="mt-auto grid gap-2 pt-4">
                 {s.status === 'BILLING' && <button className="btn-green !min-h-[52px]" disabled={s.unresolved > 0} onClick={() => setPaying(s)}>{s.unresolved ? 'Resolve disputes first' : '✓ Record payment & close'}</button>}
                 {s.status !== 'CLOSED' && <button className="btn-danger !min-h-[52px]" onClick={() => { setEsc(s); setEscReason(''); }}>🚪 Customer abscond</button>}

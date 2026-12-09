@@ -49,32 +49,35 @@ export default function ManageTables() {
         <div className="glass rounded-4xl p-12 text-center text-content/80"><div className="text-5xl">🪑</div><p className="mt-3">No tables yet. Add your first table to start taking orders.</p></div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {tables?.map((t) => (
-          <div key={t.id} className="glass rounded-4xl p-5 animate-rise">
-            <div className="flex items-center justify-between gap-2">
-              <div className={`text-4xl font-black ${t.active ? '' : 'text-content/60'}`}>{t.name}</div>
-              <div className="flex items-center gap-1.5">
-                <span className={`chip ${t.active ? 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300' : 'border-rose-200 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300'}`}>
+          <div
+            key={t.id}
+            className={`glass flex flex-col rounded-3xl p-4 animate-rise ${t.active ? '' : '!border-slate-200 !bg-slate-100/95 dark:!border-slate-700/50 dark:!bg-slate-800/60'}`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className={`min-w-0 break-words text-2xl font-black leading-tight ${t.active ? '' : 'text-content/60'}`}>{t.name}</div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span className={`chip whitespace-nowrap ${t.active ? 'border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300' : 'border-slate-300 bg-slate-200/80 text-slate-600 dark:border-slate-600/40 dark:bg-slate-700/60 dark:text-slate-300'}`}>
                   {t.active ? 'Enabled' : 'Disabled'}
                 </span>
-                <span className="chip border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
+                <span className="chip whitespace-nowrap border-line/15 bg-tint/5 text-content/90">{t.seats} seats</span>
               </div>
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-3.5 flex flex-wrap gap-1.5">
               {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => (
-                <span key={n} className={`grid h-10 w-10 place-items-center rounded-xl text-sm font-bold ${t.occupiedSeats.includes(n) ? 'bg-amber-glow/20 text-amber-glow ring-1 ring-amber-glow/50' : t.active ? 'bg-tint/[0.07] text-content/80' : 'bg-tint/[0.05] text-content/50'}`}>{n}</span>
+                <span key={n} className={`grid h-9 w-9 place-items-center rounded-xl text-xs font-bold ${t.occupiedSeats.includes(n) ? 'bg-amber-glow/20 text-amber-glow ring-1 ring-amber-glow/50' : t.active ? 'bg-tint/[0.07] text-content/80' : 'bg-white/80 text-content/50 dark:bg-tint/[0.05]'}`}>{n}</span>
               ))}
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
               <button
-                className="btn !min-h-[48px] border border-slate-200 bg-white/90 !text-base text-content transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-line/20 dark:bg-tint/[0.08] dark:hover:border-accent/40 dark:hover:bg-accent/15 dark:hover:text-accent"
+                className="btn !min-h-[42px] !rounded-xl border border-slate-200 bg-white/95 !text-sm text-content transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-line/20 dark:bg-tint/[0.08] dark:hover:border-accent/40 dark:hover:bg-accent/15 dark:hover:text-accent"
                 onClick={() => open({ edit: t }, t)}
               >
                 Edit
               </button>
               <button
-                className={`btn !min-h-[48px] border !text-base transition ${t.active ? 'border-rose-200 bg-rose-100/80 text-rose-700 hover:border-rose-600 hover:bg-rose-600 hover:text-white dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white' : 'border-emerald-200 bg-emerald-100/85 text-emerald-700 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white'}`}
+                className={`btn !min-h-[42px] !rounded-xl border border-slate-200 bg-white/95 !text-sm text-content transition dark:border-line/20 dark:bg-tint/[0.08] ${t.active ? 'hover:border-rose-200 hover:bg-rose-100/80 hover:text-rose-700 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/15 dark:hover:text-rose-300' : 'hover:border-emerald-200 hover:bg-emerald-100/85 hover:text-emerald-700 dark:hover:border-emerald-500/30 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300'}`}
                 onClick={() => toggle(t)}
               >
                 {t.active ? 'Disable' : 'Enable'}
