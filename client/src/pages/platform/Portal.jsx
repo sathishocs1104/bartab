@@ -20,6 +20,7 @@ async function api(path, method = 'GET', body) {
 }
 
 const empty = { name: '', slug: '', logo: '', adminName: '', password: '', ownerPhone: '', ownerEmail: '', city: '' };
+const greenBtn = 'btn bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1';
 
 function PlatformBrandMark({ className = 'h-10 w-10' }) {
   return (
@@ -399,7 +400,10 @@ export default function Portal() {
             <ThemeIconToggle />
 
             <button
-              className="btn-ghost !min-h-[40px] !w-auto !rounded-xl !px-3.5 !text-xs"
+              type="button"
+              aria-label="Sign out"
+              title="Sign out"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-pink-200 bg-pink-100 text-rose-600 transition hover:bg-pink-200 active:scale-95 disabled:pointer-events-none disabled:opacity-50 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
               disabled={busy}
               onClick={() =>
                 run(async () => {
@@ -410,7 +414,11 @@ export default function Portal() {
                 })
               }
             >
-              Sign out
+              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -485,7 +493,7 @@ export default function Portal() {
               </div>
 
               <button
-                className="btn-primary !min-h-[50px] !rounded-2xl sm:!w-auto sm:!px-6"
+                className={`${greenBtn} !min-h-[50px] !rounded-2xl sm:!w-auto sm:!px-6`}
                 onClick={() => {
                   setEdit(null);
                   setForm({ ...empty });
@@ -605,14 +613,14 @@ export default function Portal() {
                         className="btn-primary col-span-3 !min-h-[44px] !rounded-xl !text-sm"
                         onClick={() => access(bar)}
                       >
-                        <span>Open Bar Admin</span>
+                        <span>Login as Bar Admin</span>
                         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M7 17 17 7" />
                           <path d="M7 7h10v10" />
                         </svg>
                       </button>
                       <button
-                        className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs"
+                        className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs hover:!border-accent/40 hover:!bg-accent/10 hover:!text-accent"
                         disabled={busy}
                         onClick={() => {
                           setEdit(bar.id);
@@ -623,7 +631,7 @@ export default function Portal() {
                         Edit
                       </button>
                       <button
-                        className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs"
+                        className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs hover:!border-amber-glow/40 hover:!bg-amber-glow/10 hover:!text-amber-glow"
                         disabled={busy}
                         onClick={() => {
                           setPinReset({ bar, pin: '' });
@@ -633,7 +641,7 @@ export default function Portal() {
                         Reset PIN
                       </button>
                       <button
-                        className={`!min-h-[40px] !rounded-xl !px-2 !text-xs ${bar.enabled ? 'btn-ghost hover:!border-rose-glow/40 hover:!text-rose-glow' : 'btn-ghost hover:!border-mint/40 hover:!text-mint'}`}
+                        className={`btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs ${bar.enabled ? 'hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow' : 'hover:!border-mint/40 hover:!bg-mint/10 hover:!text-mint'}`}
                         disabled={busy}
                         onClick={() => setToggle(bar)}
                       >
@@ -693,7 +701,7 @@ export default function Portal() {
                 </p>
               </div>
               <button
-                className="btn-primary !min-h-[48px] !rounded-2xl sm:!w-auto sm:!px-6"
+                className={`${greenBtn} !min-h-[48px] !rounded-2xl sm:!w-auto sm:!px-6`}
                 onClick={() => {
                   setError('');
                   setAdminSheet({ mode: 'create', username: '', password: '' });
@@ -772,7 +780,12 @@ export default function Portal() {
           onClose={() => { if (!busy) setForm(null); }}
           title={edit ? 'Edit bar details' : 'Onboard a new bar'}
           footer={
-            <button type="submit" form="onboard-bar" className="btn-primary !min-h-[50px]" disabled={busy}>
+            <button
+              type="submit"
+              form="onboard-bar"
+              className={edit ? 'btn-primary !min-h-[50px]' : `${greenBtn} !min-h-[50px]`}
+              disabled={busy}
+            >
               {busy ? 'Saving…' : edit ? 'Save changes' : 'Create bar workspace'}
             </button>
           }
@@ -849,10 +862,10 @@ export default function Portal() {
               </div>
 
               <div className="space-y-4 rounded-2xl border border-line/15 bg-tint/[0.03] p-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-content/60">Owner Contact (Optional)</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-content/60">Contact (Optional)</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block text-sm font-semibold">
-                    Phone number
+                    Contact Phone
                     <input
                       type="tel"
                       maxLength={30}
@@ -874,11 +887,11 @@ export default function Portal() {
                   </label>
                 </div>
                 <label className="block text-sm font-semibold">
-                  Owner email
+                  Contact Email
                   <input
                     type="email"
                     maxLength={120}
-                    placeholder="owner@barname.com"
+                    placeholder="contact@barname.com"
                     className="input mt-1.5 !min-h-[46px] !text-sm"
                     value={form.ownerEmail}
                     onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })}
@@ -1089,7 +1102,12 @@ export default function Portal() {
           onClose={() => { if (!busy) setAdminSheet(null); }}
           title={adminSheet?.mode === 'create' ? 'Add superadmin' : `Reset password for ${adminSheet?.username}`}
           footer={
-            <button type="submit" form="platform-admin-form" className="btn-primary !min-h-[50px]" disabled={busy}>
+            <button
+              type="submit"
+              form="platform-admin-form"
+              className={adminSheet?.mode === 'create' ? `${greenBtn} !min-h-[50px]` : 'btn-primary !min-h-[50px]'}
+              disabled={busy}
+            >
               {busy ? 'Saving…' : adminSheet?.mode === 'create' ? 'Create superadmin' : 'Reset password'}
             </button>
           }
