@@ -67,7 +67,7 @@ export default function Dashboard() {
         </>}
       </div>
       {!valid && <p className="mt-3 text-amber-glow">Choose both dates, with From on or before To.</p>}
-      {data && valid && <p className="mt-3 text-sm text-content/65">{displayDate(data.range.from)} — {displayDate(data.range.to)} · Collections filtered by payment collector; live work by seating/order waiter.</p>}
+      {data && valid && <p className="mt-3 text-sm text-content/65">{period === 'week' ? 'This week (Mon–Sun) · ' : ''}{displayDate(data.range.from)} — {displayDate(data.range.to)} · Collections filtered by payment collector; live work by seating/order waiter.</p>}
     </div>
 
     {!data && loading && <p role="status" className="py-8 text-center text-content/70">Loading dashboard…</p>}

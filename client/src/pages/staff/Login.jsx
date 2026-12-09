@@ -74,13 +74,10 @@ export default function Login() {
         {/* Brand Section */}
         <div className="text-center">
           <UnwindMark className="login-brand" />
-          <h1 className="mt-4 font-display text-[26px] font-extrabold tracking-tight text-[#141432] dark:text-white sm:text-[32px]">
-            {site.name}{' '}
-            <span className="bg-gradient-to-r from-[#7C3AED] to-[#5B21B6] bg-clip-text !text-transparent dark:from-violet-300 dark:to-indigo-300">
-              Staff
-            </span>
+          <h1 className="mt-4 font-display text-[22px] font-extrabold leading-tight tracking-tight text-[#141432] dark:text-white sm:text-[26px]">
+            {site.name}
           </h1>
-          <p className="mt-1 text-sm text-content/70 sm:text-[15px]">Sign in with your username and password / PIN</p>
+          <p className="mt-1.5 text-sm text-content/70 sm:text-[15px]">Sign in with your username and password / PIN</p>
         </div>
 
         <div className="space-y-3">

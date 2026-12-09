@@ -52,8 +52,6 @@ export default function AuditLog() {
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.voidRequests}</div>void requests</div>
                   <div className={`rounded-xl p-2 ${w.escapedTabs >= 2 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.escapedTabs}</div>abscond count</div>
                   <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.manualVerifies}</div>manual verifies</div>
-                  <div className={`rounded-xl p-2 ${w.repeatOwnerDevices > 0 ? 'bg-amber-glow/15 text-amber-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.repeatOwnerDevices}</div>repeat owner phones</div>
-                  <div className={`rounded-xl p-2 ${w.fastConfirms >= 3 ? 'bg-amber-glow/15 text-amber-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.fastConfirms}</div>instant confirms</div>
                 </div>
               </div>
             ))}
