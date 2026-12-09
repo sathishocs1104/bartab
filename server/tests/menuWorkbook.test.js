@@ -42,6 +42,25 @@ beforeEach(async () => {
 afterAll(() => prisma.$disconnect());
 
 describe('menu XLSX import and export', () => {
+  it('round trips unpriced inactive items but rejects active zero-price items', async () => {
+    counts(await run([item({ price: 0, active: false, priceNote: 'Confirm price' })]), [1, 0, 0, 0]);
+    counts(await importWorkbook(manager, Buffer.from(await exportWorkbook())), [0, 1, 0, 0]);
+    counts(await run([item({ price: 0, active: true })]), [0, 0, 0, 1]);
+    expect(await prisma.menuItem.findFirst()).toMatchObject({ price: 0, active: false, priceNote: 'Confirm price' });
+  });
+  it('imports blank-ID rows with spreadsheet boolean constants and preserves inactive items', async () => {
+    const result = await run([
+      item({ active: { formula: 'TRUE()', result: false } }),
+      item({ name: 'Inactive Rum', active: { formula: 'false()', result: true } }),
+    ]);
+    counts(result, [2, 0, 0, 0]);
+    expect((await prisma.menuItem.findFirst({ where: { name: 'Lime Rum' } })).active).toBe(true);
+    expect((await prisma.menuItem.findFirst({ where: { name: 'Inactive Rum' } })).active).toBe(false);
+  });
+  it('rejects other Active formulas even with a cached boolean result', async () => {
+    counts(await run([item({ active: { formula: '1=1', result: true } })]), [0, 0, 0, 1]);
+    expect(await prisma.menuItem.count()).toBe(0);
+  });
   it('inserts new rows and updates a matching item without an ID, normalizing case, whitespace and ml', async () => {
     counts(await run([item()]), [1, 0, 0, 0]);
     const original = await prisma.menuItem.findFirst();
@@ -100,6 +119,9 @@ describe('menu XLSX import and export', () => {
     await run([item({ price: 219.75, description: 'Lime & spice', priceNote: 'Per serving' }), item({ type: 'FOOD', category: 'Starters', name: 'Paneer', size: 'Plate', origin: 'NOT_APPLICABLE', active: false })]);
     const before = await prisma.menuItem.findMany({ orderBy: { id: 'asc' } });
     const buffer = Buffer.from(await exportWorkbook());
+    const exported = new ExcelJS.Workbook();
+    await exported.xlsx.load(buffer);
+    expect(exported.getWorksheet('Menu').getColumn(9).values.slice(2).sort()).toEqual(['FALSE', 'TRUE']);
     const result = await importWorkbook(manager, buffer);
     counts(result, [0, 2, 0, 0]);
     expect(await prisma.menuItem.findMany({ orderBy: { id: 'asc' } })).toEqual(before);

@@ -13,9 +13,9 @@ const keyOf = (i) => JSON.stringify([i.type, norm(i.category), norm(i.name), siz
 const schema = z.object({
   id: z.string().max(100), type: z.enum(TYPES), category: z.string().min(1).max(30), name: z.string().min(1).max(60),
   size: z.string().max(30), origin: z.enum(['LOCAL', 'IMPORTED', 'NOT_APPLICABLE']),
-  price: z.number().int().min(1).max(10000000), description: z.string().max(1000), active: z.boolean(),
+  price: z.number().int().min(0).max(10000000), description: z.string().max(1000), active: z.boolean(),
   sortOrder: z.number().int().min(0).max(100000), priceNote: z.string().max(1000),
-});
+}).refine(item => !item.active || item.price > 0, { path: ['price'], message: 'Active items require a positive price. Set Active to FALSE for unpriced items.' });
 
 // Reject oversized expanded archives before ExcelJS allocates worksheet contents.
 function checkArchive(buffer) {
@@ -50,7 +50,7 @@ export async function exportWorkbook(sample = false) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Menu');
   sheet.addRow(COLUMNS);
-  for (const i of rows) sheet.addRow([i.id || '', i.type, i.category, i.name, i.size, i.origin, i.price / 100, i.description, i.active, i.sortOrder, i.priceNote || '']);
+  for (const i of rows) sheet.addRow([i.id || '', i.type, i.category, i.name, i.size, i.origin, i.price / 100, i.description, i.active ? 'TRUE' : 'FALSE', i.sortOrder, i.priceNote || '']);
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
   sheet.autoFilter = { from: 'A1', to: 'K1' };
   sheet.getRow(1).font = { bold: true };
@@ -72,7 +72,7 @@ export async function exportWorkbook(sample = false) {
     'Keep Item ID to update an exported item, including renaming. Leave it blank for new items.',
     'Without ID, matching uses type + subcategory + name + size + origin (case-insensitive; 30ml = 30 ml).',
     'New valid subcategories are created. Existing subcategory/type mismatches are skipped.',
-    'Price (INR) is rupees, positive with at most 2 decimal places; maximum 100000. No currency symbols.',
+    'Price (INR) is rupees with at most 2 decimal places; maximum 100000. Zero is allowed only when Active is FALSE. No currency symbols.',
     'Size examples: 30 ml, 60 ml, 750 ml bottle, Plate, Half, Full. Blank means standard serving.',
     'Sample includes 30 ml, 60 ml, a full bottle, beer, food, soft drinks and tobacco. Each size needs its own row and selling price.',
     'Beer and spirits use BAR. Soft drinks use BEVERAGES. Food uses FOOD. Tobacco uses TOBACCO.',
@@ -81,7 +81,7 @@ export async function exportWorkbook(sample = false) {
     'FOOD origin must be NOT_APPLICABLE. Blank origin defaults to NOT_APPLICABLE.',
     'Blank description/size/price note clears it. Blank sort order defaults to 0. Missing rows are never deleted.',
     'Matching items update; new items insert. Rows run top to bottom: repeated items update the same record, with the last valid row winning. Invalid or conflicting rows are not imported.',
-    'Maximum 2000 non-empty rows, 2 MB XLSX. Formulas, merged cells, and unknown columns are not accepted.',
+    'Maximum 2000 non-empty rows, 2 MB XLSX. Only TRUE()/FALSE() formulas in Active are accepted; other formulas, merged cells, and unknown columns are not accepted.',
     'Valid rows commit together. Unexpected database errors roll back the entire import. Existing orders retain original prices.',
     'Sample rows are examples with stock OFF. Replace or remove them before importing.',
   ].forEach(text => help.addRow([text]));
@@ -106,12 +106,18 @@ export async function parseWorkbook(buffer) {
     const issues = [];
     const value = (header) => {
       const v = row.getCell(headers.indexOf(header) + 1).value;
+      // Some spreadsheet editors save boolean cells as TRUE()/FALSE(). Read
+      // only these constants, never evaluate formulas or trust cached results.
+      if (header === 'Active' && v && typeof v === 'object' && typeof v.formula === 'string') {
+        const literal = /^(TRUE|FALSE)\(\s*\)$/i.exec(v.formula.trim());
+        if (literal) return literal[1].toUpperCase();
+      }
       if (v != null && typeof v === 'object') { issues.push(`${header}: use plain values, not formulas, links or rich text`); return ''; }
       return v ?? '';
     };
     const str = (header) => String(value(header)).trim();
     const amount = str('Price (INR)');
-    if (!/^\d+(\.\d{1,2})?$/.test(amount)) issues.push('Price (INR): enter a positive rupee amount with at most 2 decimals');
+    if (!/^\d+(\.\d{1,2})?$/.test(amount)) issues.push('Price (INR): enter a non-negative rupee amount with at most 2 decimals');
     const active = str('Active').toUpperCase();
     if (!['TRUE', 'FALSE'].includes(active)) issues.push('Active: must be TRUE or FALSE');
     const order = str('Sort Order');
