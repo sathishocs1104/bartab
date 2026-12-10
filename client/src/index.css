@@ -693,11 +693,13 @@ h1 { font-weight: 700; }
 .table-session-heading button:hover { background: rgb(var(--content-rgb) / .06); }
 .table-session-rail { display: flex; gap: 10px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 3px 0; }
 .table-session-rail::-webkit-scrollbar { display: none; }
-.table-session-page { flex: 0 0 100%; min-width: 0; height: 120px; padding: 10px; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; }
+.table-session-page { flex: 0 0 100%; min-width: 0; min-height: 120px; padding: 10px; scroll-snap-align: start; scroll-snap-stop: always; }
 .table-session-rail.has-multiple .table-session-page { flex-basis: calc(80% - 10px); }
 .table-session-rail.has-multiple::after { content: ''; flex: 0 0 20%; }
 .table-session-page:focus-visible { outline: 2px solid #8b5cf6; outline-offset: -2px; }
 
+.table-session-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+.table-session-time { margin-left: auto; white-space: nowrap; }
 .table-session-page > .mt-2 { margin-top: 5px; }
 .table-session-empty { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; padding: 10px; border-top: 1px solid rgb(var(--line-rgb) / .1); color: rgb(var(--content-rgb) / .5); font-size: 12px; }
 
