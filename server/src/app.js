@@ -1,3 +1,4 @@
+import { pwaManifest, pwaIcon, brandedHtml } from './services/pwa.js';
 import { platformDb } from './db.js';
 import { asyncHandler } from './errors.js';
 import platform from './routes/platform.js';
@@ -27,7 +28,9 @@ export function createApp() {
   app.use(express.json({ limit: '20kb' }));
   app.use(cookieParser());
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/manifest.webmanifest', resolveTenant, barOnly, asyncHandler(pwaManifest));
   app.use('/api', resolveTenant);
+  app.get('/api/pwa/icon/:size.png', barOnly, asyncHandler(pwaIcon));
   app.get('/api/site', asyncHandler(async (_req, res) => {
     const context = currentTenant();
     const branding = context?.bar ? await platformDb.bar.findUnique({ where: { id: context.bar.id }, select: { logo: true } }) : null;
@@ -41,8 +44,11 @@ export function createApp() {
     app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
     app.use('/images', express.static(path.join(dist, 'images'), { maxAge: '7d' }));
     app.use('/icons', express.static(path.join(dist, 'icons'), { maxAge: '7d' }));
-    app.use(express.static(dist, { maxAge: 0 }));
-    app.get(/^\/(?!api\/|socket\.io\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    const staticFiles = express.static(dist, { maxAge: 0, index: false });
+    app.use((req, res, next) => req.path === '/index.html' ? next() : staticFiles(req, res, next));
+    app.get(/^\/(?!api\/|socket\.io\/).*/, resolveTenant, asyncHandler(async (_req, res) => {
+      res.set('Cache-Control', 'no-store').type('html').send(await brandedHtml(fs.readFileSync(path.join(dist, 'index.html'), 'utf8')));
+    }));
   }
   app.use(errorHandler);
   return app;

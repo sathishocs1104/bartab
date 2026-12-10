@@ -215,3 +215,30 @@ For a local browser preview using the built client and local API, set `SAAS_HOST
 `PORT=4100`, and `COOKIE_SECURE=false` in the local server environment. Build the client,
 start the API, and open `http://sass.localhost:4100`. New bar Access tabs use the same port.
 `BAR_DEV_PORT` is ignored in production; production Access links always use HTTPS.
+
+## Separate PWA installs for each bar
+
+Each bar hostname serves its own `/manifest.webmanifest` using the name and logo saved
+in the platform portal. Upload the correct logo under each bar before installing.
+The server generates square PNG icons; bars without logos use their first letter.
+Both `/` and `/staff/login` install the same app for that hostname, launching `/staff/login`.
+Different bar hostnames install separately. Keep each hostname on HTTPS and preserve Host
+through the reverse proxy, including manifest and `/api/pwa/icon/` requests.
+
+For this PWA-only update, after committing and pushing the changes:
+
+```bash
+cd ~/bar-easy-release
+git pull --ff-only && \
+npm ci --include=dev && \
+npx prisma generate --schema=server/prisma/schema.prisma && \
+npm -w client run build && \
+pm2 restart bar-easy --update-env
+```
+
+No database migration or menu seed is required for this change. The new `sharp` dependency
+must be installed on the server (do not copy a different operating system's node_modules).
+Check `/manifest.webmanifest` on each public bar URL for the correct name and open its icon
+URLs. Then install each URL on a phone and check both icons launch their own bar login.
+For an existing install still showing the old name/icon, remove that installed app and
+install again from the correct bar URL. On iPhone, use Safari → Share → Add to Home Screen.

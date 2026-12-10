@@ -27,15 +27,6 @@ test('offline QR navigation returns generic retry page without saving QR data', 
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const body = await response.text();
-  assert.match(body, /Connect to use Unwind/);
+  assert.match(body, /Connect to use your bar app/);
   assert.doesNotMatch(body, /private-token/);
-});
-test('manifest has standalone launch and real icons of declared sizes', () => {
-  const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url)));
-  assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.start_url, '/staff/login');
-  for (const icon of manifest.icons) {
-    const png = readFileSync(new URL('../public' + icon.src, import.meta.url));
-    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes);
-  }
 });

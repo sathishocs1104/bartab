@@ -8,6 +8,7 @@ export default defineConfig({
     host: true,
     port: 5173,
     proxy: {
+      '/manifest.webmanifest': { target: 'http://localhost:4100', changeOrigin: false },
       '/api': {
         target: 'http://localhost:4100',
         changeOrigin: false,

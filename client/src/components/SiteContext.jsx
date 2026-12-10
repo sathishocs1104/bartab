@@ -9,7 +9,8 @@ export function SiteProvider({ children }) {
     fetch('/api/site', { credentials: 'same-origin' }).then(async r => {
       const body = await r.json();
       if (!r.ok) throw new Error(body.error || 'Unable to load this bar');
-      if (active) { setSite(body); document.title = body.platform ? 'BarEasy · Superadmin' : body.name; }
+      if (active) { setSite(body); document.title = body.platform ? 'BarEasy · Superadmin' : body.name;
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').content = document.title; }
     }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, []);
