@@ -29,12 +29,14 @@ export function computeBill(items, approvedMemberCount, { partySize = null, spon
   const confirmed = items.filter(i => i.status === 'CONFIRMED');
   const subtotal = confirmed.reduce((sum, i) => sum + i.priceSnapshot * i.qty, 0);
   const offerDiscount = confirmed.reduce((sum, i) => sum + (i.discountSnapshot || 0), 0);
-  // A manual bill discount applies only to lines without a promotional discount.
-  const manualBase = confirmed.filter(i => !i.discountSnapshot).reduce((sum, i) => sum + lineAmount(i), 0);
+  // Apply the final bill discount to the remaining amount after item offers.
+  const manualBase = confirmed.reduce((sum, i) => sum + lineAmount(i), 0);
   const discountAmount = Math.round(manualBase * discountPercent / 100);
   const taxBase = types => confirmed.filter(i => types.includes(i.typeSnapshot));
-  const discounted = list => list.reduce((sum, i) => sum + lineAmount(i), 0)
-    - Math.round(list.filter(i => !i.discountSnapshot).reduce((sum, i) => sum + lineAmount(i), 0) * discountPercent / 100);
+  const discounted = list => {
+    const base = list.reduce((sum, i) => sum + lineAmount(i), 0);
+    return base - Math.round(base * discountPercent / 100);
+  };
   const bar = taxBase(['BAR']);
   const gstBase = taxBase(['FOOD', 'BEVERAGES', 'TOBACCO']);
   const cgst = settings.gstEnabled ? Math.round(discounted(gstBase) * settings.gstRate / 200) : 0;

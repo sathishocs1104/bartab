@@ -54,7 +54,7 @@ export default function StaffShell() {
     socket.on('bill:requested', onBill);
     return () => { socket.off('bill:requested', onBill); };
   }, [socket]);
-  const openAlert = (ev) => { setBillAlerts((a) => a.filter((x) => x.sessionId !== ev.sessionId)); nav(staff.role === 'MANAGER' ? '/admin/sessions' : `/staff/booking/${ev.bookingId}`); };
+  const openAlert = (ev) => { setBillAlerts((a) => a.filter((x) => x.sessionId !== ev.sessionId)); nav(staff.role === 'MANAGER' ? '/admin/sessions' : `/staff/booking/${ev.bookingId}`, { state: { collectPaymentSessionId: ev.sessionId } }); };
   const [pinOpen, setPinOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const mobileMain = new Set(['/admin/dashboard', '/admin/tables', '/admin/menu', '/admin/sessions']);
