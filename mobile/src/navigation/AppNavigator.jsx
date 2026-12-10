@@ -12,6 +12,7 @@ import LoginScreen from '../screens/auth/LoginScreen';
 import TablesScreen from '../screens/waiter/TablesScreen';
 import BookingOrderScreen from '../screens/waiter/BookingOrderScreen';
 import DashboardScreen from '../screens/admin/DashboardScreen';
+import PredictionsScreen from '../screens/admin/PredictionsScreen';
 import ManageTablesScreen from '../screens/admin/ManageTablesScreen';
 import ManageMenuScreen from '../screens/admin/ManageMenuScreen';
 import ManageCategoriesScreen from '../screens/admin/ManageCategoriesScreen';
@@ -78,7 +79,7 @@ function ManagerTabs() {
         name="Sessions"
         component={SessionsScreen}
         options={{
-          tabBarLabel: 'Sessions',
+          tabBarLabel: 'Sales',
           tabBarIcon: ({ color, size }) => <Ionicons name="receipt-outline" size={size - 2} color={color} />,
         }}
       />
@@ -122,6 +123,7 @@ export default function AppNavigator() {
         ) : staff.role === 'MANAGER' ? (
           <>
             <Stack.Screen name="ManagerTabs" component={ManagerTabs} />
+            <Stack.Screen name="Predictions" component={PredictionsScreen} />
             <Stack.Screen name="ManageWaiters" component={ManageWaitersScreen} />
             <Stack.Screen name="ManageCategories" component={ManageCategoriesScreen} />
             <Stack.Screen name="Offers" component={OffersScreen} />

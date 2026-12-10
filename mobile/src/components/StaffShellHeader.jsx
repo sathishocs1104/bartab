@@ -13,7 +13,8 @@ import UnwindLogo from './UnwindLogo';
 
 export default function StaffShellHeader({ navigation }) {
   const { theme, isDark, toggleTheme } = useTheme();
-  const { staff, online, logout, billAlerts, dismissBillAlert } = useStaff();
+  const { staff, site, online, logout, billAlerts, dismissBillAlert } = useStaff();
+  const pinLabel = site?.passwordLogin && staff?.role === 'MANAGER' ? 'Change password' : 'Change PIN';
   const r = useResponsive();
   const insets = r.insets;
   const [accountOpen, setAccountOpen] = useState(false);
@@ -54,9 +55,11 @@ export default function StaffShellHeader({ navigation }) {
             justifyContent: 'space-between',
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, paddingRight: 8 }}>
             <UnwindLogo size={34} borderRadius={11} />
-            <Text style={{ fontFamily: FONTS.displayBold, fontSize: 18, color: theme.content }}>Unwind</Text>
+            <Text numberOfLines={1} style={{ fontFamily: FONTS.displayBold, fontSize: 18, color: theme.content, flexShrink: 1 }}>
+              {site?.name || 'Bar Easy'}
+            </Text>
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -159,7 +162,7 @@ export default function StaffShellHeader({ navigation }) {
             onPress={toggleTheme}
           />
           <GhostButton
-            title="Change PIN"
+            title={pinLabel}
             icon="key-outline"
             onPress={() => {
               setAccountOpen(false);

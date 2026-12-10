@@ -1,36 +1,56 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Defs, LinearGradient as SvgLinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Defs, LinearGradient as SvgLinearGradient, Path, Stop } from 'react-native-svg';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { DEFAULT_API_ORIGIN, staffApi } from '../../lib/api';
+import { staffApi } from '../../lib/api';
 import { useStaff } from '../../context/StaffContext';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
-import { AppInput, AppScrollView, GhostButton, PrimaryButton, Sheet } from '../../components/ui';
+import { AppInput, AppScrollView } from '../../components/ui';
+import BarQrScannerSheet from '../../components/BarQrScannerSheet';
 import UnwindLogo from '../../components/UnwindLogo';
 
 const LOUNGE_BG = require('../../../assets/restaurant-lounge.webp');
 
 export default function LoginScreen() {
   const { theme, isDark, toggleTheme } = useTheme();
-  const { login, apiOrigin, setApiOrigin } = useStaff();
+  const { login, barSelected, apiOrigin, connectBar, site, siteError, linkingBar } = useStaff();
   const r = useResponsive();
   const insets = r.insets;
+  const [qrOpen, setQrOpen] = useState(false);
+  const prevOriginRef = useRef(apiOrigin);
+
+  useEffect(() => {
+    if (apiOrigin && apiOrigin !== prevOriginRef.current) {
+      setQrOpen(false);
+    }
+    prevOriginRef.current = apiOrigin;
+  }, [apiOrigin]);
+
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const [serverOpen, setServerOpen] = useState(false);
-  const [originDraft, setOriginDraft] = useState(apiOrigin);
   const pinRef = useRef(null);
 
+  const openBarSetup = () => {
+    setErr('');
+    setQrOpen(true);
+  };
+
+  const handleQrDetected = async (origin) => {
+    setErr('');
+    await connectBar(origin);
+    setPin('');
+    setQrOpen(false);
+  };
+
   const submit = async () => {
-    if (busy || !name.trim() || pin.length !== 4) return;
+    if (!barSelected || busy || !name.trim() || pin.length < 4 || site?.platform) return;
     setBusy(true);
     setErr('');
     try {
@@ -43,12 +63,7 @@ export default function LoginScreen() {
     setBusy(false);
   };
 
-  const saveServer = async () => {
-    await setApiOrigin(originDraft || DEFAULT_API_ORIGIN);
-    setServerOpen(false);
-  };
-
-  const canSubmit = !busy && name.trim().length > 0 && pin.length === 4;
+  const canSubmit = barSelected && !busy && !site?.platform && name.trim().length > 0 && pin.length >= 4;
   const focusBorderColor = isDark ? 'rgba(167, 139, 250, 0.78)' : '#8B5CF6';
   const idleInputBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : '#DDD6F2';
   const inputBg = isDark ? 'rgba(255, 255, 255, 0.06)' : '#FFFFFF';
@@ -112,10 +127,7 @@ export default function LoginScreen() {
         >
           <Pressable
             unstable_pressDelay={0}
-            onPress={() => {
-              setOriginDraft(apiOrigin);
-              setServerOpen(true);
-            }}
+            onPress={openBarSetup}
             style={{
               height: 44,
               borderRadius: 999,
@@ -133,8 +145,8 @@ export default function LoginScreen() {
               elevation: 3,
             }}
           >
-            <Ionicons name="settings-outline" size={16} color={theme.contentMuted} />
-            <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.contentMuted }}>Server</Text>
+            <Ionicons name="qr-code-outline" size={16} color={theme.accent} />
+            <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.content }}>Bar Setup</Text>
           </Pressable>
 
           <Pressable
@@ -195,57 +207,32 @@ export default function LoginScreen() {
               end={{ x: 1, y: 1 }}
               style={{ padding: r.isCompact ? 22 : 28, gap: 18 }}
             >
-              <View style={{ alignItems: 'center' }}>
+              <View style={{ alignItems: 'center', width: '100%' }}>
                 {!r.isLandscape ? (
                   <UnwindLogo size={58} borderRadius={18} style={{ marginBottom: 14 }} />
                 ) : null}
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text
-                    style={{
-                      fontFamily: FONTS.displayExtra,
-                      fontSize: r.isCompact ? 27 : 31,
-                      letterSpacing: -0.6,
-                      color: isDark ? '#FFFFFF' : '#141432',
-                    }}
-                  >
-                    Unwind{' '}
-                  </Text>
-                  <Svg height={r.isCompact ? 34 : 38} width={86}>
-                    <Defs>
-                      <SvgLinearGradient id="unwindStaffWord" x1="0%" y1="0%" x2="100%" y2="0%">
-                        {isDark ? (
-                          <>
-                            <Stop offset="0%" stopColor="#C4B5FD" />
-                            <Stop offset="100%" stopColor="#A5B4FC" />
-                          </>
-                        ) : (
-                          <>
-                            <Stop offset="0%" stopColor="#7C3AED" />
-                            <Stop offset="100%" stopColor="#5B21B6" />
-                          </>
-                        )}
-                      </SvgLinearGradient>
-                    </Defs>
-                    <SvgText
-                      fill="url(#unwindStaffWord)"
-                      fontSize={r.isCompact ? 27 : 31}
-                      fontWeight="800"
-                      fontFamily={FONTS.displayExtra}
-                      x="0"
-                      y={r.isCompact ? 27 : 30}
-                    >
-                      Staff
-                    </SvgText>
-                  </Svg>
-                </View>
+                <Text
+                  style={{
+                    width: '100%',
+                    fontFamily: FONTS.displayExtra,
+                    fontSize: r.isCompact ? 25 : 29,
+                    letterSpacing: -0.5,
+                    textAlign: 'center',
+                    color: isDark ? '#FFFFFF' : '#141432',
+                  }}
+                >
+                  {barSelected ? site?.name || 'Bar Easy' : 'Bar Easy'}
+                </Text>
 
-                <Text style={{ marginTop: 4, fontFamily: FONTS.sans, fontSize: 14.5, color: theme.contentMuted }}>
-                  Sign in with your name and PIN
+                <Text style={{ marginTop: 4, fontFamily: FONTS.sans, fontSize: 14, textAlign: 'center', color: theme.contentMuted }}>
+                  {barSelected
+                    ? 'Sign in with your username and password / PIN'
+                    : 'Tap Bar Setup to scan your bar QR code'}
                 </Text>
               </View>
 
-              <View style={{ gap: 12 }}>
+              <View style={{ gap: 12, opacity: barSelected ? 1 : 0.55 }}>
                 <View style={{ position: 'relative', justifyContent: 'center' }}>
                   <View style={{ position: 'absolute', left: 15, zIndex: 2 }} pointerEvents="none">
                     <Ionicons
@@ -255,6 +242,7 @@ export default function LoginScreen() {
                     />
                   </View>
                   <AppInput
+                    editable={barSelected}
                     placeholder="Enter your name"
                     autoCapitalize="words"
                     autoCorrect={false}
@@ -290,14 +278,18 @@ export default function LoginScreen() {
                   </View>
                   <AppInput
                     ref={pinRef}
-                    placeholder="Enter 4-digit PIN"
-                    keyboardType="number-pad"
+                    editable={barSelected}
+                    placeholder="Password or waiter PIN"
+                    accessibilityLabel="Password or PIN"
+                    keyboardType="default"
+                    autoCapitalize="none"
+                    autoCorrect={false}
                     returnKeyType="done"
                     secureTextEntry={!showPin}
-                    maxLength={4}
+                    maxLength={128}
                     autoComplete="current-password"
                     value={pin}
-                    onChangeText={(v) => setPin(v.replace(/\D/g, '').slice(0, 4))}
+                    onChangeText={setPin}
                     onFocus={() => setFocusedField('pin')}
                     onBlur={() => setFocusedField((f) => (f === 'pin' ? null : f))}
                     onSubmitEditing={submit}
@@ -311,12 +303,12 @@ export default function LoginScreen() {
                       paddingRight: 48,
                       fontSize: 16,
                       fontFamily: FONTS.sansMedium,
-                      letterSpacing: pin && !showPin ? 4 : 0,
+                      letterSpacing: pin && !showPin && pin.length <= 4 ? 4 : 0,
                     }}
                   />
                   <Pressable
                     unstable_pressDelay={0}
-                    accessibilityLabel={showPin ? 'Hide PIN' : 'Show PIN'}
+                    accessibilityLabel={showPin ? 'Hide password or PIN' : 'Show password or PIN'}
                     onPress={() => setShowPin((v) => !v)}
                     hitSlop={6}
                     style={{
@@ -338,7 +330,7 @@ export default function LoginScreen() {
                 </View>
               </View>
 
-              {err ? (
+              {(err || siteError) ? (
                 <View
                   style={{
                     borderRadius: 12,
@@ -350,82 +342,106 @@ export default function LoginScreen() {
                   }}
                 >
                   <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.rose, textAlign: 'center' }}>
-                    {err}
+                    {err || siteError}
                   </Text>
                 </View>
               ) : null}
 
-              <Pressable
-                disabled={!canSubmit}
-                unstable_pressDelay={0}
-                onPress={submit}
-                style={({ pressed }) => ({
-                  height: 50,
-                  borderRadius: 14,
-                  overflow: 'hidden',
-                  opacity: !canSubmit ? 0.5 : 1,
-                  transform: [{ scale: pressed && canSubmit ? 0.98 : 1 }],
-                  shadowColor: '#7C3AED',
-                  shadowOpacity: canSubmit ? 0.38 : 0,
-                  shadowRadius: 14,
-                  shadowOffset: { width: 0, height: 6 },
-                  elevation: canSubmit ? 5 : 0,
-                })}
-              >
-                <LinearGradient
-                  colors={['#7C3AED', '#5B21B6']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{
-                    flex: 1,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                  }}
+              {!barSelected ? (
+                <Pressable
+                  disabled={linkingBar}
+                  unstable_pressDelay={0}
+                  onPress={openBarSetup}
+                  style={({ pressed }) => ({
+                    height: 50,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    opacity: linkingBar ? 0.6 : 1,
+                    transform: [{ scale: pressed && !linkingBar ? 0.98 : 1 }],
+                    shadowColor: '#7C3AED',
+                    shadowOpacity: linkingBar ? 0 : 0.38,
+                    shadowRadius: 14,
+                    shadowOffset: { width: 0, height: 6 },
+                    elevation: linkingBar ? 0 : 5,
+                  })}
                 >
-                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16, color: '#FFFFFF' }}>
-                    {busy ? 'Signing in…' : 'Sign in'}
-                  </Text>
-                  {!busy ? <Ionicons name="arrow-forward-outline" size={18} color="#FFFFFF" /> : null}
-                </LinearGradient>
-              </Pressable>
+                  <LinearGradient
+                    colors={['#7C3AED', '#5B21B6']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Ionicons name="qr-code-outline" size={18} color="#FFFFFF" />
+                    <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16, color: '#FFFFFF' }}>
+                      {linkingBar ? 'Connecting bar…' : 'Bar Setup'}
+                    </Text>
+                  </LinearGradient>
+                </Pressable>
+              ) : (
+                <>
+                  <Pressable
+                    disabled={!canSubmit}
+                    unstable_pressDelay={0}
+                    onPress={submit}
+                    style={({ pressed }) => ({
+                      height: 50,
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      opacity: !canSubmit ? 0.5 : 1,
+                      transform: [{ scale: pressed && canSubmit ? 0.98 : 1 }],
+                      shadowColor: '#7C3AED',
+                      shadowOpacity: canSubmit ? 0.38 : 0,
+                      shadowRadius: 14,
+                      shadowOffset: { width: 0, height: 6 },
+                      elevation: canSubmit ? 5 : 0,
+                    })}
+                  >
+                    <LinearGradient
+                      colors={['#7C3AED', '#5B21B6']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16, color: '#FFFFFF' }}>
+                        {busy ? 'Signing in…' : 'Sign in'}
+                      </Text>
+                      {!busy ? <Ionicons name="arrow-forward-outline" size={18} color="#FFFFFF" /> : null}
+                    </LinearGradient>
+                  </Pressable>
 
-              <Text
-                numberOfLines={1}
-                style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentSubtle, textAlign: 'center' }}
-              >
-                {apiOrigin}
-              </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentSubtle, textAlign: 'center', flexShrink: 1 }}
+                    >
+                      {apiOrigin}
+                    </Text>
+                    <Pressable unstable_pressDelay={0} onPress={openBarSetup} hitSlop={8}>
+                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: theme.accent, textDecorationLine: 'underline' }}>
+                        Bar Setup
+                      </Text>
+                    </Pressable>
+                  </View>
+                </>
+              )}
             </LinearGradient>
           </View>
         </AppScrollView>
       </KeyboardAvoidingView>
 
-      <Sheet open={serverOpen} onClose={() => setServerOpen(false)} title="Server URL">
-        <View style={{ gap: 12 }}>
-          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
-            Use the hosted dev server or your local LAN IP (for example http://192.168.1.50:4100).
-          </Text>
-          <AppInput
-            value={originDraft}
-            onChangeText={setOriginDraft}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            placeholder="https://bareasy.oclocksoftware.info"
-          />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <GhostButton
-              small
-              style={{ flex: 1 }}
-              title="Use Dev Server"
-              onPress={() => setOriginDraft('https://bareasy.oclocksoftware.info')}
-            />
-            <PrimaryButton small style={{ flex: 1 }} title="Save" onPress={saveServer} />
-          </View>
-        </View>
-      </Sheet>
+      <BarQrScannerSheet open={qrOpen} onClose={() => setQrOpen(false)} onDetected={handleQrDetected} />
     </View>
   );
 }

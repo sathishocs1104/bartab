@@ -1,7 +1,8 @@
 {
   "expo": {
-    "name": "Unwind Staff",
-    "slug": "unwind-staff",
+    "name": "Bar Easy",
+    "slug": "bar-easy",
+    "scheme": "bareasy",
     "version": "1.0.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
@@ -9,6 +10,9 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "info.oclocksoftware.bareasy.staff",
+      "associatedDomains": [
+        "applinks:*.bareasy.oclocksoftware.info"
+      ],
       "infoPlist": {
         "NSCameraUsageDescription": "Scan customer confirmation QR codes at the table."
       },
@@ -16,6 +20,28 @@
     },
     "android": {
       "package": "info.oclocksoftware.bareasy.staff",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "*.bareasy.oclocksoftware.info",
+              "pathPrefix": "/app-setup"
+            },
+            {
+              "scheme": "https",
+              "host": "*.bareasy.oclocksoftware.info",
+              "pathPrefix": "/staff/login"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "permissions": [
         "CAMERA",
         "VIBRATE"
@@ -32,7 +58,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Unwind Staff to scan customer confirmation QR codes."
+          "cameraPermission": "Allow Bar Easy to scan customer confirmation QR codes."
         }
       ],
       "expo-secure-store",

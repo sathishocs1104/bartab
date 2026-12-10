@@ -1,7 +1,26 @@
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { useStaff } from '../context/StaffContext';
 
 export default function UnwindLogo({ size = 42, borderRadius = 13, style }) {
+  const { barSelected, site, apiOrigin } = useStaff();
+  const [imgErr, setImgErr] = useState(false);
+  const rawLogo = barSelected ? site?.logo || '' : '';
+  const logoUri = !barSelected
+    ? ''
+    : rawLogo
+      ? /^(data:|https?:)/i.test(rawLogo)
+        ? rawLogo
+        : `${apiOrigin}${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`
+      : apiOrigin
+        ? `${apiOrigin}/api/pwa/icon/192.png`
+        : '';
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [logoUri]);
+
   return (
     <View
       style={[
@@ -19,7 +38,15 @@ export default function UnwindLogo({ size = 42, borderRadius = 13, style }) {
         style,
       ]}
     >
-      <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+      {logoUri && !imgErr ? (
+        <Image
+          source={{ uri: logoUri }}
+          style={{ width: size, height: size }}
+          resizeMode="contain"
+          onError={() => setImgErr(true)}
+        />
+      ) : (
+        <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
         <Defs>
           <LinearGradient id="unwindMarkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <Stop offset="0%" stopColor="#A36BFF" />
@@ -41,7 +68,8 @@ export default function UnwindLogo({ size = 42, borderRadius = 13, style }) {
         <Circle cx="35" cy="27" r="5" fill="#84CC16" />
         <Circle cx="35" cy="27" r="2" fill="#F97316" />
         <Path d="M15 13c8-2 26-2 34 0" stroke="#FFFFFF" strokeOpacity={0.6} strokeWidth="2" strokeLinecap="round" />
-      </Svg>
+        </Svg>
+      )}
     </View>
   );
 }

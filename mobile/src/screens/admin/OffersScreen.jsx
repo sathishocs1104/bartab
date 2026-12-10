@@ -27,6 +27,8 @@ const fresh = () => ({
   name: '',
   kind: 'PERCENT',
   percent: 20,
+  buyQty: 1,
+  freeQty: 1,
   active: true,
   startDate: indiaToday(),
   endDate: indiaToday(),
@@ -90,7 +92,7 @@ export default function OffersScreen({ navigation }) {
   const open = (offer) => {
     setEditing(offer || null);
     setStep(0);
-    setForm(offer ? Object.fromEntries(Object.keys(fresh()).map((key) => [key, offer[key]])) : fresh());
+    setForm(offer ? Object.fromEntries(Object.keys(fresh()).map((key) => [key, offer[key] ?? fresh()[key]])) : fresh());
     setRange(!!offer && offer.startDate !== offer.endDate);
     setError('');
   };
@@ -106,7 +108,7 @@ export default function OffersScreen({ navigation }) {
         })
     : [];
 
-  const discountLabel = form?.kind === 'BOGO' ? 'Buy 1 Get 1 free' : `${form?.percent}% off`;
+  const discountLabel = form?.kind === 'BOGO' ? `Buy ${form.buyQty} Get ${form.freeQty} free` : `${form?.percent}% off`;
   const suggestedName = `${discountLabel} · ${selectedNames[0] || 'Happy hours'}${
     selectedNames.length > 1 ? ` + ${selectedNames.length - 1} more` : ''
   }`.slice(0, 80);
@@ -123,6 +125,14 @@ export default function OffersScreen({ navigation }) {
       (!Number.isInteger(Number(form.percent)) || Number(form.percent) < 1 || Number(form.percent) > 100)
     ) {
       return 'Enter a discount from 1% to 100%.';
+    }
+    if (
+      current === 0 &&
+      form.kind === 'BOGO' &&
+      (![form.buyQty, form.freeQty].every((v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 49) ||
+        Number(form.buyQty) + Number(form.freeQty) > 50)
+    ) {
+      return 'Enter whole quantities of at least 1, with a combined total of 50 or fewer.';
     }
     if (current === 1 && !selectedNames.length) {
       return 'Choose at least one category or item for this offer.';
@@ -167,6 +177,8 @@ export default function OffersScreen({ navigation }) {
     try {
       const data = {
         ...form,
+        buyQty: Number(form.buyQty),
+        freeQty: Number(form.freeQty),
         name: form.name.trim() || suggestedName,
         menuItemIds: form.scope === 'ITEMS' ? form.menuItemIds : [],
         categories: form.scope === 'CATEGORIES' ? form.categories : [],
@@ -268,7 +280,7 @@ export default function OffersScreen({ navigation }) {
         ) : !offers.length ? (
           <GlassCard style={{ paddingVertical: 28, alignItems: 'center' }}>
             <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 14.5, color: theme.contentMuted, textAlign: 'center' }}>
-              No offers yet. Start with a discount or a Buy 1 Get 1 offer.
+              No offers yet. Start with a discount or a Buy X Get Y free offer.
             </Text>
           </GlassCard>
         ) : (
@@ -353,7 +365,7 @@ export default function OffersScreen({ navigation }) {
                 <View style={{ gap: 10 }}>
                   {[
                     ['PERCENT', 'Discount on the price', 'For example, 20% off selected drinks'],
-                    ['BOGO', 'Buy 1 Get 1 free', 'Two of the same item and size for the price of one'],
+                    ['BOGO', 'Buy X Get Y free', 'Choose how many items to buy and how many are free'],
                   ].map(([kind, title, hint]) => {
                     const active = form.kind === kind;
                     return (
@@ -439,10 +451,42 @@ export default function OffersScreen({ navigation }) {
                     ) : null}
                   </View>
                 ) : (
-                  <View style={{ borderRadius: 12, backgroundColor: theme.accentBg, padding: 12 }}>
-                    <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.content }}>
-                      Order 2 together → pay for 1. Order 3 together → pay for 2. Both must be the same item and size.
-                    </Text>
+                  <View style={{ gap: 10 }}>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      {[
+                        ['buyQty', 'Buy (X)'],
+                        ['freeQty', 'Get free (Y)'],
+                      ].map(([key, label]) => (
+                        <View key={key} style={{ flex: 1, gap: 6 }}>
+                          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content }}>{label}</Text>
+                          <AppInput
+                            keyboardType="number-pad"
+                            maxLength={2}
+                            value={String(form[key] ?? '')}
+                            onChangeText={(v) => change(key, v.replace(/\D/g, ''))}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                    {!validateStep(0) ? (
+                      <View style={{ borderRadius: 12, backgroundColor: theme.accentBg, padding: 12, gap: 4 }}>
+                        <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 19, color: theme.content }}>
+                          • Add {Number(form.buyQty) + Number(form.freeQty)} items to the same order round.
+                        </Text>
+                        <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 19, color: theme.content }}>
+                          • Pay for {form.buyQty} items; {form.freeQty} items are free.
+                        </Text>
+                        <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 19, color: theme.content }}>
+                          • All items must be the same menu item and size.
+                        </Text>
+                        <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 19, color: theme.content }}>
+                          • Each complete group of {Number(form.buyQty) + Number(form.freeQty)} gets this offer. Extra items are charged at the regular price.
+                        </Text>
+                        <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 19, color: theme.content }}>
+                          • Example: {Number(form.buyQty) + Number(form.freeQty) + 1} items → {form.freeQty} free, pay for {Number(form.buyQty) + 1}.
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 )}
               </View>

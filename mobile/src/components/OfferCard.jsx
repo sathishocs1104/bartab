@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../context/ThemeContext';
 import { FONTS } from '../theme/tokens';
 import { offerDate, offerStatus } from '../lib/offerDisplay';
@@ -12,6 +13,18 @@ export default function OfferCard({ offer, catalog, now, busy, onEdit, onToggle,
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const status = offerStatus(offer, now);
+  const isBogo = offer.kind === 'BOGO';
+  const kindCardBg = isBogo
+    ? theme.isDark
+      ? 'rgba(16, 185, 129, 0.10)'
+      : '#ECFDF5'
+    : theme.isDark
+      ? 'rgba(14, 165, 233, 0.10)'
+      : '#EFF6FF';
+  const kindBorder = isBogo ? theme.mintBorder : theme.skyBorder;
+  const kindBoxBg = theme.isDark ? 'rgba(15, 23, 42, 0.48)' : 'rgba(255, 255, 255, 0.94)';
+  const kindIcon = isBogo ? theme.mint : theme.sky;
+
   const categories = offer.scope === 'CATEGORIES';
   const names = categories
     ? offer.categories
@@ -30,68 +43,127 @@ export default function OfferCard({ offer, catalog, now, busy, onEdit, onToggle,
           : days.map((day) => DAYS[day]).join(', ');
 
   return (
-    <GlassCard style={[{ padding: 0, overflow: 'hidden' }, style]}>
+    <GlassCard borderColor={kindBorder} style={[{ padding: 0, overflow: 'hidden', backgroundColor: kindCardBg }, style]}>
       <View style={{ padding: 16, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <Chip label={status.label} tone={status.tone} />
-          <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12, color: theme.contentSubtle }}>
-            {categories
-              ? `${names.length} ${names.length === 1 ? 'category' : 'categories'}`
-              : `${names.length} ${names.length === 1 ? 'item' : 'items'}`}
-          </Text>
+          <View
+            style={{
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: theme.line,
+              backgroundColor: kindBoxBg,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+            }}
+          >
+            <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: theme.contentMuted }}>
+              {categories
+                ? `${names.length} ${names.length === 1 ? 'category' : 'categories'}`
+                : `${names.length} ${names.length === 1 ? 'dish' : 'dishes'}`}
+            </Text>
+          </View>
         </View>
 
         <View style={{ gap: 2 }}>
-          <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 22, color: theme.accent }}>
-            {offer.kind === 'BOGO' ? 'Buy 1 Get 1 free' : `${offer.percent}% off`}
+          <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 22, color: theme.content }}>
+            {isBogo ? `Buy ${offer.buyQty ?? 1} Get ${offer.freeQty ?? 1} free` : `${offer.percent}% off`}
           </Text>
-          <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 14, color: theme.contentMuted }}>{offer.name}</Text>
+          <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14, color: theme.contentMuted }}>{offer.name}</Text>
         </View>
 
         <View style={{ gap: 6 }}>
-          <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: theme.contentSubtle }}>
-            {categories ? 'On all items in' : 'On these items'}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.7, color: theme.contentSubtle }}>
+              {categories ? 'On all items in' : 'Dishes included'}
+            </Text>
+            {names.length > 3 ? (
+              <Pressable unstable_pressDelay={0} onPress={() => setExpanded(!expanded)} style={{ paddingVertical: 2 }}>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12.5, color: kindIcon }}>
+                  {expanded ? 'Show less' : `+${names.length - 3} more`}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {(expanded ? names : names.slice(0, 2)).map((name, index) => (
+            {(expanded ? names : names.slice(0, 3)).map((name, index) => (
               <View
                 key={`${name}-${index}`}
-                style={{ borderRadius: 8, backgroundColor: theme.surfaceSoft, paddingHorizontal: 10, paddingVertical: 6 }}
+                style={{
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: kindBorder,
+                  backgroundColor: kindBoxBg,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                }}
               >
-                <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 13, color: theme.content }}>{name}</Text>
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.content }}>{name}</Text>
               </View>
             ))}
           </View>
-          {names.length > 2 ? (
-            <Pressable unstable_pressDelay={0} onPress={() => setExpanded(!expanded)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
-              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.accent }}>
-                {expanded ? 'Show less' : `View ${names.length - 2} more`}
-              </Text>
-            </Pressable>
-          ) : null}
-          {offer.kind === 'BOGO' ? (
+          {isBogo ? (
             <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: theme.contentSubtle }}>
               Same item & size, ordered together.
             </Text>
           ) : null}
         </View>
 
-        <View style={{ borderRadius: 14, backgroundColor: theme.surfaceSoft, padding: 12, gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
-              {offer.allDay ? 'All day' : `${prettyTime(offer.startTime)} – ${prettyTime(offer.endTime)}`}
-            </Text>
-            {!offer.allDay && offer.endTime < offer.startTime ? (
-              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: theme.accent }}>next day</Text>
-            ) : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View
+            style={{
+              flex: 1,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: kindBorder,
+              backgroundColor: kindBoxBg,
+              padding: 10,
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 8,
+            }}
+          >
+            <Ionicons name="time-outline" size={16} color={kindIcon} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, color: theme.contentSubtle }}>
+                Time
+              </Text>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content, marginTop: 2 }}>
+                {offer.allDay ? 'All day' : `${prettyTime(offer.startTime)} – ${prettyTime(offer.endTime)}`}
+              </Text>
+              {!offer.allDay && offer.endTime < offer.startTime ? (
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11, color: kindIcon }}>Ends next day</Text>
+              ) : null}
+            </View>
           </View>
-          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
-            {offerDate(offer.startDate)}
-            {offer.startDate !== offer.endDate ? ` – ${offerDate(offer.endDate)}` : ''}
-          </Text>
-          <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: theme.contentSubtle }}>
-            {offer.startDate !== offer.endDate ? `${dayLabel} · India time` : 'India time'}
-          </Text>
+
+          <View
+            style={{
+              flex: 1,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: kindBorder,
+              backgroundColor: kindBoxBg,
+              padding: 10,
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 8,
+            }}
+          >
+            <Ionicons name="calendar-outline" size={16} color={kindIcon} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, color: theme.contentSubtle }}>
+                Date
+              </Text>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.content, marginTop: 2 }}>
+                {offerDate(offer.startDate)}
+                {offer.startDate !== offer.endDate ? ` – ${offerDate(offer.endDate)}` : ''}
+              </Text>
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 11, color: theme.contentSubtle }}>
+                {offer.startDate !== offer.endDate ? `${dayLabel} · IST` : 'India time (IST)'}
+              </Text>
+            </View>
+          </View>
         </View>
 
         <Text style={{ fontFamily: FONTS.sans, fontSize: 12, lineHeight: 17, color: theme.contentMuted }}>
@@ -104,7 +176,8 @@ export default function OfferCard({ offer, catalog, now, busy, onEdit, onToggle,
           flexDirection: 'row',
           gap: 8,
           borderTopWidth: 1,
-          borderTopColor: theme.line,
+          borderTopColor: kindBorder,
+          backgroundColor: theme.isDark ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.60)',
           padding: 12,
         }}
       >

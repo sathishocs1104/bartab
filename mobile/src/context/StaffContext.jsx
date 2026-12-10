@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, Vibration } from 'react-native';
+import { AppState, Linking, Vibration } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { io } from 'socket.io-client';
-import { configureApi, DEFAULT_API_ORIGIN, getApiOrigin, staffApi } from '../lib/api';
+import { configureApi, DEFAULT_API_ORIGIN, getApiOrigin, parseBarSetupLink, resolveBarInput, staffApi } from '../lib/api';
 
 const AUTH_KEY = 'bt_staff_auth';
 const ORIGIN_KEY = 'bt_api_origin';
+const LEGACY_RECENT_BARS_KEY = 'bt_recent_bars';
+const DEFAULT_SITE = { name: 'Bar Easy', logo: '', platform: false, passwordLogin: false };
 
 const StaffContext = createContext(null);
 
@@ -15,12 +17,62 @@ export function StaffProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [staff, setStaff] = useState(null);
   const [token, setToken] = useState(null);
-  const [apiOrigin, setApiOriginState] = useState(DEFAULT_API_ORIGIN);
+  const [barSelected, setBarSelected] = useState(false);
+  const [apiOrigin, setApiOriginState] = useState('');
+  const [site, setSite] = useState(DEFAULT_SITE);
+  const [siteError, setSiteError] = useState('');
+  const [linkingBar, setLinkingBar] = useState(false);
   const [online, setOnline] = useState(false);
   const [socket, setSocket] = useState(null);
   const [billAlerts, setBillAlerts] = useState([]);
   const billAlertsRef = useRef([]);
   billAlertsRef.current = billAlerts;
+  const apiOriginRef = useRef('');
+  apiOriginRef.current = apiOrigin;
+  const lastLinkRef = useRef({ url: '', at: 0 });
+
+  const fetchSite = useCallback(async (originOverride) => {
+    const base = (originOverride || getApiOrigin() || DEFAULT_API_ORIGIN).trim().replace(/\/+$/, '');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const res = await fetch(`${base}/api/site`, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(body?.error || (res.status === 404 ? 'Bar not found. Check the bar name and try again.' : 'Unable to load this bar.'));
+      }
+      if (!body || typeof body !== 'object') {
+        throw new Error('Unexpected response from server.');
+      }
+      if (body.platform) {
+        throw new Error('This is the platform admin portal. Enter your bar name instead.');
+      }
+      return { ...DEFAULT_SITE, ...body };
+    } catch (e) {
+      if (e?.name === 'AbortError') {
+        throw new Error('Connection timed out. Check your internet connection or bar name.');
+      }
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }, []);
+
+  const loadSite = useCallback(async (originOverride) => {
+    try {
+      const nextSite = await fetchSite(originOverride);
+      setSite(nextSite);
+      setSiteError('');
+      return nextSite;
+    } catch {
+      setSite(DEFAULT_SITE);
+      setSiteError('');
+      return null;
+    }
+  }, [fetchSite]);
 
   const logout = useCallback(async () => {
     configureApi({ token: null });
@@ -37,15 +89,48 @@ export function StaffProvider({ children }) {
   useEffect(() => {
     (async () => {
       try {
-        const [savedOrigin, savedAuth] = await Promise.all([
+        await AsyncStorage.removeItem(LEGACY_RECENT_BARS_KEY).catch(() => {});
+        const [savedOrigin, savedAuth, initialUrl] = await Promise.all([
           AsyncStorage.getItem(ORIGIN_KEY),
           SecureStore.getItemAsync(AUTH_KEY),
+          Linking.getInitialURL().catch(() => null),
         ]);
-        const resolvedOrigin = (savedOrigin || DEFAULT_API_ORIGIN).trim().replace(/\/+$/, '');
-        setApiOriginState(resolvedOrigin);
-        configureApi({ origin: resolvedOrigin });
 
-        if (savedAuth) {
+        let activeOrigin = (savedOrigin || DEFAULT_API_ORIGIN || '').trim().replace(/\/+$/, '');
+        let allowSavedAuth = Boolean(savedOrigin && activeOrigin === savedOrigin);
+
+        const linked = initialUrl ? parseBarSetupLink(initialUrl) : null;
+        if (linked?.origin) {
+          try {
+            const linkedSite = await fetchSite(linked.origin);
+            allowSavedAuth = Boolean(savedOrigin && savedOrigin === linked.origin);
+            if (!allowSavedAuth) {
+              await SecureStore.deleteItemAsync(AUTH_KEY).catch(() => {});
+            }
+            activeOrigin = linked.origin;
+            setApiOriginState(activeOrigin);
+            setBarSelected(true);
+            configureApi({ origin: activeOrigin });
+            setSite(linkedSite);
+            setSiteError('');
+            await AsyncStorage.setItem(ORIGIN_KEY, activeOrigin).catch(() => {});
+          } catch (e) {
+            setSiteError(e?.message || 'Unable to connect to this bar link.');
+            if (activeOrigin) {
+              setApiOriginState(activeOrigin);
+              setBarSelected(true);
+              configureApi({ origin: activeOrigin });
+              loadSite(activeOrigin);
+            }
+          }
+        } else if (activeOrigin) {
+          setApiOriginState(activeOrigin);
+          setBarSelected(true);
+          configureApi({ origin: activeOrigin });
+          loadSite(activeOrigin);
+        }
+
+        if (activeOrigin && allowSavedAuth && savedAuth) {
           const parsed = JSON.parse(savedAuth);
           if (parsed?.token && parsed?.staff) {
             configureApi({ token: parsed.token });
@@ -59,7 +144,7 @@ export function StaffProvider({ children }) {
         setReady(true);
       }
     })();
-  }, []);
+  }, [fetchSite, loadSite]);
 
   const login = useCallback(async ({ token: nextToken, staff: nextStaff }) => {
     configureApi({ token: nextToken });
@@ -68,12 +153,66 @@ export function StaffProvider({ children }) {
     await SecureStore.setItemAsync(AUTH_KEY, JSON.stringify({ token: nextToken, staff: nextStaff })).catch(() => {});
   }, []);
 
+  const connectBar = useCallback(async (rawInput) => {
+    const resolved = resolveBarInput(rawInput);
+    if (resolved.error) throw new Error(resolved.error);
+    const nextSite = await fetchSite(resolved.origin);
+    if (apiOriginRef.current && apiOriginRef.current !== resolved.origin) {
+      await logout();
+    }
+    setApiOriginState(resolved.origin);
+    configureApi({ origin: resolved.origin });
+    setSite(nextSite);
+    setSiteError('');
+    setBarSelected(true);
+    await AsyncStorage.setItem(ORIGIN_KEY, resolved.origin).catch(() => {});
+    return nextSite;
+  }, [fetchSite, logout]);
+
+  useEffect(() => {
+    const handleIncomingUrl = async (url) => {
+      if (!url) return;
+      const now = Date.now();
+      if (lastLinkRef.current.url === url && now - lastLinkRef.current.at <= 1500) return;
+      const linked = parseBarSetupLink(url);
+      if (!linked?.origin) return;
+      lastLinkRef.current = { url, at: now };
+      setLinkingBar(true);
+      setSiteError('');
+      try {
+        await connectBar(linked.origin);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      } catch (e) {
+        setSiteError(e?.message || 'Unable to connect to this bar link.');
+      } finally {
+        setLinkingBar(false);
+      }
+    };
+
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      handleIncomingUrl(url);
+    });
+    return () => sub.remove();
+  }, [connectBar]);
+
+  const clearBar = useCallback(async () => {
+    await logout();
+    setBarSelected(false);
+    setApiOriginState('');
+    setSite(DEFAULT_SITE);
+    setSiteError('');
+    configureApi({ origin: '' });
+    await AsyncStorage.removeItem(ORIGIN_KEY).catch(() => {});
+  }, [logout]);
+
   const updateApiOrigin = useCallback(async (nextOrigin) => {
     const clean = (nextOrigin || DEFAULT_API_ORIGIN).trim().replace(/\/+$/, '');
     setApiOriginState(clean);
+    setBarSelected(true);
     configureApi({ origin: clean });
     await AsyncStorage.setItem(ORIGIN_KEY, clean).catch(() => {});
-  }, []);
+    await loadSite(clean);
+  }, [loadSite]);
 
   useEffect(() => {
     if (!token) {
@@ -184,8 +323,15 @@ export function StaffProvider({ children }) {
         ready,
         staff,
         token,
+        barSelected,
         apiOrigin,
+        connectBar,
+        clearBar,
         setApiOrigin: updateApiOrigin,
+        site,
+        siteError,
+        linkingBar,
+        refreshSite: loadSite,
         online,
         socket,
         billAlerts,

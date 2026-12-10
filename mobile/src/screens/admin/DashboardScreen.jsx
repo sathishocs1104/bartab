@@ -112,7 +112,12 @@ export default function DashboardScreen({ navigation }) {
         <PageHeader
           title="Bar dashboard"
           subtitle="Collections, waiter performance and live work (IST)."
-          right={<GhostButton small title={loading ? 'Updating…' : 'Refresh'} disabled={loading || !valid} onPress={load} />}
+          right={
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <GhostButton small icon="trending-up-outline" title="Insights" onPress={() => navigation.navigate('Predictions')} />
+              <GhostButton small title={loading ? 'Updating…' : 'Refresh'} disabled={loading || !valid} onPress={load} />
+            </View>
+          }
         />
 
         <GlassCard style={{ gap: 12 }}>
@@ -159,6 +164,7 @@ export default function DashboardScreen({ navigation }) {
 
           {data && valid ? (
             <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+              {period === 'week' ? 'This week (Mon–Sun) · ' : ''}
               {displayDate(data.range.from)} — {displayDate(data.range.to)} · Collections filtered by payment collector; live work by seating/order waiter.
             </Text>
           ) : null}
@@ -174,16 +180,21 @@ export default function DashboardScreen({ navigation }) {
           <PanelMotionView motionKey={period} order={['today', 'yesterday', 'week', 'month', 'custom']} style={{ gap: 14 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap }}>
               {[
-                ['Collected sales', rupees(s.sales), 'Cash / UPI / Card bills closed'],
-                ['Paid bills', String(s.bills), 'Excludes escaped & reset'],
-                ['Average bill', rupees(s.average), 'Collected sales ÷ paid bills'],
-                ['Customers served', String(s.customers), `${s.missingHeadcounts} bills without headcount`],
-                ['Unpaid / escaped', rupees(s.unpaid), 'Confirmed unpaid amount'],
-                ['Open tab · live', rupees(s.openAmount), `${s.openTabs} open · ${s.occupiedTables} tables`],
-              ].map(([label, value, hint], idx) => (
-                <GlassCard key={label} delay={idx * 40} style={{ width: r.colWidth(r.kpiColumns), gap: 4 }}>
+                ['Collected sales', rupees(s.sales), 'Cash / UPI / Card bills closed', theme.mintBg, theme.mintBorder, theme.mint],
+                ['Paid bills', String(s.bills), 'Excludes absconded & reset', theme.skyBg, theme.skyBorder, theme.sky],
+                ['Average bill', rupees(s.average), 'Collected sales ÷ paid bills', theme.accentBg, theme.accentBorder, theme.accent],
+                ['Customers served', String(s.customers), `${s.missingHeadcounts} bills without headcount`, theme.skyBg, theme.skyBorder, theme.sky],
+                ['Unpaid / absconded', rupees(s.unpaid), 'Confirmed unpaid amount', theme.roseBg, theme.roseBorder, theme.rose],
+                ['Open tab · live', rupees(s.openAmount), `${s.openTabs} open · ${s.occupiedTables} tables`, theme.amberBg, theme.amberBorder, theme.amber],
+              ].map(([label, value, hint, bg, border, valColor], idx) => (
+                <GlassCard
+                  key={label}
+                  delay={idx * 40}
+                  borderColor={border}
+                  style={{ width: r.colWidth(r.kpiColumns), gap: 4, backgroundColor: bg }}
+                >
                   <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.contentMuted }}>{label}</Text>
-                  <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 22, color: theme.content }}>{value}</Text>
+                  <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 22, color: valColor }}>{value}</Text>
                   <Text style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentSubtle }}>{hint}</Text>
                 </GlassCard>
               ))}
@@ -239,7 +250,7 @@ export default function DashboardScreen({ navigation }) {
             </GlassCard>
 
             {/* Payment split */}
-            <GlassCard style={{ gap: 10 }}>
+            <GlassCard borderColor={theme.skyBorder} style={{ gap: 10, backgroundColor: theme.skyBg }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>Payment split</Text>
                 <Pressable
@@ -275,7 +286,10 @@ export default function DashboardScreen({ navigation }) {
             </GlassCard>
 
             {/* Unavailable stock */}
-            <GlassCard style={{ gap: 8 }}>
+            <GlassCard
+              borderColor={data.stock.count ? theme.roseBorder : theme.mintBorder}
+              style={{ gap: 8, backgroundColor: data.stock.count ? theme.roseBg : theme.mintBg }}
+            >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>Unavailable menu · live</Text>
                 <Pressable onPress={() => navigation.navigate('ManageMenu')}>
@@ -314,7 +328,10 @@ export default function DashboardScreen({ navigation }) {
             </GlassCard>
 
             {/* Needs attention */}
-            <GlassCard style={{ gap: 10 }}>
+            <GlassCard
+              borderColor={data.actions?.length ? theme.amberBorder : theme.mintBorder}
+              style={{ gap: 10, backgroundColor: data.actions?.length ? theme.amberBg : theme.mintBg }}
+            >
               <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>Needs attention · live</Text>
               {!data.actions?.length ? (
                 <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14, color: theme.mint }}>No pending actions.</Text>
@@ -357,7 +374,7 @@ export default function DashboardScreen({ navigation }) {
             </GlassCard>
 
             {/* Waiter performance */}
-            <GlassCard style={{ gap: 10 }}>
+            <GlassCard borderColor={theme.accentBorder} style={{ gap: 10, backgroundColor: theme.accentBg }}>
               <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>Waiter performance</Text>
               {!data.waiters?.length ? (
                 <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>No waiters to report.</Text>

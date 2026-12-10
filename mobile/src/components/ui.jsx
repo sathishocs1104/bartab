@@ -1213,9 +1213,6 @@ export function Sheet({ open, onClose, title, children, footer }) {
   const { theme } = useTheme();
   const r = useResponsive();
   const insets = r.insets;
-  const backdropOpacity = useRef(new Animated.Value(0)).current;
-  const slideY = useRef(new Animated.Value(48)).current;
-  const sheetOpacity = useRef(new Animated.Value(0)).current;
   const modalRootRef = useRef(null);
   const scrollRef = useRef(null);
   const scrollYRef = useRef(0);
@@ -1242,66 +1239,39 @@ export function Sheet({ open, onClose, title, children, footer }) {
 
   useEffect(() => {
     if (!open) {
-      backdropOpacity.setValue(0);
-      slideY.setValue(48);
-      sheetOpacity.setValue(0);
       setFooterHeight(0);
       setModalBottomY(0);
-      return;
     }
-    Animated.parallel([
-      Animated.timing(backdropOpacity, {
-        toValue: 1,
-        duration: 140,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(sheetOpacity, {
-        toValue: 1,
-        duration: 140,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideY, {
-        toValue: 0,
-        duration: 150,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [open, backdropOpacity, slideY, sheetOpacity]);
+  }, [open]);
 
   if (!open) return null;
 
   const kbActive = keyboardHeight > 0 && keyboardTopY > 0;
   const effectiveBottom = modalBottomY > 0 ? modalBottomY : r.height;
   const androidKbPad = Platform.OS === 'android' && kbActive ? Math.max(0, effectiveBottom - keyboardTopY) : 0;
-  const defaultMaxH = r.isLandscape ? r.height * 0.92 : r.height * 0.88;
+  const defaultMaxH = Math.round(r.height * (r.isLandscape ? 0.94 : 0.92));
   const kbMaxH = kbActive ? Math.max(220, keyboardTopY - insets.top - 12) : defaultMaxH;
+  const sheetH = Math.min(defaultMaxH, kbMaxH);
 
   return (
-    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={onClose}>
+    <Modal visible transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         ref={modalRootRef}
         onLayout={measureModalBottom}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: androidKbPad }}
       >
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: 'rgba(0, 0, 0, 0.72)', opacity: backdropOpacity },
-          ]}
-        >
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
-        </Animated.View>
+        <Pressable
+          onPress={onClose}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0, 0, 0, 0.72)' }]}
+        />
 
-        <Animated.View
+        <View
           style={{
             width: '100%',
             maxWidth: r.sheetMaxWidth,
             alignSelf: 'center',
-            maxHeight: Math.min(defaultMaxH, kbMaxH),
+            maxHeight: sheetH,
             backgroundColor: theme.sheetBg,
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
@@ -1315,8 +1285,6 @@ export function Sheet({ open, onClose, title, children, footer }) {
             shadowOpacity: 0.45,
             shadowRadius: 20,
             shadowOffset: { width: 0, height: -8 },
-            opacity: sheetOpacity,
-            transform: [{ translateY: slideY }],
           }}
         >
           <LinearGradient
@@ -1353,29 +1321,30 @@ export function Sheet({ open, onClose, title, children, footer }) {
                 </Text>
               </View>
               <Pressable
+                unstable_pressDelay={0}
                 onPress={onClose}
-                style={{
-                  borderRadius: 12,
-                  paddingHorizontal: 10,
+                hitSlop={8}
+                style={({ pressed }) => ({
+                  borderRadius: 999,
+                  paddingHorizontal: 12,
                   paddingVertical: 7,
-                  backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.85)',
-                  borderWidth: 1,
-                  borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(109, 40, 217, 0.15)',
+                  backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.08)',
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 4,
-                }}
+                  opacity: pressed ? 0.7 : 1,
+                })}
               >
                 <Text
                   style={{
                     fontFamily: FONTS.sansSemi,
-                    fontSize: 13.5,
-                    color: theme.isDark ? '#FFFFFF' : '#5B3A86',
+                    fontSize: 13,
+                    color: theme.content,
                   }}
                 >
                   Close
                 </Text>
-                <Ionicons name="close-outline" size={17} color={theme.isDark ? '#FFFFFF' : '#5B3A86'} />
+                <Ionicons name="close-outline" size={16} color={theme.contentMuted} />
               </Pressable>
             </View>
           </LinearGradient>
@@ -1414,7 +1383,7 @@ export function Sheet({ open, onClose, title, children, footer }) {
               {footer}
             </View>
           ) : null}
-        </Animated.View>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );

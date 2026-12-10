@@ -544,20 +544,12 @@ export default function TablesScreen({ navigation }) {
                             transform: [{ scale: pressed && isWaiter ? 0.98 : 1 }],
                           })}
                         >
-                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                            <Text
-                              numberOfLines={1}
-                              style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content, flex: 1 }}
-                            >
-                              Seat {b.seats.join(', ')}
-                              {b.customerName ? ` · ${b.customerName}` : ''}
-                            </Text>
-                            <Chip
-                              label={b.session ? (isBilling ? 'Bill req' : 'Open') : 'Not scanned'}
-                              icon={b.session ? (isBilling ? 'receipt-outline' : 'ellipse-outline') : undefined}
-                              tone={isBilling ? 'amber' : b.session ? 'mint' : 'neutral'}
-                            />
-                          </View>
+                          <Text
+                            style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}
+                          >
+                            Seat {b.seats.join(', ')}
+                            {b.customerName ? ` · ${b.customerName}` : ''}
+                          </Text>
 
                           {b.layout?.length > 1 ? (
                             <Chip
@@ -567,7 +559,14 @@ export default function TablesScreen({ navigation }) {
                             />
                           ) : null}
 
-                          <BookingTimer startedAt={b.createdAt} />
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                            <Chip
+                              label={b.session ? (isBilling ? 'Bill req' : 'Open') : 'Not scanned'}
+                              icon={b.session ? (isBilling ? 'receipt-outline' : 'ellipse-outline') : undefined}
+                              tone={isBilling ? 'amber' : b.session ? 'mint' : 'neutral'}
+                            />
+                            <BookingTimer startedAt={b.createdAt} />
+                          </View>
 
                           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                             <CountChip n={b.draft} label="draft" tone="neutral" />

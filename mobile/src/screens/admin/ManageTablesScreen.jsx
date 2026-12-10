@@ -120,11 +120,29 @@ export default function ManageTablesScreen({ navigation }) {
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap }}>
         {tables?.map((t) => (
-          <GlassCard key={t.id} style={{ width: r.colWidth(r.cardColumns), gap: 12, opacity: t.active ? 1 : 0.55 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 28, color: theme.content }}>{t.name}</Text>
+          <GlassCard
+            key={t.id}
+            borderColor={t.active ? undefined : theme.line}
+            style={{
+              width: r.colWidth(r.cardColumns),
+              gap: 10,
+              ...(t.active ? {} : { backgroundColor: theme.surfaceSoft }),
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Chip label={t.active ? 'Enabled' : 'Disabled'} tone={t.active ? 'mint' : 'rose'} />
               <Chip label={`${t.seats} seats`} tone="neutral" />
             </View>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: FONTS.displayExtra,
+                fontSize: 25,
+                color: t.active ? theme.content : theme.contentMuted,
+              }}
+            >
+              {t.name}
+            </Text>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {

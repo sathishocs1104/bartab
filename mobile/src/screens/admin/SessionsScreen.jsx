@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { staffApi } from '../../lib/api';
-import { dateInIndia, layoutLabel, rupees, timeOf } from '../../lib/format';
+import { dateInIndia, dateOf, layoutLabel, rupees, timeOf } from '../../lib/format';
 import { useLive, useStaff } from '../../context/StaffContext';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
@@ -26,7 +26,9 @@ import BillCharges from '../../components/BillCharges';
 import PrintBillSheet from '../../components/PrintBillSheet';
 import UnscannedOrders from '../../components/UnscannedOrders';
 
-const TONE = { OPEN: 'mint', BILLING: 'sky', CLOSED: 'neutral' };
+const TONE = { OPEN: 'amber', BILLING: 'sky', PAID: 'mint', CLOSED: 'neutral', ESCAPED: 'rose' };
+const sessionKey = (s) =>
+  s.paymentMethod === 'ESCAPED' ? 'ESCAPED' : s.status === 'CLOSED' ? (s.paymentMethod ? 'PAID' : 'CLOSED') : s.status;
 const FLAG_TEXT = {
   REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently',
   FAST_CONFIRM: 'Round confirmed within seconds',
@@ -46,7 +48,7 @@ export default function SessionsScreen({ navigation, route }) {
   const [waiters, setWaiters] = useState([]);
   const [fWaiter, setFWaiter] = useState(() => route.params?.waiterId || '');
   const [fTable, setFTable] = useState('');
-  const [fStatus, setFStatus] = useState('');
+  const [fStatus, setFStatus] = useState(() => (initialSessionId ? '' : 'ACTIVE'));
   const [fFrom, setFFrom] = useState(() => (initialSessionId ? '' : route.params?.from ?? dateInIndia()));
   const [fTo, setFTo] = useState(() => (initialSessionId ? '' : route.params?.to ?? dateInIndia()));
 
@@ -206,8 +208,8 @@ export default function SessionsScreen({ navigation, route }) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} />}
       >
         <PageHeader
-          title="Sessions"
-          subtitle="Mark paid to close. Reset force-closes a stuck tab."
+          title="Sales"
+          subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)."
           right={
             initialSessionId ? (
               <GhostButton small title="← Dashboard" onPress={() => navigation.navigate('Dashboard')} />
@@ -244,8 +246,8 @@ export default function SessionsScreen({ navigation, route }) {
             options={[
               { value: '', label: 'Any status' },
               { value: 'ACTIVE', label: 'Active' },
-              { value: 'CLOSED', label: 'Closed (history)' },
-              { value: 'ESCAPED', label: 'Escaped (unpaid)' },
+              { value: 'PAID', label: 'Paid' },
+              { value: 'ESCAPED', label: 'Abscond' },
             ]}
             onChange={setFStatus}
           />
@@ -263,18 +265,54 @@ export default function SessionsScreen({ navigation, route }) {
         {rows?.length === 0 ? (
           <GlassCard style={{ paddingVertical: 28, alignItems: 'center' }}>
             <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>
-              No customer-scanned sessions match these filters.
+              No sales match these filters.
             </Text>
           </GlassCard>
         ) : null}
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap }}>
-        {rows?.map((s) => (
-          <GlassCard key={s.id} style={{ width: r.colWidth(r.twoColOnTablet), gap: 10 }}>
+        {rows?.map((s) => {
+          const key = sessionKey(s);
+          const statusLabel =
+            key === 'ESCAPED'
+              ? 'Abscond'
+              : key === 'PAID'
+                ? 'Paid'
+                : key === 'CLOSED'
+                  ? 'Closed'
+                  : key === 'BILLING'
+                    ? 'Billing'
+                    : 'Active';
+          const cardBg =
+            key === 'OPEN'
+              ? theme.amberBg
+              : key === 'BILLING'
+                ? theme.skyBg
+                : key === 'PAID'
+                  ? theme.mintBg
+                  : key === 'ESCAPED'
+                    ? theme.roseBg
+                    : undefined;
+          const cardBorder =
+            key === 'OPEN'
+              ? theme.amberBorder
+              : key === 'BILLING'
+                ? theme.skyBorder
+                : key === 'PAID'
+                  ? theme.mintBorder
+                  : key === 'ESCAPED'
+                    ? theme.roseBorder
+                    : undefined;
+          return (
+          <GlassCard
+            key={s.id}
+            borderColor={cardBorder}
+            style={{ width: r.colWidth(r.twoColOnTablet), gap: 10, ...(cardBg ? { backgroundColor: cardBg } : {}) }}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 26, color: theme.content }}>{s.table}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Chip label={s.status} tone={TONE[s.status] || 'neutral'} />
+                <Chip label={statusLabel} tone={TONE[key] || 'neutral'} />
                 <Pressable
                   unstable_pressDelay={0}
                   accessibilityLabel={`Delete ${s.table} session`}
@@ -307,11 +345,26 @@ export default function SessionsScreen({ navigation, route }) {
               </View>
             ) : null}
 
-            <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
-              {s.layout?.length ? layoutLabel(s.layout) : `Seats ${s.seats.join(', ') || '—'}`}
-              {s.partySize ? ` · ${s.partySize} guests` : ''}
-              {s.sponsorPays ? ' · sponsor' : ''} · Started {timeOf(s.createdAt)} · {s.members} members
-            </Text>
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 13, color: theme.contentMuted }}>
+                {s.layout?.length ? layoutLabel(s.layout) : `${s.table} · Seats ${s.seats.join(', ') || '—'}`}
+                {s.partySize ? ` · ${s.partySize} guests` : ''}
+                {s.sponsorPays ? ' · sponsor' : ''} · {s.members} members
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Ionicons name="calendar-outline" size={13} color={theme.contentMuted} />
+                  <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: theme.contentMuted }}>{dateOf(s.createdAt)}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Ionicons name="time-outline" size={13} color={theme.contentMuted} />
+                  <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: theme.contentMuted }}>
+                    {timeOf(s.createdAt)} – {s.closedAt ? timeOf(s.closedAt) : 'Ongoing'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
             {s.customerName || s.customerPhone ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -331,29 +384,46 @@ export default function SessionsScreen({ navigation, route }) {
               </View>
             ) : null}
 
-            <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 24, color: theme.accent }}>
-              {rupees(s.totals.confirmedTotal)}
-            </Text>
-
-            {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Ionicons name="log-out-outline" size={15} color={theme.rose} />
-                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.rose }}>
-                  Escaped · unpaid {rupees(s.unpaidTotal || 0)}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
+              <View>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.6, color: theme.contentSubtle }}>
+                  Item subtotal
+                </Text>
+                <Text style={{ fontFamily: FONTS.displayBold, fontSize: 20, color: theme.content }}>
+                  {rupees(s.totals.confirmedTotal)}
                 </Text>
               </View>
-            ) : null}
-            {s.status === 'CLOSED' && s.paymentMethod && s.paymentMethod !== 'ESCAPED' ? (
-              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.mint }}>
-                Paid {rupees(s.paidTotal)} · {s.paymentMethod.replace('_', ' ').toLowerCase()}
+
+              {s.status === 'CLOSED' && s.paymentMethod === 'ESCAPED' ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: theme.rose }}>Abscond · unpaid</Text>
+                  <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 21, color: theme.rose }}>
+                    {rupees(s.unpaidTotal || 0)}
+                  </Text>
+                </View>
+              ) : null}
+
+              {s.status === 'CLOSED' && s.paymentMethod && s.paymentMethod !== 'ESCAPED' ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.mint }}>
+                    Paid · {s.paymentMethod.replace('_', ' ')}
+                  </Text>
+                  <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 21, color: theme.mint }}>
+                    {rupees(s.paidTotal)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            {s.totals.pendingCount > 0 || s.unresolved > 0 ? (
+              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: theme.amber }}>
+                {[s.totals.pendingCount > 0 && `${s.totals.pendingCount} pending`, s.unresolved > 0 && `${s.unresolved} unresolved`]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Text>
             ) : null}
 
-            <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
-              {s.totals.pendingCount} pending{s.unresolved ? ` · ${s.unresolved} unresolved` : ''}
-            </Text>
-
-            <View style={{ gap: 8, marginTop: 4 }}>
+            <View style={{ gap: 8, marginTop: 'auto', paddingTop: 4 }}>
               {s.status === 'BILLING' ? (
                 <ForestPillButton
                   title={s.unresolved ? 'Resolve disputes first' : 'Record payment & close'}
@@ -368,7 +438,7 @@ export default function SessionsScreen({ navigation, route }) {
                     small
                     danger
                     style={{ flex: 1 }}
-                    title="Escaped"
+                    title="Customer abscond"
                     icon="log-out-outline"
                     onPress={() => {
                       setEsc(s);
@@ -388,18 +458,19 @@ export default function SessionsScreen({ navigation, route }) {
               ) : null}
               <GhostButton small title="View bill" icon="receipt-outline" onPress={() => openBill(s)} />
               <Pressable onPress={() => navigation.navigate('AuditLog', { sessionId: s.id })}>
-                <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted, textAlign: 'center', textDecorationLine: 'underline' }}>
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.contentMuted, textAlign: 'center', textDecorationLine: 'underline' }}>
                   Audit trail
                 </Text>
               </Pressable>
             </View>
           </GlassCard>
-        ))}
+          );
+        })}
         </View>
 
         {nextCursor ? (
           <GhostButton
-            title={loadingMore ? 'Loading…' : 'Load older sessions'}
+            title={loadingMore ? 'Loading…' : 'Load older sales'}
             disabled={loadingMore}
             onPress={() => load(nextCursor)}
           />
@@ -452,9 +523,20 @@ export default function SessionsScreen({ navigation, route }) {
                 {detail.session.closedAt ? ` · Closed ${timeOf(detail.session.closedAt)}` : ''}
               </Text>
               <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
-                Status: {detail.session.status}
-                {detail.session.paymentMethod ? ` · paid by ${detail.session.paymentMethod.toLowerCase()}` : ''} ·{' '}
-                {detail.session.members.join(', ') || '—'}
+                Status:{' '}
+                {detail.session.paymentMethod === 'ESCAPED'
+                  ? 'Abscond'
+                  : detail.session.status === 'CLOSED'
+                    ? detail.session.paymentMethod
+                      ? 'Paid'
+                      : 'Closed'
+                    : detail.session.status === 'BILLING'
+                      ? 'Billing'
+                      : 'Active'}
+                {detail.session.paymentMethod && detail.session.paymentMethod !== 'ESCAPED'
+                  ? ` · paid by ${detail.session.paymentMethod.replace('_', ' ').toLowerCase()}`
+                  : ''}{' '}
+                · {detail.session.members.join(', ') || '—'}
               </Text>
             </View>
 
@@ -480,7 +562,7 @@ export default function SessionsScreen({ navigation, route }) {
               </View>
               <View style={{ borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontFamily: FONTS.displayBold, fontSize: 16, color: theme.content }}>
-                  {detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (escaped)' : 'Bill total'}
+                  {detail.session.paymentMethod === 'ESCAPED' ? 'Unpaid (abscond)' : 'Bill total'}
                 </Text>
                 <Text style={{ fontFamily: FONTS.displayBold, fontSize: 16, color: detail.session.paymentMethod === 'ESCAPED' ? theme.rose : theme.content }}>
                   {rupees(detail.session.paymentMethod === 'ESCAPED' ? detail.session.unpaidTotal : detail.session.paidTotal ?? detail.bill.total)}
@@ -559,7 +641,7 @@ export default function SessionsScreen({ navigation, route }) {
         </View>
       </Sheet>
 
-      <Sheet open={!!esc} onClose={() => setEsc(null)} title={esc ? `Customer escaped · ${esc.table}` : ''}>
+      <Sheet open={!!esc} onClose={() => setEsc(null)} title={esc ? `Customer abscond · ${esc.table}` : ''}>
         <View style={{ gap: 12 }}>
           <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
             Closes the tab and frees seats. Confirmed items {esc ? rupees(esc.totals.confirmedTotal) : ''} logged as unpaid.

@@ -44,6 +44,7 @@ export default function BillingSettingsScreen({ navigation }) {
         vatEnabled: !!form.vatEnabled,
         vatRate: Number(form.vatRate),
         upiId: upiTrimmed,
+        showPricesInCustomerApp: form.showPricesInCustomerApp !== false,
       });
       setForm(saved);
       setMessage('Saved. Applies to new bills and payment UPI QR codes from now on.');
@@ -108,6 +109,23 @@ export default function BillingSettingsScreen({ navigation }) {
                 />
               </View>
             ))}
+
+            <View style={{ gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.line }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16.5, color: theme.content, flex: 1 }}>
+                  Show Prices for Customer to View
+                </Text>
+                <Switch
+                  value={form.showPricesInCustomerApp !== false}
+                  onValueChange={(v) => setForm((f) => ({ ...f, showPricesInCustomerApp: v }))}
+                  trackColor={{ false: theme.surfaceMuted, true: theme.mint }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 18, color: theme.contentMuted }}>
+                When off, the customer QR view shows ordered items and quantities without prices or totals. Staff billing still shows amounts.
+              </Text>
+            </View>
 
             <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
               Tax is added after the waiter’s bill discount. Grand total rounds to the nearest rupee. Enter the rates applicable to your business; both taxes start disabled.

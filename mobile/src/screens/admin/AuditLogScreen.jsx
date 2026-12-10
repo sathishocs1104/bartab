@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
 import { staffApi } from '../../lib/api';
-import { rupees } from '../../lib/format';
+import { displayDate, rupees } from '../../lib/format';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
@@ -47,7 +47,7 @@ export default function AuditLogScreen({ navigation, route }) {
     try {
       const [logsRes, repRes] = await Promise.all([
         staffApi.get(`/admin/audit${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`),
-        sessionId ? Promise.resolve(null) : staffApi.get('/admin/reports/waiters?days=7').catch(() => null),
+        sessionId ? Promise.resolve(null) : staffApi.get('/admin/reports/waiters').catch(() => null),
       ]);
       setLogs(logsRes.logs || []);
       if (repRes) setReport(repRes);
@@ -83,7 +83,7 @@ export default function AuditLogScreen({ navigation, route }) {
         {report && !sessionId ? (
           <View style={{ gap: 10 }}>
             <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: theme.contentMuted }}>
-              Waiter report · last {report.days} days
+              Waiter report · This week (Mon–Sun){report.range ? ` · ${displayDate(report.range.from)} — ${displayDate(report.range.to)}` : ''}
             </Text>
             {report.waiters.map((w) => (
               <GlassCard key={w.id} borderColor={w.flagged ? theme.roseBorder : undefined} style={{ gap: 8 }}>
@@ -93,14 +93,12 @@ export default function AuditLogScreen({ navigation, route }) {
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {[
-                    [String(w.itemsAdded), 'items', null],
-                    [`${w.rejectRate}%`, 'rejected', w.rejectRate >= 20 ? 'rose' : null],
+                    [String(w.itemsAdded), 'items sold', null],
+                    [`${w.rejectRate}%`, 'rejected by customers', w.rejectRate >= 20 ? 'rose' : null],
                     [rupees(w.billed), 'billed', null],
-                    [String(w.voidRequests), 'voids', null],
-                    [String(w.escapedTabs), 'escaped', w.escapedTabs >= 2 ? 'rose' : null],
-                    [String(w.manualVerifies), 'manual', null],
-                    [String(w.repeatOwnerDevices || 0), 'repeat phones', (w.repeatOwnerDevices || 0) > 0 ? 'amber' : null],
-                    [String(w.fastConfirms || 0), 'instant confirms', (w.fastConfirms || 0) >= 3 ? 'amber' : null],
+                    [String(w.voidRequests), 'void requests', null],
+                    [String(w.escapedTabs), 'abscond count', w.escapedTabs >= 2 ? 'rose' : null],
+                    [String(w.manualVerifies), 'manual verifies', null],
                   ].map(([val, lbl, tone]) => (
                     <View
                       key={lbl}
@@ -146,7 +144,7 @@ export default function AuditLogScreen({ navigation, route }) {
               <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: theme.contentMuted }}>
                 {new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </Text>
-              <Chip label={l.action} tone={TONE(l.action)} />
+              <Chip label={l.action === 'SESSION_ESCAPED' ? 'SESSION_ABSCONDED' : l.action} tone={TONE(l.action)} />
               <Chip label={l.actorType} tone="neutral" />
               {l.table ? <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.content }}>{l.table}</Text> : null}
             </View>

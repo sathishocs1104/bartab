@@ -242,6 +242,7 @@ export default function MenuWorkbook({ onImported }) {
           title={busy === 'sample' ? 'Preparing sample…' : 'Sample XLSX'}
           disabled={!!busy || !online}
           onPress={() => download(true)}
+          style={{ borderColor: theme.amberBorder, backgroundColor: theme.amberBg }}
         />
         <GhostButton
           small
@@ -249,6 +250,7 @@ export default function MenuWorkbook({ onImported }) {
           title={busy === 'export' ? 'Exporting…' : 'Export menu'}
           disabled={!!busy || !online}
           onPress={() => download(false)}
+          style={{ borderColor: theme.skyBorder, backgroundColor: theme.skyBg }}
         />
         <PrimaryButton
           small

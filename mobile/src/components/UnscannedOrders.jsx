@@ -22,9 +22,10 @@ export default function UnscannedOrders({ tableId, waiterId, status, from, to })
   const load = useCallback(
     async (next = null) => {
       const id = ++request.current;
-      if (status === 'ESCAPED') {
+      if (status === 'ESCAPED' || status === 'PAID') {
         setRows([]);
         setCursor(null);
+        setError('');
         return;
       }
       try {

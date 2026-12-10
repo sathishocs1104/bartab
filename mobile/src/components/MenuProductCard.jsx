@@ -54,24 +54,24 @@ export default function MenuProductCard({
         colors={cardBg}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={{ paddingHorizontal: compact ? 12 : 16, paddingTop: compact ? 12 : 14, paddingBottom: 4 }}
+        style={{ paddingHorizontal: compact ? 11 : 16, paddingTop: compact ? 9 : 14, paddingBottom: 2 }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 10 : 12, paddingBottom: compact ? 9 : 11 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 9 : 12, paddingBottom: compact ? 6 : 11 }}>
           <LinearGradient
             colors={iconColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={{
-              width: compact ? 42 : 48,
-              height: compact ? 42 : 48,
-              borderRadius: compact ? 12 : 14,
+              width: compact ? 38 : 48,
+              height: compact ? 38 : 48,
+              borderRadius: compact ? 11 : 14,
               borderWidth: 1,
               borderColor: iconBorder,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Text style={{ fontSize: compact ? 24 : 28, lineHeight: compact ? 28 : 32, color: titleColor }}>{icon}</Text>
+            <Text style={{ fontSize: compact ? 21 : 28, lineHeight: compact ? 25 : 32, color: titleColor }}>{icon}</Text>
           </LinearGradient>
 
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -132,7 +132,7 @@ export default function MenuProductCard({
         </View>
 
         {product.description && product.description !== product.category ? (
-          <Text numberOfLines={2} style={{ marginBottom: 8, fontFamily: FONTS.sans, fontSize: 12, lineHeight: 16.5, color: mutedColor }}>
+          <Text numberOfLines={2} style={{ marginBottom: 5, fontFamily: FONTS.sans, fontSize: 12, lineHeight: 16, color: mutedColor }}>
             {product.description}
           </Text>
         ) : null}
@@ -151,8 +151,8 @@ export default function MenuProductCard({
               style={{
                 borderTopWidth: 1,
                 borderTopColor: rowBorder,
-                paddingVertical: compact ? 8 : 9,
-                gap: 6,
+                paddingVertical: compact ? 6 : 9,
+                gap: 4,
                 opacity: pending ? 0.65 : 1,
               }}
             >
@@ -180,9 +180,9 @@ export default function MenuProductCard({
                     accessibilityLabel={`Decrease ${product.name} ${label}`}
                     onPress={() => onQuantityChange(variant, -1)}
                     style={({ pressed }) => ({
-                      width: compact ? 40 : 42,
-                      height: compact ? 40 : 42,
-                      borderRadius: 12,
+                      width: compact ? 36 : 42,
+                      height: compact ? 36 : 42,
+                      borderRadius: 11,
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: minusDisabled ? (isDark ? '#302B3B' : '#EEEDF5') : isDark ? '#163B29' : '#E4F8EB',
@@ -221,9 +221,9 @@ export default function MenuProductCard({
                     accessibilityLabel={`Increase ${product.name} ${label}`}
                     onPress={() => onQuantityChange(variant, 1)}
                     style={({ pressed }) => ({
-                      width: compact ? 40 : 42,
-                      height: compact ? 40 : 42,
-                      borderRadius: 12,
+                      width: compact ? 36 : 42,
+                      height: compact ? 36 : 42,
+                      borderRadius: 11,
                       overflow: 'hidden',
                       alignItems: 'center',
                       justifyContent: 'center',
