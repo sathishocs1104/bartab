@@ -1,3 +1,4 @@
+import BarQrSheet from '../../components/BarQrSheet.jsx';
 import { useSite } from '../../components/SiteContext.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../../components/ui.jsx';
@@ -72,6 +73,7 @@ export default function Portal() {
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [qrBar, setQrBar] = useState(null);
   const [pinReset, setPinReset] = useState(null); // { bar, pin }
   const [pwSheet, setPwSheet] = useState(false);
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -608,6 +610,13 @@ export default function Portal() {
                     </div>
 
                     <div className="mt-4 grid grid-cols-3 gap-2">
+                      <button type="button" className="btn-ghost col-span-3 !min-h-[44px] !rounded-xl !text-sm"
+                        aria-label={`Show QR code for ${bar.name}`} onClick={() => setQrBar(bar)}>
+                        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                          <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6M3 12h6M12 3v6M12 15v6" />
+                        </svg>
+                        QR Code
+                      </button>
                       <button
                         disabled={busy || !bar.enabled}
                         className="btn-primary col-span-3 !min-h-[44px] !rounded-xl !text-sm"
@@ -773,6 +782,8 @@ export default function Portal() {
             </div>
           </section>
         )}
+
+        {qrBar && <BarQrSheet key={qrBar.id} bar={qrBar} origin={barOrigin(qrBar.hostname)} onClose={() => setQrBar(null)} />}
 
         {/* Onboard / Edit Bar Sheet */}
         <Sheet
