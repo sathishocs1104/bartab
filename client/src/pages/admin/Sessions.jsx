@@ -115,15 +115,17 @@ export default function Sessions() {
                 <div className="text-3xl font-black">{s.table}</div>
                 <div className="flex items-center gap-2">
                   <span className={`chip ${TONE[key]}`}>{label}</span>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${s.table} session`}
-                    title="Delete test session"
-                    onClick={() => setDeleting(s)}
-                    className="grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white/80 text-sm font-bold text-content/55 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-600 dark:border-line/20 dark:bg-tint/10 dark:text-content/60 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
-                  >
-                    ✕
-                  </button>
+                  {key !== 'PAID' && (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${s.table} session`}
+                      title="Delete test session"
+                      onClick={() => setDeleting(s)}
+                      className="grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white/80 text-sm font-bold text-content/55 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-600 dark:border-line/20 dark:bg-tint/10 dark:text-content/60 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
               </div>
               {(s.flags?.length > 0 || s.reports > 0) && (
