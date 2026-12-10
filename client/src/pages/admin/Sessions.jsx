@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { dateOf, layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive } from '../../components/StaffContext.jsx';
-import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
+import { ErrorToast, LiveBadge, PageHeader, Sheet } from '../../components/ui.jsx';
 import PrintBill from '../../components/PrintBill.jsx';
 import Select from '../../components/Select.jsx';
 
@@ -87,7 +87,15 @@ export default function Sessions() {
   return (
     <div className="space-y-8">
       <section>
-        <PageHeader title="Sales" subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)." />
+        <PageHeader
+          title={(
+            <span className="inline-flex flex-wrap items-center gap-2.5">
+              <span>Sales</span>
+              <LiveBadge />
+            </span>
+          )}
+          subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)."
+        />
         {sessionId && <Link to="/admin/dashboard" className="mb-4 inline-block text-sky-glow underline">← Dashboard</Link>}
         <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-5">
           <Select ariaLabel="Waiter" value={fWaiter} onChange={setFWaiter} options={[{ value: '', label: 'All waiters' }, ...waiters.map((w) => ({ value: w.id, label: w.name + (w.active ? '' : ' (disabled)') }))]} />

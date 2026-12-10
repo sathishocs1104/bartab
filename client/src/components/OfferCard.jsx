@@ -17,8 +17,8 @@ const STATUS_BADGES = {
     dot: 'bg-amber-500',
   },
   ended: {
-    badge: 'border border-slate-200 bg-slate-200/80 text-slate-600 dark:border-slate-600/40 dark:bg-slate-700/40 dark:text-slate-300',
-    dot: 'bg-slate-400',
+    badge: 'border border-pink-200 bg-pink-100 text-pink-700 dark:border-pink-500/30 dark:bg-pink-500/20 dark:text-pink-300',
+    dot: 'bg-pink-400',
   },
 };
 
