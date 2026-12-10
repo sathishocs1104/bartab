@@ -79,12 +79,10 @@ export default function StaffShell() {
       </Sheet>
       <ChangePin open={pinOpen} onClose={() => setPinOpen(false)} />
       <aside className="staff-bottom-nav fixed inset-x-3 bottom-[max(.75rem,var(--safe-b))] z-40 flex gap-2 rounded-[32px] border border-white/80 dark:border-line/10 bg-white/95 dark:bg-ink/95 p-1.5 shadow-[0_10px_30px_rgba(20,20,50,0.10)] backdrop-blur-xl xl:static xl:m-4 xl:flex-col xl:gap-1 xl:overflow-y-auto xl:rounded-4xl xl:p-4 xl:h-[calc(100vh-2rem)] xl:sticky xl:top-4">
-        <div className="hidden xl:flex items-center gap-3 px-2 pb-6">
+        <div className="hidden xl:flex items-center gap-2.5 px-2 pb-6">
           <UnwindMark />
-          <div className="min-w-0">
-            <div className="truncate font-semibold leading-tight">{staff.name}</div>
-            <div className="text-xs uppercase tracking-wider text-content/70">{staff.role.toLowerCase()}</div>
-          </div>
+          <span className="h-6 w-px shrink-0 bg-line/15" aria-hidden="true" />
+          <span className="min-w-0 truncate font-display text-lg font-extrabold tracking-tight">{site.name}</span>
         </div>
         {items.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={(state) => `${link(state)} ${staff.role === 'MANAGER' && !mobileMain.has(n.to) ? 'hidden xl:flex' : ''}`}>
@@ -136,7 +134,16 @@ export default function StaffShell() {
             </div>
           </div>
         </header>
-        {!tableHome && <div className="mx-auto hidden max-w-6xl items-center justify-end gap-2.5 px-6 pt-4 xl:flex">
+        {!tableHome && <div className="mx-auto hidden max-w-6xl items-center justify-end gap-3 px-6 pt-4 xl:flex">
+          <div className="flex items-center gap-2.5 rounded-full border border-white/80 bg-white/90 py-1.5 pl-2 pr-3.5 shadow-[0_4px_14px_rgba(20,20,50,0.06)] dark:border-line/15 dark:bg-ink/90">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-xs font-bold text-white shadow-sm shadow-violet-500/25">
+              {staff.name[0]?.toUpperCase()}
+            </div>
+            <div className="min-w-0 leading-tight">
+              <div className="max-w-[160px] truncate text-sm font-bold text-content">{staff.name}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-content/60">{staff.role.toLowerCase()}</div>
+            </div>
+          </div>
           <button
             type="button"
             onClick={logout}
