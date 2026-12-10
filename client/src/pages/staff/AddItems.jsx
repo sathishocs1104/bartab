@@ -326,14 +326,14 @@ export default function AddItems() {
               className="bar-category-heading w-full justify-between text-left"
             >
               <span className="inline-flex items-center gap-1.5 !bg-transparent !p-0 !text-[10.5px] !font-extrabold !tracking-wider !text-slate-600 dark:!text-slate-300">
-                {index ? 'IMPORTED' : 'LOCAL'} ({categories.length})
+                {index ? 'IMPORTED' : 'DOMESTIC'} ({categories.length})
               </span>
               <svg className={`h-3.5 w-3.5 text-content/55 transition-transform ${collapsedGroups[index] ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m18 15-6-6-6 6" />
               </svg>
             </button>
             {!collapsedGroups[index] && (
-              <div className="bar-category-grid" tabIndex={0} role="region" aria-label={index ? 'Imported categories' : 'Local categories'}>
+              <div className="bar-category-grid" tabIndex={0} role="region" aria-label={index ? 'Imported categories' : 'Domestic categories'}>
                 {categories.map(renderCategoryButton)}
               </div>
             )}

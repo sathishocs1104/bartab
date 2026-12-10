@@ -109,7 +109,7 @@ export default function MenuProductCard({
                             : '#087733',
                     }}
                   >
-                    {product.origin === 'LOCAL' ? 'Local' : 'Imported'}
+                    {product.origin === 'LOCAL' ? 'Domestic' : 'Imported'}
                   </Text>
                 </View>
               ) : null}

@@ -189,7 +189,7 @@ export default function ManageMenuScreen({ navigation }) {
                 value={originFilter}
                 options={[
                   { value: '', label: 'All origins' },
-                  { value: 'LOCAL', label: 'Local' },
+                  { value: 'LOCAL', label: 'Domestic' },
                   { value: 'IMPORTED', label: 'Imported' },
                   { value: 'NOT_APPLICABLE', label: 'Not applicable' },
                 ]}
@@ -241,7 +241,7 @@ export default function ManageMenuScreen({ navigation }) {
                 <Text style={{ fontFamily: FONTS.sansBold, fontSize: 17, color: theme.content }}>{g.name}</Text>
                 <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
                   {{ BAR: 'Bar', FOOD: 'Food', BEVERAGES: 'Soft Drinks', TOBACCO: 'Tobacco' }[g.type] || g.type} · {g.category}
-                  {g.origin !== 'NOT_APPLICABLE' ? ` · ${g.origin === 'LOCAL' ? 'Local' : 'Imported'}` : ''}
+                  {g.origin !== 'NOT_APPLICABLE' ? ` · ${g.origin === 'LOCAL' ? 'Domestic' : 'Imported'}` : ''}
                   {!availableCategory(g.category) ? ' · Category off' : ''}
                 </Text>
               </View>
@@ -330,7 +330,7 @@ export default function ManageMenuScreen({ navigation }) {
               label="Origin"
               value={form.origin}
               options={[
-                { value: 'LOCAL', label: 'Local' },
+                { value: 'LOCAL', label: 'Domestic' },
                 { value: 'IMPORTED', label: 'Imported' },
                 { value: 'NOT_APPLICABLE', label: 'Not applicable' },
               ]}

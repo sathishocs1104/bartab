@@ -8,7 +8,7 @@ export default function MenuProductCard({ product, icon, quantities, pendingVari
       <div className="pos-menu-title">
         <div className="pos-menu-name-line">
           <h3>{product.name}</h3>
-          {['LOCAL', 'IMPORTED'].includes(product.origin) && <span className={`pos-origin ${product.origin === 'IMPORTED' ? 'is-imported' : ''}`}>{product.origin === 'LOCAL' ? 'Local' : 'Imported'}</span>}
+          {['LOCAL', 'IMPORTED'].includes(product.origin) && <span className={`pos-origin ${product.origin === 'IMPORTED' ? 'is-imported' : ''}`}>{product.origin === 'LOCAL' ? 'Domestic' : 'Imported'}</span>}
         </div>
         <p className="pos-menu-category">{product.category}</p>
       </div>
