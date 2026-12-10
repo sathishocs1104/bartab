@@ -52,14 +52,14 @@ export default function BillingSettings() {
           <div className="border-t border-line/15 pt-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="text-lg font-bold">Show prices in customer app</div>
+                <div className="text-lg font-bold">Show Prices for Customer to View</div>
                 <p className="mt-1 text-sm text-content/75">When off, the customer QR view shows ordered items and quantities without prices or totals. Staff billing still shows amounts.</p>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={form.showPricesInCustomerApp !== false}
-                aria-label="Show prices in customer app"
+                aria-label="Show Prices for Customer to View"
                 onClick={() => setForm({ ...form, showPricesInCustomerApp: form.showPricesInCustomerApp === false })}
                 className={`relative mt-1 inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors ${form.showPricesInCustomerApp !== false ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'}`}
               >
