@@ -7,6 +7,8 @@ import { api } from '../../lib/api.js';
 import { rupees, timeOf } from '../../lib/format.js';
 import { useT } from '../../lib/i18n.jsx';
 import { useTab } from '../../components/CustomerContext.jsx';
+import { useSite } from '../../components/SiteContext.jsx';
+import UnwindMark from '../../components/UnwindMark.jsx';
 import ReportButton from '../../components/ReportButton.jsx';
 import TotalHeader from '../../components/TotalHeader.jsx';
 import ItemCard from '../../components/ItemCard.jsx';
@@ -32,14 +34,43 @@ export function NoTab() {
 
 export function ClosedView({ session }) {
   const { t } = useT();
+  const site = useSite();
   const paid = ['CASH', 'UPI', 'CARD'].includes(session?.paymentMethod);
   return (
-    <div className="grid min-h-screen place-items-center px-6 text-center">
+    <div className="grid min-h-screen place-items-center px-5 py-8 text-center">
       <Aurora />
-      <div role="status" className="glass w-full max-w-md rounded-4xl p-6 sm:p-8 animate-rise">
-        <div className="text-6xl" aria-hidden="true">{paid ? '✅' : '🥂'}</div>
-        <h1 className="mt-4 text-2xl font-black">{t(paid ? 'paidClosedTitle' : 'closedTitle')}</h1>
-        <p className="mt-2 text-content/80">{t(paid ? 'paidClosedBody' : 'closedBody')}</p>
+      <div
+        role="status"
+        className={`glass w-full max-w-md rounded-4xl border p-6 shadow-[0_16px_44px_rgba(20,20,50,0.08)] sm:p-8 animate-rise ${
+          paid
+            ? 'border-emerald-400/40 dark:border-emerald-400/25'
+            : 'border-violet-300/50 dark:border-violet-400/25'
+        }`}
+      >
+        <div className="mx-auto inline-flex items-center gap-2.5 rounded-full border border-line/15 bg-white/80 px-4 py-1.5 shadow-sm dark:bg-white/[0.06]">
+          <UnwindMark />
+          <span className="h-5 w-px bg-line/15" aria-hidden="true" />
+          <span className="font-display text-base font-extrabold tracking-tight text-content">{site.name}</span>
+        </div>
+
+        <div className="mt-6">
+          {paid ? (
+            <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-500/15 ring-8 ring-emerald-500/10">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-[#10B981] text-white shadow-[0_8px_20px_rgba(16,185,129,0.38)]">
+                <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </span>
+            </div>
+          ) : (
+            <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-violet-500/15 text-4xl ring-8 ring-violet-500/10" aria-hidden="true">
+              🥂
+            </div>
+          )}
+        </div>
+
+        <h1 className="mt-5 text-2xl font-black tracking-tight text-content">{t(paid ? 'paidClosedTitle' : 'closedTitle')}</h1>
+        <p className="mt-2.5 text-sm leading-relaxed text-content/75 sm:text-base">{t(paid ? 'paidClosedBody' : 'closedBody')}</p>
       </div>
     </div>
   );
