@@ -115,7 +115,7 @@ export default function StaffShell() {
           ))}
         </div>
         <OfflineBanner show={!online} text="Offline — reconnecting. Adding items is disabled." />
-        <header className="sticky top-0 z-30 pt-safe xl:hidden">
+        <header className="sticky top-0 z-30 border-b border-line/10 bg-white/90 pt-safe shadow-[0_2px_10px_rgba(20,20,50,0.05)] backdrop-blur-xl dark:bg-ink/90 xl:hidden">
           <div className="staff-mobile-header mx-auto flex max-w-6xl items-center justify-between pr-4">
             <div className="flex shrink-0 items-center gap-2.5 rounded-br-[28px] bg-white/95 dark:bg-ink/90 px-5 py-2.5 shadow-[0_4px_18px_rgba(20,20,50,0.06)]">
               <UnwindMark />

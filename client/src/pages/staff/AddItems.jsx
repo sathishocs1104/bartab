@@ -23,6 +23,8 @@ export default function AddItems() {
   const [menu, setMenu] = useState([]);
   const [data, setData] = useState(null); // { table, draft, sent, tab }
   const [cat, setCat] = useState(null);
+  const [catSheetOpen, setCatSheetOpen] = useState(false);
+  const mobileCatStripRef = useRef(null);
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const toggleGroup = (idx) => setCollapsedGroups((prev) => ({ ...prev, [idx]: !prev[idx] }));
   const [q, setQ] = useState('');
@@ -83,15 +85,39 @@ export default function AddItems() {
   const activeCat = cats.includes(cat) ? cat : menuType === 'BAR' ? barCategoryGroups.flat()[0] : cats[0];
   const menuMotion = usePanelMotion(activeCat);
   const viewMotion = usePanelMotion(view);
-  const products = useMemo(() => {
+  const groupProducts = (items) => {
     const groups = new Map();
-    for (const m of filteredMenu) {
-      const key = JSON.stringify([m.category, m.name, m.origin]);
+    for (const m of items) {
+      const key = JSON.stringify([m.type, m.category, m.name, m.origin]);
       if (!groups.has(key)) groups.set(key, { ...m, variants: [] });
       groups.get(key).variants.push(m);
     }
     return [...groups.values()].map((product) => ({ ...product, variants: product.variants.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.price - b.price || (a.size || '').localeCompare(b.size || '')) }));
-  }, [filteredMenu]);
+  };
+  const products = useMemo(() => groupProducts(filteredMenu), [filteredMenu]);
+  const allProducts = useMemo(() => groupProducts(menu), [menu]);
+  const searchQuery = q.trim().toLowerCase();
+  const displayedProducts = useMemo(() => {
+    if (!searchQuery) return products.filter((m) => m.category === activeCat);
+    const matches = allProducts.filter((m) => `${m.name} ${m.category} ${m.variants.map((v) => v.size || '').join(' ')}`.toLowerCase().includes(searchQuery));
+    return matches.sort((a, b) => (a.type === menuType ? -1 : 1) - (b.type === menuType ? -1 : 1));
+  }, [searchQuery, products, allProducts, activeCat, menuType]);
+
+  const pickCategory = (category) => {
+    setCat(category);
+    setCatSheetOpen(false);
+    requestAnimationFrame(() => {
+      const controls = document.querySelector('.waiter-menu-controls');
+      if (controls && controls.getBoundingClientRect().top < 64) {
+        controls.scrollIntoView({ block: 'start' });
+      }
+    });
+  };
+
+  useEffect(() => {
+    const el = mobileCatStripRef.current?.querySelector('[aria-pressed="true"]');
+    el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [activeCat, menuType, view]);
 
   const tab = data?.tab;
   const billing = tab?.session.status === 'BILLING';
@@ -239,11 +265,9 @@ export default function AddItems() {
     requestAnimationFrame(() => document.querySelector('.waiter-menu-controls')?.scrollIntoView({ block: 'start' }));
   };
 
-  const menuTypeSvg = (type, cls = 'h-4 w-4') => {
-    if (type === 'BEVERAGES') return <svg aria-hidden="true" className={`${cls} shrink-0`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8h12l-1.5 13h-9L6 8Z" /><path d="M5 8h14" /><path d="m14 8 2-5h3" /></svg>;
-    if (type === 'FOOD') return <svg aria-hidden="true" className={`${cls} shrink-0`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></svg>;
-    if (type === 'TOBACCO') return <svg aria-hidden="true" className={`${cls} shrink-0`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M18 12H2v4h16" /><path d="M22 12v4" /><path d="M18 8c0-2.5-2-2.5-2-5" /><path d="M22 8c0-2.5-2-2.5-2-5" /></svg>;
-    return <svg aria-hidden="true" className={`${cls} shrink-0`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M8 22h8" /><path d="M12 11v11" /><path d="M19 3l-7 8-7-8Z" /></svg>;
+  const menuTypeSvg = (type, cls = 'text-xl') => {
+    const emoji = type === 'BEVERAGES' ? '🥤' : type === 'FOOD' ? '🍗' : type === 'TOBACCO' ? '🚬' : '🍺';
+    return <span aria-hidden="true" className={`${cls} inline-flex shrink-0 items-center justify-center leading-none select-none drop-shadow-sm`}>{emoji}</span>;
   };
 
   const subCategoryEmoji = (category = '', type = 'BAR') => {
@@ -279,10 +303,10 @@ export default function AddItems() {
     return '🍸';
   };
 
-  const renderCategoryButton = (category) => {
+  const renderCategoryButton = (category, onPick = pickCategory) => {
     const active = category === activeCat;
     return (
-      <button key={category} type="button" aria-pressed={active} onClick={() => setCat(category)} className="bar-category-button">
+      <button key={category} type="button" aria-pressed={active} onClick={() => onPick(category)} className="bar-category-button">
         <span aria-hidden="true" className="text-base leading-none">{subCategoryEmoji(category, menuType)}</span>
         <span>{category}</span>
         {active && (
@@ -296,73 +320,44 @@ export default function AddItems() {
     );
   };
 
+  const orderedCats = menuType === 'BAR' ? barCategoryGroups.flat() : cats;
+
   const MenuControls = (
     <div>
-      {menuType === 'BAR' ? <div className="bar-category-panel" aria-label="Bar category filters">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line/10 pb-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-content/80">
-            <svg aria-hidden="true" className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="4" x2="4" y1="21" y2="14" /><line x1="4" x2="4" y1="10" y2="3" />
-              <line x1="12" x2="12" y1="21" y2="12" /><line x1="12" x2="12" y1="8" y2="3" />
-              <line x1="20" x2="20" y1="21" y2="16" /><line x1="20" x2="20" y1="12" y2="3" />
-              <line x1="2" x2="6" y1="14" y2="14" /><line x1="10" x2="14" y1="8" y2="8" /><line x1="18" x2="22" y1="16" y2="16" />
-            </svg>
-            Filter by Category
-          </span>
-          <span className="text-[10px] font-medium text-content/55 sm:hidden">Swipe categories ↔</span>
-          {activeCat && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              Active: {activeCat}
-            </span>
-          )}
-        </div>
-        {barCategoryGroups.map((categories, index) => categories.length > 0 && (
-          <div key={index} role="group" aria-label={index ? 'Imported categories' : 'Domestic and other bar categories'} className="bar-category-group">
-            <button
-              type="button"
-              onClick={() => toggleGroup(index)}
-              aria-expanded={!collapsedGroups[index]}
-              className="bar-category-heading w-full justify-between text-left"
-            >
-              <span className="inline-flex items-center gap-1.5 !bg-transparent !p-0 !text-[10.5px] !font-extrabold !tracking-wider !text-slate-600 dark:!text-slate-300">
-                {index ? 'IMPORTED' : 'DOMESTIC'} ({categories.length})
-              </span>
-              <svg className={`h-3.5 w-3.5 text-content/55 transition-transform ${collapsedGroups[index] ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m18 15-6-6-6 6" />
-              </svg>
-            </button>
-            {!collapsedGroups[index] && (
-              <div className="bar-category-grid" tabIndex={0} role="region" aria-label={index ? 'Imported categories' : 'Domestic categories'}>
-                {categories.map(renderCategoryButton)}
-              </div>
-            )}
-          </div>
-        ))}
-      </div> : <div className="waiter-category-strip mb-3 flex flex-wrap gap-1.5" tabIndex={0} role="region" aria-label="Menu categories">
-        {cats.map(renderCategoryButton)}
-      </div>}
-      <div className="waiter-search-order mb-3 flex items-center gap-2.5">
+      <div className="waiter-search-order mb-1.5 flex items-center gap-2 sm:mb-3 sm:gap-2.5">
         <div className="relative min-w-0 flex-1">
-          <svg
+          <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-content/50"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            className="pointer-events-none absolute left-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-xl bg-violet-500/10 text-[#6D28D9] dark:bg-violet-400/20 dark:text-violet-300 sm:h-8 sm:w-8"
           >
-            <circle cx="11" cy="11" r="7.5" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
+            <svg
+              className="h-[15px] w-[15px] sm:h-[17px] sm:w-[17px]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="7.5" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </span>
           <input
-            type="text"
+            type="search"
+            enterKeyHint="search"
             aria-label="Search menu"
-            className="input min-w-0 w-full !min-h-[46px] !rounded-full !pl-10 !pr-11 !text-sm sm:!text-base"
-            placeholder="Search item (Beer, Glenfiddich…)"
+            className="input min-w-0 w-full !min-h-[40px] !rounded-2xl !border-[1.5px] !border-[#C4B5FD] !bg-white !pl-10 !pr-10 !text-sm !font-medium !shadow-[0_4px_14px_rgba(109,40,217,0.08)] placeholder:!text-slate-400 focus:!border-[#7C3AED] focus:!ring-4 focus:!ring-violet-500/15 dark:!border-violet-400/35 dark:!bg-white/[0.08] dark:placeholder:!text-content/50 sm:!min-h-[48px] sm:!pl-11 sm:!pr-11 sm:!text-base"
+            placeholder="Search Beer, Whisky, Food…"
             value={q}
+            onFocus={() => {
+              requestAnimationFrame(() => {
+                const controls = document.querySelector('.waiter-menu-controls');
+                if (controls && controls.getBoundingClientRect().top > 96) {
+                  controls.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                }
+              });
+            }}
             onChange={(e) => setQ(e.target.value)}
           />
           {q && (
@@ -370,7 +365,7 @@ export default function AddItems() {
               type="button"
               aria-label="Clear search"
               onClick={() => setQ('')}
-              className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-content/55 transition-colors hover:bg-tint/15 hover:text-content"
+              className="absolute right-0.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-content/55 transition-colors hover:bg-tint/15 hover:text-content sm:h-11 sm:w-11"
             >
               <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                 <path d="M18 6 6 18M6 6l12 12" />
@@ -381,7 +376,23 @@ export default function AddItems() {
         <button
           type="button"
           onClick={() => selectPanel('order')}
-          className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-4 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
+          aria-label={`View order (${draftCount} items)`}
+          className={`flex h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition-all active:scale-95 sm:hidden ${
+            draftCount > 0
+              ? 'bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white shadow-[0_3px_10px_rgba(21,128,61,0.28)]'
+              : 'border border-[#DDD6F5] bg-white text-[#25213A] dark:border-white/15 dark:bg-white/[0.06] dark:text-content'
+          }`}
+        >
+          <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
+            <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+          </svg>
+          <span className="tabular-nums">{draftCount}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => selectPanel('order')}
+          className="hidden h-[52px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-4 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none sm:flex"
         >
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
@@ -400,16 +411,101 @@ export default function AddItems() {
           </span>
         </button>
       </div>
+
+      {searchQuery ? (
+        <div className="mb-1 flex items-center justify-between gap-2 px-1 py-1 text-xs font-semibold text-content/75">
+          <span className="truncate">
+            {displayedProducts.length} {displayedProducts.length === 1 ? 'result' : 'results'} for “{q.trim()}”
+          </span>
+          <button type="button" onClick={() => setQ('')} className="shrink-0 rounded-full bg-tint/10 px-2.5 py-1 text-[11px] font-bold text-accent hover:bg-tint/20">
+            Clear search
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-1.5 pb-0.5 sm:hidden">
+            {orderedCats.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setCatSheetOpen(true)}
+                aria-label="Open all categories"
+                className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-indigo-300/70 bg-indigo-50 px-2.5 text-xs font-bold text-indigo-800 shadow-sm active:scale-95 dark:border-indigo-400/35 dark:bg-indigo-500/20 dark:text-indigo-200"
+              >
+                <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" />
+                  <rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" />
+                </svg>
+                <span>All ({orderedCats.length})</span>
+              </button>
+            )}
+            <div ref={mobileCatStripRef} className="waiter-mobile-cat-strip flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5" role="region" aria-label="Menu categories">
+              {orderedCats.map((category) => renderCategoryButton(category))}
+            </div>
+          </div>
+
+          <div className="hidden sm:block">
+            {menuType === 'BAR' ? <div className="bar-category-panel" aria-label="Bar category filters">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line/10 pb-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-content/80">
+                  <svg aria-hidden="true" className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="4" x2="4" y1="21" y2="14" /><line x1="4" x2="4" y1="10" y2="3" />
+                    <line x1="12" x2="12" y1="21" y2="12" /><line x1="12" x2="12" y1="8" y2="3" />
+                    <line x1="20" x2="20" y1="21" y2="16" /><line x1="20" x2="20" y1="12" y2="3" />
+                    <line x1="2" x2="6" y1="14" y2="14" /><line x1="10" x2="14" y1="8" y2="8" /><line x1="18" x2="22" y1="16" y2="16" />
+                  </svg>
+                  Filter by Category
+                </span>
+                {activeCat && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                    Active: {activeCat}
+                  </span>
+                )}
+              </div>
+              {barCategoryGroups.map((categories, index) => categories.length > 0 && (
+                <div key={index} role="group" aria-label={index ? 'Imported categories' : 'Domestic and other bar categories'} className="bar-category-group">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(index)}
+                    aria-expanded={!collapsedGroups[index]}
+                    className="bar-category-heading w-full justify-between text-left"
+                  >
+                    <span className="inline-flex items-center gap-1.5 !bg-transparent !p-0 !text-[10.5px] !font-extrabold !tracking-wider !text-slate-600 dark:!text-slate-300">
+                      {index ? 'IMPORTED' : 'DOMESTIC'} ({categories.length})
+                    </span>
+                    <svg className={`h-3.5 w-3.5 text-content/55 transition-transform ${collapsedGroups[index] ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m18 15-6-6-6 6" />
+                    </svg>
+                  </button>
+                  {!collapsedGroups[index] && (
+                    <div className="bar-category-grid" tabIndex={0} role="region" aria-label={index ? 'Imported categories' : 'Domestic categories'}>
+                      {categories.map((category) => renderCategoryButton(category))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div> : <div className="waiter-category-strip mb-3 flex flex-wrap gap-1.5" tabIndex={0} role="region" aria-label="Menu categories">
+              {cats.map((category) => renderCategoryButton(category))}
+            </div>}
+          </div>
+        </>
+      )}
     </div>
   );
 
   const MenuPane = (
     <div>
       <div ref={menuMotion} className="waiter-product-grid grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-        {products.filter((m) => (q.trim() ? `${m.name} ${m.category} ${m.variants.map((v) => v.size || '').join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()) : m.category === activeCat)).map(m =>
+        {displayedProducts.map(m =>
           <MenuProductCard key={m.id} product={m} icon={subCategoryEmoji(m.category, m.type)} quantities={quantities} pendingVariants={pendingVariants} busy={busy} canAdd={canAdd} onQuantityChange={changeQuantity} />
         )}
-        {filteredMenu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">No available items in this selection. Ask the manager to add items or update stock.</div>}
+        {searchQuery && displayedProducts.length === 0 && (
+          <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">
+            <p className="font-semibold">No items match “{q.trim()}”.</p>
+            <button type="button" onClick={() => setQ('')} className="btn-ghost mt-3 !min-h-[40px] !w-auto !px-4 !text-sm">Clear search</button>
+          </div>
+        )}
+        {!searchQuery && filteredMenu.length === 0 && <div className="glass rounded-2xl p-6 text-center text-content/75 sm:col-span-2">No available items in this selection. Ask the manager to add items or update stock.</div>}
       </div>
     </div>
   );
@@ -614,7 +710,7 @@ export default function AddItems() {
 
   return (
     <div className="waiter-booking">
-      <section aria-label="Booking details" className="booking-summary-card mb-3 rounded-3xl border border-white/80 bg-white/95 p-3 shadow-[0_6px_24px_rgba(20,20,50,0.06)] dark:border-line/10 dark:bg-ink/80 sm:p-3.5">
+      <section aria-label="Booking details" className="booking-summary-card mb-2.5 rounded-2xl border border-white/80 bg-white/95 p-2.5 shadow-[0_6px_24px_rgba(20,20,50,0.06)] dark:border-line/10 dark:bg-ink/80 sm:mb-3 sm:rounded-3xl sm:p-3.5">
         <div className="waiter-booking-heading flex flex-wrap items-center gap-2.5 sm:flex-nowrap sm:gap-3">
           <Link to="/staff" aria-label="Back to tables" className="booking-back grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line/10 bg-tint/5 text-lg transition-colors hover:bg-tint/10">←</Link>
           {data?.booking.layout?.[0]?.table && (
@@ -623,97 +719,85 @@ export default function AddItems() {
             </div>
           )}
           <div className="booking-identity min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {data?.booking.layout?.length === 1 && data.booking.layout[0].seats?.length ? (
                 <>
-                  <h1 className="text-lg font-extrabold leading-tight sm:text-xl">Table {data.booking.layout[0].table}</h1>
-                  <span className="inline-flex items-center rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200">
+                  <h1 className="text-base font-extrabold leading-tight sm:text-xl">Table {data.booking.layout[0].table}</h1>
+                  <span className="inline-flex items-center rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200 sm:px-2.5 sm:text-xs">
                     {data.booking.layout[0].seats.length > 1 ? 'Seats' : 'Seat'} {data.booking.layout[0].seats.join(', ')}
                   </span>
                 </>
               ) : (
-                <h1 className="break-words text-lg font-extrabold leading-tight sm:text-xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
+                <h1 className="break-words text-base font-extrabold leading-tight sm:text-xl">{data ? layoutLabel(data.booking.layout) : 'Loading…'}</h1>
               )}
+              <span className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold sm:ml-1 sm:text-xs ${
+                tab ? (billing ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')
+                : data?.sent?.length ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : draftCount > 0 ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              }`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${
+                  tab ? (billing ? 'bg-sky-500' : 'bg-emerald-500')
+                  : data?.sent?.length ? 'bg-amber-500'
+                  : draftCount > 0 ? 'bg-indigo-500'
+                  : 'bg-emerald-500'
+                }`} aria-hidden="true" />
+                {tab ? (billing ? 'Billing' : 'Active') : data?.sent?.length ? 'QR sent' : draftCount > 0 ? 'Draft' : 'Seated'}
+              </span>
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-              {tab ? (
-                <>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${billing ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${billing ? 'bg-sky-500' : 'bg-emerald-500'}`} aria-hidden="true" />
-                    {billing ? 'Billing' : 'Active'}
-                  </span>
-                  <span className="font-medium text-content/80">{tab.totals.pendingCount} pending · {rupees(tab.totals.confirmedTotal)} confirmed</span>
-                </>
-              ) : data?.sent?.length ? (
-                <>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                    QR sent
-                  </span>
-                  <span className="font-medium text-content/80">Waiting for customer scan</span>
-                </>
-              ) : draftCount > 0 ? (
-                <>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" aria-hidden="true" />
-                    Draft
-                  </span>
-                  <span className="font-medium text-content/80">{draftCount} items ({rupees(draftTotal)}) · Ready to place order</span>
-                </>
-              ) : (
-                <>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                    Seated
-                  </span>
-                  <span className="font-medium text-content/80">Ready to take order</span>
-                </>
-              )}
-            </div>
+            {(tab || data?.sent?.length > 0 || draftCount > 0) && (
+              <div className="mt-1 text-xs font-medium text-content/75 sm:text-sm">
+                {tab ? `${tab.totals.pendingCount} pending · ${rupees(tab.totals.confirmedTotal)} confirmed`
+                  : data?.sent?.length ? 'Waiting for customer scan'
+                  : `${draftCount} ${draftCount === 1 ? 'item' : 'items'} (${rupees(draftTotal)}) · Ready to place order`}
+              </div>
+            )}
             {(data?.booking.customerName || data?.booking.customerPhone || data?.booking.partySize) && (
-              <div className="booking-contact mt-2 flex flex-wrap items-center gap-y-1 text-xs font-semibold text-content/80">
-                {data.booking.customerName && (
-                  <span className="inline-flex items-center gap-1.5 pr-3">
-                    <svg className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                    <span className="truncate">{data.booking.customerName}</span>
-                  </span>
-                )}
-                {data.booking.customerPhone && (
-                  <a
-                    className={`inline-flex items-center gap-1.5 tabular-nums transition-colors hover:text-accent ${data.booking.customerName ? 'border-l border-line/20 pl-3 pr-3' : 'pr-3'}`}
-                    href={`tel:${data.booking.customerPhone}`}
-                  >
-                    <svg className="h-3.5 w-3.5 shrink-0 text-content/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                    </svg>
-                    <span>{data.booking.customerPhone}</span>
-                  </a>
-                )}
+              <div className="booking-contact mt-1.5 flex items-start justify-between gap-3 text-xs font-semibold text-content/80">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  {data.booking.customerName && (
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-indigo-700 dark:text-indigo-300">
+                      <svg className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
+                      <span className="truncate">{data.booking.customerName}</span>
+                    </span>
+                  )}
+                  {data.booking.customerPhone && (
+                    <a
+                      className="inline-flex items-center gap-1.5 font-semibold text-teal-700 tabular-nums transition-colors hover:text-teal-600 dark:text-teal-300 dark:hover:text-teal-200"
+                      href={`tel:${data.booking.customerPhone}`}
+                    >
+                      <svg className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                      <span>{data.booking.customerPhone}</span>
+                    </a>
+                  )}
+                </div>
                 {data.booking.partySize && (
-                  <span className={`inline-flex items-center gap-1 text-content/75 ${(data.booking.customerName || data.booking.customerPhone) ? 'border-l border-line/20 pl-3' : ''}`}>
-                    👥 {data.booking.partySize} {data.booking.partySize === 1 ? 'guest' : 'guests'}{data.booking.sponsorPays ? ' · One person pays' : ''}
+                  <span className="inline-flex shrink-0 items-center gap-1 text-right text-content/75">
+                    👥 {data.booking.partySize} {data.booking.partySize === 1 ? 'guest' : 'guests'}{data.booking.sponsorPays ? ' · One pays' : ''}
                   </span>
                 )}
               </div>
             )}
           </div>
-          <div className="booking-tools flex shrink-0 flex-wrap items-center gap-2 pt-0.5">
-            {data?.booking.status === 'ACTIVE' && !billing && <button type="button" className="booking-add-seats min-h-[44px] rounded-xl border border-line/15 bg-tint/5 px-3 text-xs font-semibold disabled:opacity-50" disabled={!online || busy} onClick={() => setAddSeatsOpen(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="10" rx="2"/><path d="M5 10H3v8h18v-8h-2M5 18v4m14-4v4M6 13h12v5"/></svg><span>Add Table / Seats</span></button>}
+          <div className="booking-tools flex shrink-0 flex-wrap items-center gap-1.5 pt-0.5 sm:gap-2">
+            {data?.booking.status === 'ACTIVE' && !billing && <button type="button" className="booking-add-seats min-h-[40px] rounded-xl border border-line/15 bg-tint/5 px-2.5 text-xs font-semibold disabled:opacity-50 sm:min-h-[44px] sm:px-3" disabled={!online || busy} onClick={() => setAddSeatsOpen(true)}><svg width="18" height="18" className="shrink-0 sm:h-[22px] sm:w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="10" rx="2"/><path d="M5 10H3v8h18v-8h-2M5 18v4m14-4v4M6 13h12v5"/></svg><span className="truncate">Add Table</span></button>}
             {data && !tab && !data.sent.length ? (
               <button
                 type="button"
                 disabled={busy || !online}
                 onClick={() => { setCancelError(''); setCancelOpen(true); }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300"
+                className="booking-cancel-btn inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/5 px-2.5 py-1 text-xs font-semibold text-rose-600 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-rose-300 sm:min-h-[44px] sm:px-3 sm:py-1.5"
               >
                 <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <circle cx="12" cy="12" r="9" />
                   <path d="m9 9 6 6m0-6-6 6" />
                 </svg>
-                Cancel booking
+                <span>Cancel</span>
               </button>
             ) : (
               data?.booking.status === 'ACTIVE' && <BookingTimer startedAt={data.booking.createdAt} />
@@ -798,15 +882,15 @@ export default function AddItems() {
         </div>
       )}
 
-      <div className={`waiter-menu-controls ${menuType === 'BAR' ? 'bar-multirow-controls' : ''}`}>
-      <div className="relative mb-3 grid grid-cols-4 gap-2" role="tablist" aria-label="Waiter menu types">
+      <div className="waiter-menu-controls">
+      <div className="relative mb-1.5 grid grid-cols-4 gap-1.5 sm:mb-3 sm:gap-2" role="tablist" aria-label="Waiter menu types">
         {view !== 'order' && (() => {
           const idx = Math.max(0, ['bar', 'beverages', 'food', 'tobacco'].indexOf(view));
           return (
             <span
               aria-hidden="true"
-              className="theme-selected pointer-events-none absolute inset-y-0 left-0 w-[calc((100%-1.5rem)/4)] rounded-full transition-transform duration-150 ease-out"
-              style={{ transform: `translateX(calc(${idx * 100}% + ${idx * 8}px))` }}
+              className="theme-selected pointer-events-none absolute inset-y-0 left-0 w-[calc((100%-1.125rem)/4)] rounded-full transition-transform duration-150 ease-out sm:w-[calc((100%-1.5rem)/4)]"
+              style={{ transform: `translateX(calc(${idx * 100}% + ${idx * 6}px))` }}
             />
           );
         })()}
@@ -816,20 +900,29 @@ export default function AddItems() {
           ['food', 'Food', 'FOOD'],
           ['tobacco', 'Tobacco', 'TOBACCO'],
         ].map(([v, label, type]) => (
-          <button key={v} id={`waiter-tab-${v}`} role="tab" aria-selected={view === v} aria-controls={`waiter-panel-${v}`} tabIndex={view === v ? 0 : -1}
+          <button key={v} id={`waiter-tab-${v}`} role="tab" aria-label={label} title={label} aria-selected={view === v} aria-controls={`waiter-panel-${v}`} tabIndex={view === v ? 0 : -1}
             onClick={() => selectPanel(v)} onKeyDown={(e) => {
               const keys = ['bar', 'beverages', 'food', 'tobacco'];
               const next = e.key === 'ArrowRight' ? keys[(keys.indexOf(v) + 1) % keys.length] : e.key === 'ArrowLeft' ? keys[(keys.indexOf(v) + keys.length - 1) % keys.length] : e.key === 'Home' ? 'bar' : e.key === 'End' ? 'tobacco' : null;
               if (next) { e.preventDefault(); selectPanel(next); document.getElementById(`waiter-tab-${next}`)?.focus(); }
             }}
-            className={`relative z-10 inline-flex min-h-[48px] min-w-0 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-full px-1 text-xs font-bold transition-transform duration-150 active:scale-95 sm:text-base ${
+            className={`relative z-10 inline-flex min-h-[38px] min-w-0 flex-row items-center justify-center gap-1.5 rounded-full px-1 text-[11px] font-bold transition-all duration-150 active:scale-95 sm:min-h-[48px] sm:gap-2 sm:text-base ${
               view === v
-                ? 'border border-transparent text-white'
-                : 'border border-[#DDD6F5] bg-white text-[#25213A] shadow-[0_2px_8px_rgba(15,23,42,0.04)] hover:border-[#702CF5]/60 hover:text-[#4920D8] dark:border-white/15 dark:bg-white/[0.06] dark:text-content/90 dark:hover:border-white/25 dark:hover:bg-white/10'
+                ? 'border border-white/25 text-white ring-2 ring-violet-500/25'
+                : 'border-[1.5px] border-[#C4B5FD] bg-[#F5F3FF]/90 text-[#25213A] shadow-[0_2px_8px_rgba(109,40,217,0.08)] hover:border-[#7C3AED] hover:bg-white dark:border-violet-400/30 dark:bg-white/[0.08] dark:text-content/85 dark:hover:border-violet-400/60 dark:hover:bg-white/15'
             }`}
           >
-            {menuTypeSvg(type, 'h-5 w-5')}
-            <span className="truncate">{label}</span>
+            <span className={`inline-flex items-center justify-center transition-transform duration-150 ${view === v ? 'scale-110' : 'opacity-90'}`}>
+              {menuTypeSvg(type, 'text-[26px] sm:text-[20px]')}
+            </span>
+            <span className="hidden truncate sm:inline">{label}</span>
+            {view === v && (
+              <span aria-hidden="true" className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white text-[#5b21b6] shadow-sm sm:hidden">
+                <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -844,7 +937,25 @@ export default function AddItems() {
       {view !== 'order' && draftCount > 0 && readyToVerify.length === 0 && (
         <div className="waiter-cart-bar fixed inset-x-3 bottom-[calc(max(.75rem,var(--safe-b))+4.85rem)] z-30 mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-3xl border border-white/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-xl dark:border-line/15 dark:bg-ink/95 xl:sticky xl:bottom-4">
           <div className="min-w-0"><p className="text-xs font-bold">{draftCount} {draftCount === 1 ? 'item' : 'items'}</p><p className="whitespace-nowrap text-base font-extrabold tabular-nums">{rupees(draftTotal)}</p></div>
-          <button type="button" onClick={() => selectPanel('order')} className="min-h-[48px] shrink-0 rounded-2xl bg-green-700 px-3 text-base font-bold text-white">Place Order →</button>
+          <button
+            type="button"
+            onClick={() => selectPanel('order')}
+            className="flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-gradient-to-r from-[#16A34A] to-[#15803D] px-4 text-[15px] font-semibold text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] active:scale-[0.98]"
+          >
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            <span className="whitespace-nowrap">Place Order</span>
+            <span className="flex items-center gap-1" aria-hidden="true">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold text-[#15803D] tabular-nums shadow-sm">
+                {draftCount}
+              </span>
+              <svg className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </span>
+          </button>
         </div>
       )}
 
@@ -1181,6 +1292,27 @@ export default function AddItems() {
       <Sheet open={!!noting} onClose={() => setNoting(null)} title="Waiter note">
         <input className="input mb-4" placeholder="e.g. no ice, extra spicy" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
         <button className="btn-primary" disabled={busy || !text.trim()} onClick={submitNote}>Save note</button>
+      </Sheet>
+
+      <Sheet open={catSheetOpen} onClose={() => setCatSheetOpen(false)} title={`${menuType === 'BAR' ? 'Bar' : menuType === 'BEVERAGES' ? 'Soft Drinks' : menuType === 'FOOD' ? 'Food' : 'Tobacco'} Categories`}>
+        {menuType === 'BAR' ? (
+          <div className="space-y-4">
+            {barCategoryGroups.map((categories, index) => categories.length > 0 && (
+              <div key={index}>
+                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-content/60">
+                  {index ? 'Imported' : 'Domestic'} ({categories.length})
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {categories.map((category) => renderCategoryButton(category, pickCategory))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {cats.map((category) => renderCategoryButton(category, pickCategory))}
+          </div>
+        )}
       </Sheet>
 
       {flash && <div className="fixed inset-x-0 top-6 z-[90] mx-auto w-fit max-w-[92vw] rounded-full bg-mint px-5 py-3 font-bold text-[#04140d] shadow-xl animate-rise">{flash}</div>}
