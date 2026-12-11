@@ -21,7 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { FONTS } from '../theme/tokens';
-import { elapsedBooking } from '../lib/format';
+import { elapsedBooking, dateInIndia } from '../lib/format';
 import { useResponsive } from '../lib/responsive';
 
 
@@ -198,8 +198,8 @@ export function AppScrollView({
   }
 
   const fabSize = r.isCompact ? 40 : r.isTablet ? 46 : 42;
-  const fabBottom = Math.max(r.insets.bottom + 12, 18) + fabBottomOffset;
-  const fabClearBottom = isVertical ? Math.max(baseBottom, fabBottom + fabSize + 36) : baseBottom;
+  const fabBottom = (r.inTabBar ? 12 : Math.max(r.insets.bottom + 12, 18)) + fabBottomOffset;
+  const fabClearBottom = isVertical ? Math.max(baseBottom, fabBottom + fabSize + 14) : baseBottom;
   const finalBottomPad = extraPadBottom > 0 ? baseBottom + extraPadBottom : fabClearBottom;
   const fabScale = fabAnim.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] });
   const fabTranslateY = fabAnim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
@@ -389,8 +389,8 @@ export function GlassCard({ children, style, strong = false, borderColor, delay 
           backgroundColor: strong ? theme.glassStrong : theme.glass,
           borderColor: borderColor || (strong ? theme.glassStrongBorder : theme.glassBorder),
           borderWidth: 1,
-          borderRadius: 24,
-          padding: 16,
+          borderRadius: 22,
+          padding: 13,
           shadowColor: theme.isDark ? '#000' : '#5B369B',
           shadowOpacity: theme.isDark ? 0.35 : 0.08,
           shadowRadius: 16,
@@ -587,7 +587,7 @@ export function PrimaryButton({ title, icon, onPress, disabled, loading, style, 
         end={{ x: 1, y: 1 }}
         style={{
           ...(flatStyle.height != null ? { flex: 1 } : null),
-          width: '100%',
+          ...(hasFlexStyle(style) ? { width: '100%' } : null),
           borderRadius: btnRadius,
           minHeight: outerMinH ?? (small ? 44 : 52),
           paddingHorizontal: innerPadH ?? (small ? 14 : r.isTablet ? 26 : 18),
@@ -730,17 +730,26 @@ export function GhostButton({ title, icon, onPress, disabled, style, small, dang
   );
 }
 
-export function Chip({ label, icon, tone = 'neutral', style, onPress }) {
+export function Chip({ label, icon, tone = 'neutral', selected = false, style, onPress }) {
   const { theme } = useTheme();
   const tones = {
     neutral: { bg: theme.surfaceSoft, border: theme.line, text: theme.contentMuted },
-    accent: { bg: theme.accentBg, border: theme.accentBorder, text: theme.accent },
+    accent: {
+      bg: selected ? theme.accentSolid : theme.accentBg,
+      border: selected ? theme.accentSolid : theme.accentBorder,
+      text: selected ? '#FFFFFF' : theme.accent,
+    },
     mint: { bg: theme.mintBg, border: theme.mintBorder, text: theme.mint },
     amber: { bg: theme.amberBg, border: theme.amberBorder, text: theme.amber },
-    rose: { bg: theme.roseBg, border: theme.roseBorder, text: theme.rose },
+    rose: {
+      bg: selected ? theme.rose : theme.roseBg,
+      border: selected ? theme.rose : theme.roseBorder,
+      text: selected ? (theme.isDark ? '#0F172A' : '#FFFFFF') : theme.rose,
+    },
     sky: { bg: theme.skyBg, border: theme.skyBorder, text: theme.sky },
   };
   const c = tones[tone] || tones.neutral;
+  const leadingIcon = icon || (selected ? 'checkmark' : undefined);
   const handlePress = useGuardedPress(onPress, !onPress, 240);
   const Comp = onPress ? Pressable : View;
   return (
@@ -763,8 +772,8 @@ export function Chip({ label, icon, tone = 'neutral', style, onPress }) {
         style,
       ]}
     >
-      {renderIcon(icon, 13, c.text)}
-      <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: c.text }}>{label}</Text>
+      {renderIcon(leadingIcon, 14, c.text)}
+      <Text style={{ fontFamily: selected ? FONTS.sansBold : FONTS.sansSemi, fontSize: 12, color: c.text }}>{label}</Text>
     </Comp>
   );
 }
@@ -824,13 +833,13 @@ export function AppInput({ style, ref, onFocus, disableAutoScroll = false, ...pr
 export function PageHeader({ title, subtitle, right }) {
   const { theme } = useTheme();
   return (
-    <View style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: FONTS.displayBold, fontSize: 24, color: theme.content, letterSpacing: -0.4 }}>
+    <View style={{ marginBottom: 2, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 190 }}>
+        <Text style={{ fontFamily: FONTS.displayBold, fontSize: 22, color: theme.content, letterSpacing: -0.4 }}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={{ marginTop: 3, fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>
+          <Text style={{ marginTop: 2, fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
             {subtitle}
           </Text>
         ) : null}
@@ -1389,7 +1398,7 @@ export function Sheet({ open, onClose, title, children, footer }) {
   );
 }
 
-export function SelectSheet({ label, value, options, placeholder = 'Choose…', onChange, disabled = false }) {
+export function SelectSheet({ label, value, options, placeholder = 'Choose…', onChange, disabled = false, compact = false }) {
   const { theme } = useTheme();
   const r = useResponsive();
   const triggerRef = useRef(null);
@@ -1442,16 +1451,16 @@ export function SelectSheet({ label, value, options, placeholder = 'Choose…', 
           accessibilityLabel={label || placeholder}
           onPress={() => (open ? setAnchor(null) : openMenu())}
           style={({ pressed }) => ({
-            minHeight: 46,
-            borderRadius: 14,
+            minHeight: compact ? 36 : 42,
+            borderRadius: compact ? 11 : 13,
             borderWidth: 1,
             borderColor: open ? theme.accentBorder : theme.inputBorder,
             backgroundColor: theme.inputBg,
-            paddingHorizontal: 12,
+            paddingHorizontal: compact ? 10 : 12,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 8,
+            gap: 6,
             opacity: disabled ? 0.5 : pressed ? 0.88 : 1,
           })}
         >
@@ -1459,7 +1468,7 @@ export function SelectSheet({ label, value, options, placeholder = 'Choose…', 
             numberOfLines={1}
             style={{
               fontFamily: FONTS.sansMedium,
-              fontSize: 14.5,
+              fontSize: compact ? 13 : 14,
               color: selected ? theme.content : theme.placeholder,
               flex: 1,
             }}
@@ -1468,7 +1477,7 @@ export function SelectSheet({ label, value, options, placeholder = 'Choose…', 
           </Text>
           <Ionicons
             name={open ? 'chevron-up-outline' : 'chevron-down-outline'}
-            size={16}
+            size={compact ? 14 : 16}
             color={theme.contentMuted}
           />
         </Pressable>
@@ -1746,5 +1755,370 @@ export function AlertDialog({
         </Animated.View>
       </View>
     </Modal>
+  );
+}
+
+/**
+ * Compact iOS-style pill toggle switch with clear contrast in both light and dark themes.
+ */
+export function AppSwitch({ value, onValueChange, disabled = false, accessibilityLabel }) {
+  const { theme } = useTheme();
+  const checked = !!value;
+  const anim = useRef(new Animated.Value(checked ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: checked ? 1 : 0,
+      duration: 150,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [checked, anim]);
+
+  const translateX = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 18],
+  });
+
+  const trackBg = checked
+    ? theme.isDark
+      ? '#16A34A'
+      : '#10B981'
+    : theme.isDark
+      ? '#334155'
+      : '#CBD5E1';
+
+  const trackBorder = checked
+    ? theme.isDark
+      ? '#4ADE80'
+      : '#059669'
+    : theme.isDark
+      ? '#64748B'
+      : '#94A3B8';
+
+  return (
+    <Pressable
+      unstable_pressDelay={0}
+      hitSlop={8}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked, disabled }}
+      onPress={() => {
+        if (!disabled) onValueChange?.(!checked);
+      }}
+      style={({ pressed }) => ({
+        width: 42,
+        height: 24,
+        borderRadius: 999,
+        padding: 2,
+        justifyContent: 'center',
+        backgroundColor: trackBg,
+        borderWidth: 1,
+        borderColor: trackBorder,
+        opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+      })}
+    >
+      <Animated.View
+        style={{
+          width: 18,
+          height: 18,
+          borderRadius: 9,
+          backgroundColor: checked ? '#FFFFFF' : theme.isDark ? '#F1F5F9' : '#FFFFFF',
+          transform: [{ translateX }],
+          shadowColor: '#000000',
+          shadowOpacity: 0.25,
+          shadowRadius: 2,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 2,
+        }}
+      />
+    </Pressable>
+  );
+}
+
+/**
+ * Compact square icon button for row-level edit actions.
+ */
+export function EditIconButton({ onPress, disabled = false, accessibilityLabel = 'Edit' }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      unstable_pressDelay={0}
+      hitSlop={6}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.18)' : theme.glassBorder,
+        backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.08)' : '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
+      })}
+    >
+      <Ionicons name="pencil" size={16} color={theme.content} />
+    </Pressable>
+  );
+}
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const WEEK_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+function parseIsoParts(str, fallbackStr) {
+  const src = /^\d{4}-\d{2}-\d{2}$/.test(str || '') ? str : fallbackStr;
+  const [y, m, d] = src.split('-').map(Number);
+  return { year: y, month: m - 1, day: d };
+}
+
+function toIsoDate(year, month, day) {
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * Compact date picker trigger opening a calendar bottom sheet (outputs YYYY-MM-DD).
+ */
+export function DatePickerField({
+  label,
+  value,
+  onChange,
+  placeholder = 'Select date',
+  minDate,
+  maxDate,
+  compact = true,
+  allowClear = false,
+  style,
+}) {
+  const { theme } = useTheme();
+  const todayIso = dateInIndia();
+  const [open, setOpen] = useState(false);
+  const initial = parseIsoParts(value, todayIso);
+  const [viewYear, setViewYear] = useState(initial.year);
+  const [viewMonth, setViewMonth] = useState(initial.month);
+
+  useEffect(() => {
+    if (open) {
+      const next = parseIsoParts(value, todayIso);
+      setViewYear(next.year);
+      setViewMonth(next.month);
+    }
+  }, [open, value, todayIso]);
+
+  const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i += 1) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const stepMonth = (delta) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+  };
+
+  const selectIso = (iso) => {
+    if ((minDate && iso < minDate) || (maxDate && iso > maxDate)) return;
+    onChange?.(iso);
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Pressable
+        unstable_pressDelay={0}
+        accessibilityRole="button"
+        accessibilityLabel={label || placeholder}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
+        style={({ pressed }) => [
+          {
+            minHeight: compact ? 36 : 42,
+            borderRadius: compact ? 11 : 13,
+            borderWidth: 1,
+            borderColor: open ? theme.accentBorder : theme.inputBorder,
+            backgroundColor: theme.inputBg,
+            paddingHorizontal: compact ? 10 : 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            opacity: pressed ? 0.85 : 1,
+          },
+          style,
+        ]}
+      >
+        <Ionicons name="calendar-outline" size={compact ? 15 : 17} color={theme.accent} />
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            fontFamily: FONTS.sansMedium,
+            fontSize: compact ? 13 : 14,
+            color: value ? theme.content : theme.placeholder,
+          }}
+        >
+          {value || placeholder}
+        </Text>
+        {allowClear && value ? (
+          <Pressable
+            unstable_pressDelay={0}
+            hitSlop={8}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onChange?.('');
+            }}
+          >
+            <Ionicons name="close" size={15} color={theme.contentMuted} />
+          </Pressable>
+        ) : null}
+      </Pressable>
+
+      <Sheet open={open} onClose={() => setOpen(false)} title={label ? `Choose ${label}` : 'Choose date'}>
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Pressable
+              unstable_pressDelay={0}
+              onPress={() => stepMonth(-1)}
+              hitSlop={8}
+              style={({ pressed }) => ({
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: theme.line,
+                backgroundColor: theme.surfaceSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Ionicons name="chevron-back" size={18} color={theme.content} />
+            </Pressable>
+
+            <Text style={{ fontFamily: FONTS.displayBold, fontSize: 16, color: theme.content }}>
+              {MONTH_NAMES[viewMonth]} {viewYear}
+            </Text>
+
+            <Pressable
+              unstable_pressDelay={0}
+              onPress={() => stepMonth(1)}
+              hitSlop={8}
+              style={({ pressed }) => ({
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: theme.line,
+                backgroundColor: theme.surfaceSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Ionicons name="chevron-forward" size={18} color={theme.content} />
+            </Pressable>
+          </View>
+
+          <View style={{ flexDirection: 'row' }}>
+            {WEEK_DAYS.map((wd) => (
+              <Text
+                key={wd}
+                style={{
+                  flex: 1,
+                  textAlign: 'center',
+                  fontFamily: FONTS.sansBold,
+                  fontSize: 12,
+                  color: theme.contentSubtle,
+                  paddingVertical: 4,
+                }}
+              >
+                {wd}
+              </Text>
+            ))}
+          </View>
+
+          <View style={{ gap: 4 }}>
+            {Array.from({ length: cells.length / 7 }, (_, rowIdx) => (
+              <View key={rowIdx} style={{ flexDirection: 'row', gap: 4 }}>
+                {cells.slice(rowIdx * 7, rowIdx * 7 + 7).map((dayNum, colIdx) => {
+                  if (!dayNum) return <View key={`empty-${colIdx}`} style={{ flex: 1, height: 38 }} />;
+                  const iso = toIsoDate(viewYear, viewMonth, dayNum);
+                  const isSelected = iso === value;
+                  const isToday = iso === todayIso;
+                  const outOfRange = !!((minDate && iso < minDate) || (maxDate && iso > maxDate));
+                  return (
+                    <Pressable
+                      key={iso}
+                      unstable_pressDelay={0}
+                      disabled={outOfRange}
+                      onPress={() => selectIso(iso)}
+                      style={({ pressed }) => ({
+                        flex: 1,
+                        height: 38,
+                        borderRadius: 10,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: isSelected
+                          ? theme.accentSolid
+                          : isToday
+                            ? theme.accentBg
+                            : 'transparent',
+                        borderWidth: isToday && !isSelected ? 1 : 0,
+                        borderColor: theme.accentBorder,
+                        opacity: outOfRange ? 0.28 : pressed ? 0.72 : 1,
+                      })}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: isSelected || isToday ? FONTS.sansBold : FONTS.sansMedium,
+                          fontSize: 14,
+                          color: isSelected ? '#FFFFFF' : isToday ? theme.accent : theme.content,
+                        }}
+                      >
+                        {dayNum}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
+            <Chip label="Today" icon="today-outline" tone="accent" onPress={() => selectIso(todayIso)} />
+            {allowClear && value ? (
+              <Chip
+                label="Clear"
+                tone="neutral"
+                onPress={() => {
+                  onChange?.('');
+                  setOpen(false);
+                }}
+              />
+            ) : null}
+          </View>
+        </View>
+      </Sheet>
+    </>
   );
 }

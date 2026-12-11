@@ -100,7 +100,7 @@ export default function ManageTablesScreen({ navigation }) {
       >
         <PageHeader
           title="Tables & seats"
-          subtitle="Manage bar tables and seat capacities."
+          subtitle="Add tables; waiters seat guests on numbered seats."
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <GhostButton small title="＋ Many" onPress={() => open('bulk')} />
@@ -118,69 +118,99 @@ export default function ManageTablesScreen({ navigation }) {
           </GlassCard>
         ) : null}
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap }}>
-        {tables?.map((t) => (
-          <GlassCard
-            key={t.id}
-            borderColor={t.active ? undefined : theme.line}
-            style={{
-              width: r.colWidth(r.cardColumns),
-              gap: 10,
-              ...(t.active ? {} : { backgroundColor: theme.surfaceSoft }),
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Chip label={t.active ? 'Enabled' : 'Disabled'} tone={t.active ? 'mint' : 'rose'} />
-              <Chip label={`${t.seats} seats`} tone="neutral" />
-            </View>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontFamily: FONTS.displayExtra,
-                fontSize: 25,
-                color: t.active ? theme.content : theme.contentMuted,
-              }}
-            >
-              {t.name}
-            </Text>
+        {(() => {
+          const tableCols = r.width >= 1100 ? 4 : r.isWideTablet ? 3 : r.isTablet ? 2 : 1;
+          const cardBgActive = theme.isDark ? '#12152E' : '#FFFFFF';
+          const cardBgDisabled = theme.isDark ? '#1E293B' : '#E2E8F0';
+          const cardBorderDisabled = theme.isDark ? 'rgba(148, 163, 184, 0.35)' : '#CBD5E1';
+          const seatBg = (occ, active) =>
+            occ
+              ? theme.isDark
+                ? 'rgba(245, 158, 11, 0.22)'
+                : '#FDE68A'
+              : active
+                ? theme.isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : '#F1F5F9'
+                : theme.isDark
+                  ? 'rgba(255, 255, 255, 0.05)'
+                  : '#F8FAFC';
 
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
-                const occ = (t.occupiedSeats || []).includes(n);
-                return (
-                  <View
-                    key={n}
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 11,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: occ ? theme.amberBg : theme.surfaceSoft,
-                      borderWidth: 1,
-                      borderColor: occ ? theme.amberBorder : theme.line,
-                    }}
-                  >
-                    <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: occ ? theme.amber : theme.contentMuted }}>
-                      {n}
+          return (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: r.gap, alignItems: 'stretch' }}>
+              {tables?.map((t) => (
+                <GlassCard
+                  key={t.id}
+                  borderColor={t.active ? undefined : cardBorderDisabled}
+                  style={{
+                    width: r.colWidth(tableCols),
+                    gap: 8,
+                    padding: 13,
+                    backgroundColor: t.active ? cardBgActive : cardBgDisabled,
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <View style={{ gap: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Chip label={t.active ? 'Enabled' : 'Disabled'} tone={t.active ? 'mint' : 'rose'} />
+                      <Chip label={`${t.seats} seats`} tone="neutral" />
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: FONTS.displayExtra,
+                        fontSize: 22,
+                        color: t.active ? theme.content : theme.contentMuted,
+                      }}
+                    >
+                      {t.name}
                     </Text>
-                  </View>
-                );
-              })}
-            </View>
 
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <GhostButton small style={{ flex: 1 }} title="Edit" onPress={() => open({ edit: t }, t)} />
-              <GhostButton
-                small
-                style={{ flex: 1 }}
-                title={t.active ? 'Disable' : 'Enable'}
-                onPress={() => run(() => staffApi.patch(`/admin/tables/${t.id}`, { active: !t.active }))}
-              />
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {Array.from({ length: t.seats }, (_, i) => i + 1).map((n) => {
+                        const occ = (t.occupiedSeats || []).includes(n);
+                        return (
+                          <View
+                            key={n}
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: 9,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: seatBg(occ, t.active),
+                              borderWidth: 1,
+                              borderColor: occ ? theme.amberBorder : theme.line,
+                            }}
+                          >
+                            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: occ ? theme.amber : theme.contentMuted }}>
+                              {n}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 8, paddingTop: 4 }}>
+                    <GhostButton
+                      small
+                      style={{ flex: 1, minHeight: 38, borderRadius: 12 }}
+                      title="Edit"
+                      onPress={() => open({ edit: t }, t)}
+                    />
+                    <GhostButton
+                      small
+                      style={{ flex: 1, minHeight: 38, borderRadius: 12 }}
+                      title={t.active ? 'Disable' : 'Enable'}
+                      onPress={() => run(() => staffApi.patch(`/admin/tables/${t.id}`, { active: !t.active }))}
+                    />
+                  </View>
+                </GlassCard>
+              ))}
             </View>
-          </GlassCard>
-        ))}
-        </View>
+          );
+        })()}
       </AppScrollView>
 
       <Sheet

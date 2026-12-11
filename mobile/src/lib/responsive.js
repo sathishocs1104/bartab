@@ -1,5 +1,7 @@
+import { useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 
 /**
  * Provides live viewport metrics and responsive layout helpers across:
@@ -11,6 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export function useResponsive() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const inTabBar = (useContext(BottomTabBarHeightContext) || 0) > 0;
+  const effectiveBottomInset = inTabBar ? 0 : insets.bottom;
 
   const usableWidth = Math.max(280, width - insets.left - insets.right);
   const isCompact = usableWidth < 365;
@@ -22,7 +26,7 @@ export function useResponsive() {
   const gutter = isCompact ? 12 : isTablet ? 24 : 16;
   const padL = Math.max(insets.left + (isLandscape && insets.left ? 8 : 0), gutter);
   const padR = Math.max(insets.right + (isLandscape && insets.right ? 8 : 0), gutter);
-  const gap = isCompact ? 10 : isTablet ? 14 : 12;
+  const gap = isCompact ? 8 : isTablet ? 12 : 9;
 
   const contentMaxWidth = isWideTablet ? 1120 : isTablet ? 900 : 620;
   const sheetMaxWidth = isTablet ? 580 : undefined;
@@ -45,8 +49,8 @@ export function useResponsive() {
     alignSelf: 'center',
     paddingLeft: padL,
     paddingRight: padR,
-    paddingTop: isCompact ? 12 : 16,
-    paddingBottom: Math.max(insets.bottom + 28, 40),
+    paddingTop: isCompact ? 8 : isTablet ? 12 : 10,
+    paddingBottom: Math.max(effectiveBottomInset + 16, 20),
     gap,
     ...extra,
   });
@@ -55,6 +59,7 @@ export function useResponsive() {
     width,
     height,
     insets,
+    inTabBar,
     usableWidth,
     innerWidth,
     isCompact,

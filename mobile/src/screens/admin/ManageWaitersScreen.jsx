@@ -90,7 +90,7 @@ export default function ManageWaitersScreen({ navigation }) {
           right={<PrimaryButton small title="＋ Waiter" onPress={() => open()} />}
         />
 
-        <AppInput placeholder="Search waiter…" value={q} onChangeText={setQ} style={{ minHeight: 46 }} />
+        <AppInput placeholder="Search waiter…" value={q} onChangeText={setQ} style={{ minHeight: 36, paddingVertical: 6, borderRadius: 11, fontSize: 13.5 }} />
 
         {!rows.length ? (
           <GlassCard>

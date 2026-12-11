@@ -94,7 +94,7 @@ export default function PredictionsScreen({ navigation }) {
         ) : null}
 
         {report ? (
-          <View style={{ gap: 14 }}>
+          <View style={{ gap: 10 }}>
             <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
               Uses the last 90 days automatically · Updated{' '}
               {report.updated.toLocaleTimeString('en-IN', {

@@ -7,16 +7,17 @@ import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
 import {
   AppInput,
+  AppScrollView,
+  AppSwitch,
   AuroraBg,
+  EditIconButton,
   ErrorToast,
   GhostButton,
   GlassCard,
-  GreenButton,
   PageHeader,
   PrimaryButton,
   SelectSheet,
   Sheet,
-  AppScrollView,
 } from '../../components/ui';
 import StaffShellHeader from '../../components/StaffShellHeader';
 
@@ -59,6 +60,16 @@ export default function ManageCategoriesScreen({ navigation }) {
     setBusy(false);
   };
 
+  const toggleCategory = async (category, nextActive) => {
+    setRows((cur) => cur.map((item) => (item.id === category.id ? { ...item, active: nextActive } : item)));
+    try {
+      await staffApi.patch(`/admin/categories/${category.id}`, { active: nextActive });
+    } catch (e) {
+      setRows((cur) => cur.map((item) => (item.id === category.id ? { ...item, active: !nextActive } : item)));
+      setErr(e.message);
+    }
+  };
+
   return (
     <AuroraBg>
       <StaffShellHeader navigation={navigation} />
@@ -97,19 +108,18 @@ export default function ManageCategoriesScreen({ navigation }) {
         ) : null}
 
         {rows.map((c) => (
-          <GlassCard key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16, color: theme.content }}>
+          <GlassCard key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 11 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15.5, color: theme.content }}>
                 {c.name} · {{ BAR: 'Bar', FOOD: 'Food', BEVERAGES: 'Soft Drinks', TOBACCO: 'Tobacco' }[c.type] || c.type} · Position {c.sortOrder ?? 0}
               </Text>
-              <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: c.active ? theme.mint : theme.contentMuted }}>
                 {c.active ? 'Available' : 'Unavailable — new orders blocked'}
               </Text>
             </View>
-            <GhostButton
-              small
-              title="Edit"
+            <EditIconButton
               disabled={busy}
+              accessibilityLabel={`Edit ${c.name}`}
               onPress={() => {
                 setEditing(c);
                 setName(c.name);
@@ -117,22 +127,12 @@ export default function ManageCategoriesScreen({ navigation }) {
                 setSortOrder(String(c.sortOrder ?? 0));
               }}
             />
-            {c.active ? (
-              <GhostButton
-                small
-                danger
-                title="Turn off"
-                disabled={busy}
-                onPress={() => run(() => staffApi.patch(`/admin/categories/${c.id}`, { active: false }))}
-              />
-            ) : (
-              <GreenButton
-                small
-                title="Turn on"
-                disabled={busy}
-                onPress={() => run(() => staffApi.patch(`/admin/categories/${c.id}`, { active: true }))}
-              />
-            )}
+            <AppSwitch
+              value={!!c.active}
+              disabled={busy}
+              accessibilityLabel={`Toggle ${c.name} availability`}
+              onValueChange={(next) => toggleCategory(c, next)}
+            />
           </GlassCard>
         ))}
       </AppScrollView>

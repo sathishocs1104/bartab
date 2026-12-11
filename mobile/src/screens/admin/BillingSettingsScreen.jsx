@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { staffApi } from '../../lib/api';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
-import { AppInput, AppScrollView, AuroraBg, ErrorToast, GlassCard, PageHeader, PrimaryButton } from '../../components/ui';
+import { AppInput, AppScrollView, AppSwitch, AuroraBg, ErrorToast, GlassCard, PageHeader, PrimaryButton } from '../../components/ui';
 import StaffShellHeader from '../../components/StaffShellHeader';
 
 export default function BillingSettingsScreen({ navigation }) {
@@ -93,11 +93,10 @@ export default function BillingSettingsScreen({ navigation }) {
               <View key={key} style={{ gap: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16.5, color: theme.content }}>Enable {label}</Text>
-                  <Switch
+                  <AppSwitch
                     value={!!form[`${key}Enabled`]}
+                    accessibilityLabel={`Enable ${label}`}
                     onValueChange={(v) => setForm((f) => ({ ...f, [`${key}Enabled`]: v }))}
-                    trackColor={{ false: theme.surfaceMuted, true: theme.accentSolid }}
-                    thumbColor="#FFFFFF"
                   />
                 </View>
                 <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>{hint}</Text>
@@ -115,11 +114,10 @@ export default function BillingSettingsScreen({ navigation }) {
                 <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16.5, color: theme.content, flex: 1 }}>
                   Show Prices for Customer to View
                 </Text>
-                <Switch
+                <AppSwitch
                   value={form.showPricesInCustomerApp !== false}
+                  accessibilityLabel="Show Prices for Customer to View"
                   onValueChange={(v) => setForm((f) => ({ ...f, showPricesInCustomerApp: v }))}
-                  trackColor={{ false: theme.surfaceMuted, true: theme.mint }}
-                  thumbColor="#FFFFFF"
                 />
               </View>
               <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 18, color: theme.contentMuted }}>

@@ -2283,6 +2283,7 @@ export default function BookingOrderScreen({ navigation, route }) {
                 key={r}
                 label={r}
                 tone={escReason === r ? 'rose' : 'neutral'}
+                selected={escReason === r}
                 onPress={() => setEscReason(r)}
                 style={{ paddingVertical: 8, paddingHorizontal: 12 }}
               />

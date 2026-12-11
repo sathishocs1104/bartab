@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -29,6 +30,7 @@ export default function MenuWorkbook({ onImported }) {
   const [busy, setBusy] = useState('');
   const [result, setResult] = useState(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [filter, setFilter] = useState('ALL');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -219,27 +221,37 @@ export default function MenuWorkbook({ onImported }) {
   };
 
   return (
-    <GlassCard style={{ gap: 10 }}>
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16, color: theme.content }}>
+    <GlassCard style={{ gap: 8, padding: 11 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content, flex: 1 }}>
           Import / export menu (XLSX)
         </Text>
-        <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 18, color: theme.contentMuted }}>
-          Download the sample or export your menu, edit the Menu sheet, then import it. Matching servings update; new servings are added. Repeated items update in row order; the last valid row wins. Invalid or conflicting rows are reported. Prices are in rupees.
-        </Text>
-        <Text style={{ fontFamily: FONTS.sans, fontSize: 12, lineHeight: 17, color: theme.contentSubtle }}>
-          Type = Bar / Food / Beverages / Tobacco. Subcategory = Rum, Whisky, Starters, etc. Keep exported Item IDs when editing. Maximum 2 MB / 2000 rows.
-        </Text>
-        <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, lineHeight: 18, color: theme.contentMuted, marginTop: 4 }}>
-          Sample includes: 30 ml · 60 ml · Bottle · Beer · Food · Soft drinks · Tobacco
-        </Text>
+        <Pressable
+          unstable_pressDelay={0}
+          onPress={() => setInfoOpen(true)}
+          hitSlop={8}
+          accessibilityLabel="Import and export menu instructions"
+          style={({ pressed }) => ({
+            width: 30,
+            height: 30,
+            borderRadius: 999,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1,
+            borderColor: theme.accentBorder,
+            backgroundColor: theme.accentSoft,
+            opacity: pressed ? 0.72 : 1,
+          })}
+        >
+          <Ionicons name="information-circle-outline" size={18} color={theme.accent} />
+        </Pressable>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <GhostButton
           small
           icon="document-text-outline"
-          title={busy === 'sample' ? 'Preparing sample…' : 'Sample XLSX'}
+          title={busy === 'sample' ? 'Preparing…' : 'Sample XLSX'}
           disabled={!!busy || !online}
           onPress={() => download(true)}
           style={{ borderColor: theme.amberBorder, backgroundColor: theme.amberBg }}
@@ -457,6 +469,34 @@ export default function MenuWorkbook({ onImported }) {
               </View>
             </ScrollView>
           </View>
+        </View>
+      </Sheet>
+
+      <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title="Import / export menu (XLSX)">
+        <View style={{ gap: 10 }}>
+          <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, lineHeight: 19, color: theme.contentMuted }}>
+            Download the sample or export your menu, edit the Menu sheet, then import it. Matching servings update; new servings are added. Repeated items update in row order; the last valid row wins. Invalid or conflicting rows are reported. Prices are in rupees.
+          </Text>
+          <View
+            style={{
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: theme.line,
+              backgroundColor: theme.surfaceSoft,
+              padding: 11,
+              gap: 6,
+            }}
+          >
+            <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, lineHeight: 18, color: theme.content }}>
+              Rules & limits
+            </Text>
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, lineHeight: 18, color: theme.contentMuted }}>
+              Type = Bar / Food / Beverages / Tobacco. Subcategory = Rum, Whisky, Starters, etc. Keep exported Item IDs when editing. Maximum 2 MB / 2000 rows.
+            </Text>
+          </View>
+          <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, lineHeight: 18, color: theme.contentMuted }}>
+            Sample includes: 30 ml · 60 ml · Bottle · Beer · Food · Soft drinks · Tobacco
+          </Text>
         </View>
       </Sheet>
     </GlassCard>

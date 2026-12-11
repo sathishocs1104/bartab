@@ -11,6 +11,7 @@ import {
   AppInput,
   AuroraBg,
   Chip,
+  DatePickerField,
   ErrorToast,
   ForestPillButton,
   GhostButton,
@@ -33,6 +34,36 @@ const FLAG_TEXT = {
   REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently',
   FAST_CONFIRM: 'Round confirmed within seconds',
 };
+
+function getSessionCardTone(key, isDark) {
+  switch (key) {
+    case 'OPEN':
+      return {
+        bg: isDark ? '#271C0B' : '#FFFBEB',
+        border: isDark ? 'rgba(245, 158, 11, 0.40)' : '#FDE68A',
+      };
+    case 'BILLING':
+      return {
+        bg: isDark ? '#0C1F33' : '#F0F9FF',
+        border: isDark ? 'rgba(14, 165, 233, 0.36)' : '#BAE6FD',
+      };
+    case 'PAID':
+      return {
+        bg: isDark ? '#0A241D' : '#ECFDF5',
+        border: isDark ? 'rgba(16, 185, 129, 0.36)' : '#A7F3D0',
+      };
+    case 'ESCAPED':
+      return {
+        bg: isDark ? '#2B121C' : '#FFF1F2',
+        border: isDark ? 'rgba(244, 63, 94, 0.38)' : '#FECDD3',
+      };
+    default:
+      return {
+        bg: isDark ? '#12152E' : '#FFFFFF',
+        border: undefined,
+      };
+  }
+}
 
 export default function SessionsScreen({ navigation, route }) {
   const { theme } = useTheme();
@@ -73,8 +104,14 @@ export default function SessionsScreen({ navigation, route }) {
   const [err, setErr] = useState('');
   const requestId = useRef(0);
 
+  const validDates =
+    (!fFrom || /^\d{4}-\d{2}-\d{2}$/.test(fFrom)) &&
+    (!fTo || /^\d{4}-\d{2}-\d{2}$/.test(fTo)) &&
+    (!fFrom || !fTo || fFrom <= fTo);
+
   const load = useCallback(
     async (cursor = null) => {
+      if (!validDates) return;
       if (typeof cursor !== 'string') cursor = null;
       setLoadingMore(true);
       const id = ++requestId.current;
@@ -91,14 +128,15 @@ export default function SessionsScreen({ navigation, route }) {
         }).filter(([, v]) => v)
       ).toString();
       try {
-        const r = await staffApi.get(`/admin/sessions${qs ? `?${qs}` : ''}`);
+        const res = await staffApi.get(`/admin/sessions${qs ? `?${qs}` : ''}`);
         if (id === requestId.current) {
           setRows((current) =>
             cursor
-              ? [...(current || []), ...r.sessions.filter((s) => !(current || []).some((old) => old.id === s.id))]
-              : r.sessions
+              ? [...(current || []), ...res.sessions.filter((s) => !(current || []).some((old) => old.id === s.id))]
+              : res.sessions
           );
-          setNextCursor(r.nextCursor);
+          setNextCursor(res.nextCursor);
+          setErr('');
         }
       } catch (e) {
         if (id === requestId.current) setErr(e.message);
@@ -106,7 +144,7 @@ export default function SessionsScreen({ navigation, route }) {
         if (id === requestId.current) setLoadingMore(false);
       }
     },
-    [initialSessionId, fWaiter, fTable, fStatus, fFrom, fTo]
+    [initialSessionId, fWaiter, fTable, fStatus, fFrom, fTo, validDates]
   );
 
   useEffect(() => {
@@ -217,10 +255,11 @@ export default function SessionsScreen({ navigation, route }) {
           }
         />
 
-        <GlassCard style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+        <GlassCard style={{ gap: 6, padding: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
             <View style={{ flex: 1 }}>
               <SelectSheet
+                compact
                 label="Waiter"
                 value={fWaiter}
                 options={[
@@ -232,6 +271,7 @@ export default function SessionsScreen({ navigation, route }) {
             </View>
             <View style={{ flex: 1 }}>
               <SelectSheet
+                compact
                 label="Table"
                 value={fTable}
                 options={[{ value: '', label: 'All tables' }, ...tables.map((t) => ({ value: t.id, label: t.name }))]}
@@ -241,6 +281,7 @@ export default function SessionsScreen({ navigation, route }) {
           </View>
 
           <SelectSheet
+            compact
             label="Status"
             value={fStatus}
             options={[
@@ -252,9 +293,31 @@ export default function SessionsScreen({ navigation, route }) {
             onChange={setFStatus}
           />
 
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <AppInput style={{ flex: 1, minHeight: 44 }} value={fFrom} onChangeText={setFFrom} placeholder="From YYYY-MM-DD" />
-            <AppInput style={{ flex: 1, minHeight: 44 }} value={fTo} onChangeText={setFTo} placeholder="To YYYY-MM-DD" />
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <DatePickerField
+              label="From date"
+              placeholder="From date"
+              value={fFrom}
+              maxDate={fTo || undefined}
+              allowClear
+              style={{ flex: 1 }}
+              onChange={(next) => {
+                setFFrom(next);
+                if (next && fTo && next > fTo) setFTo(next);
+              }}
+            />
+            <DatePickerField
+              label="To date"
+              placeholder="To date"
+              value={fTo}
+              minDate={fFrom || undefined}
+              allowClear
+              style={{ flex: 1 }}
+              onChange={(next) => {
+                setFTo(next);
+                if (next && fFrom && next < fFrom) setFFrom(next);
+              }}
+            />
           </View>
         </GlassCard>
 
@@ -283,34 +346,15 @@ export default function SessionsScreen({ navigation, route }) {
                   : key === 'BILLING'
                     ? 'Billing'
                     : 'Active';
-          const cardBg =
-            key === 'OPEN'
-              ? theme.amberBg
-              : key === 'BILLING'
-                ? theme.skyBg
-                : key === 'PAID'
-                  ? theme.mintBg
-                  : key === 'ESCAPED'
-                    ? theme.roseBg
-                    : undefined;
-          const cardBorder =
-            key === 'OPEN'
-              ? theme.amberBorder
-              : key === 'BILLING'
-                ? theme.skyBorder
-                : key === 'PAID'
-                  ? theme.mintBorder
-                  : key === 'ESCAPED'
-                    ? theme.roseBorder
-                    : undefined;
+          const cardTone = getSessionCardTone(key, theme.isDark);
           return (
           <GlassCard
             key={s.id}
-            borderColor={cardBorder}
-            style={{ width: r.colWidth(r.twoColOnTablet), gap: 10, ...(cardBg ? { backgroundColor: cardBg } : {}) }}
+            borderColor={cardTone.border}
+            style={{ width: r.colWidth(r.twoColOnTablet), gap: 7, padding: 12, backgroundColor: cardTone.bg }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 26, color: theme.content }}>{s.table}</Text>
+              <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 22, color: theme.content }}>{s.table}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Chip label={statusLabel} tone={TONE[key] || 'neutral'} />
                 <Pressable
@@ -423,7 +467,7 @@ export default function SessionsScreen({ navigation, route }) {
               </Text>
             ) : null}
 
-            <View style={{ gap: 8, marginTop: 'auto', paddingTop: 4 }}>
+            <View style={{ gap: 6, marginTop: 'auto', paddingTop: 2 }}>
               {s.status === 'BILLING' ? (
                 <ForestPillButton
                   title={s.unresolved ? 'Resolve disputes first' : 'Record payment & close'}
@@ -456,12 +500,22 @@ export default function SessionsScreen({ navigation, route }) {
                   />
                 </View>
               ) : null}
-              <GhostButton small title="View bill" icon="receipt-outline" onPress={() => openBill(s)} />
-              <Pressable onPress={() => navigation.navigate('AuditLog', { sessionId: s.id })}>
-                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.contentMuted, textAlign: 'center', textDecorationLine: 'underline' }}>
-                  Audit trail
-                </Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <GhostButton
+                  small
+                  style={{ flex: 1 }}
+                  title="View bill"
+                  icon="receipt-outline"
+                  onPress={() => openBill(s)}
+                />
+                <GhostButton
+                  small
+                  style={{ flex: 1 }}
+                  title="Audit trail"
+                  icon="search-outline"
+                  onPress={() => navigation.navigate('AuditLog', { sessionId: s.id })}
+                />
+              </View>
             </View>
           </GlassCard>
           );
