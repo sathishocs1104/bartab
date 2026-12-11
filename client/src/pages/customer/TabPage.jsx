@@ -37,40 +37,76 @@ export function ClosedView({ session }) {
   const site = useSite();
   const paid = ['CASH', 'UPI', 'CARD'].includes(session?.paymentMethod);
   return (
-    <div className="grid min-h-screen place-items-center px-5 py-8 text-center">
+    <div className="grid min-h-screen place-items-center px-4 py-6 text-center sm:px-6 sm:py-10">
       <Aurora />
       <div
         role="status"
-        className={`glass w-full max-w-md rounded-4xl border p-6 shadow-[0_16px_44px_rgba(20,20,50,0.08)] sm:p-8 animate-rise ${
+        className={`glass relative w-full max-w-[380px] overflow-hidden rounded-[32px] border pt-7 pb-0 shadow-[0_20px_50px_rgba(76,29,149,0.10)] sm:max-w-md md:max-w-lg sm:pt-9 animate-rise ${
           paid
-            ? 'border-emerald-400/40 dark:border-emerald-400/25'
-            : 'border-violet-300/50 dark:border-violet-400/25'
+            ? 'border-white/90 bg-white/95 dark:border-emerald-400/25 dark:bg-ink/90'
+            : 'border-violet-300/50 bg-white/95 dark:border-violet-400/25 dark:bg-ink/90'
         }`}
       >
-        <div className="mx-auto inline-flex items-center gap-2.5 rounded-full border border-line/15 bg-white/80 px-4 py-1.5 shadow-sm dark:bg-white/[0.06]">
-          <UnwindMark />
-          <span className="h-5 w-px bg-line/15" aria-hidden="true" />
-          <span className="font-display text-base font-extrabold tracking-tight text-content">{site.name}</span>
-        </div>
+        <div className="px-6 sm:px-9">
+          <div className="mx-auto inline-flex items-center gap-2.5 rounded-full border border-line/10 bg-white px-4 py-1.5 shadow-[0_4px_14px_rgba(20,20,50,0.06)] dark:bg-white/[0.08]">
+            <UnwindMark />
+            <span className="font-display text-base font-extrabold tracking-tight text-content sm:text-lg">{site.name}</span>
+          </div>
 
-        <div className="mt-6">
-          {paid ? (
-            <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-500/15 ring-8 ring-emerald-500/10">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-[#10B981] text-white shadow-[0_8px_20px_rgba(16,185,129,0.38)]">
-                <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-              </span>
-            </div>
-          ) : (
-            <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-violet-500/15 text-4xl ring-8 ring-violet-500/10" aria-hidden="true">
-              🥂
-            </div>
+          <div className="relative mx-auto mt-7 flex h-28 w-48 items-center justify-center sm:mt-8 sm:h-32 sm:w-56">
+            {paid && (
+              <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 220 120" fill="none" aria-hidden="true">
+                <rect x="28" y="14" width="12" height="4" rx="2" transform="rotate(38 28 14)" fill="#F97316" />
+                <rect x="14" y="48" width="10" height="4" rx="2" transform="rotate(14 14 48)" fill="#A855F7" />
+                <rect x="24" y="88" width="12" height="4" rx="2" transform="rotate(-18 24 88)" fill="#FACC15" />
+                <rect x="184" y="42" width="12" height="4" rx="2" transform="rotate(-32 184 42)" fill="#38BDF8" />
+                <rect x="176" y="76" width="10" height="4" rx="2" transform="rotate(24 176 76)" fill="#EC4899" />
+                <path d="M162 10l2.2 6.8 6.8 2.2-6.8 2.2-2.2 6.8-2.2-6.8-6.8-2.2 6.8-2.2L162 10Z" fill="#10B981" />
+                <circle cx="176" cy="14" r="2.2" fill="#059669" />
+              </svg>
+            )}
+
+            {paid ? (
+              <div className="relative grid h-24 w-24 place-items-center rounded-full bg-emerald-500/12 ring-[12px] ring-emerald-500/[0.06] sm:h-28 sm:w-28">
+                <span className="grid h-16 w-16 place-items-center rounded-full bg-[#10B981] text-white shadow-[0_12px_28px_rgba(16,185,129,0.42)] sm:h-20 sm:w-20">
+                  <svg className="h-9 w-9 sm:h-10 sm:w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                </span>
+              </div>
+            ) : (
+              <div className="grid h-24 w-24 place-items-center rounded-full bg-violet-500/15 text-4xl ring-[12px] ring-violet-500/[0.07] sm:h-28 sm:w-28 sm:text-5xl" aria-hidden="true">
+                🥂
+              </div>
+            )}
+          </div>
+
+          <h1 className="mt-4 text-2xl font-black tracking-tight text-content sm:text-3xl">{t(paid ? 'paidClosedTitle' : 'closedTitle')}</h1>
+          {paid && (
+            <svg className="mx-auto mt-1 h-2.5 w-36 sm:w-44" viewBox="0 0 180 10" fill="none" aria-hidden="true">
+              <path d="M4 7.5C52 2.5 128 2.5 176 6.5" stroke="#10B981" strokeOpacity="0.55" strokeWidth="3.5" strokeLinecap="round" />
+            </svg>
           )}
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-content/75 sm:text-base">{t(paid ? 'paidClosedBody' : 'closedBody')}</p>
         </div>
 
-        <h1 className="mt-5 text-2xl font-black tracking-tight text-content">{t(paid ? 'paidClosedTitle' : 'closedTitle')}</h1>
-        <p className="mt-2.5 text-sm leading-relaxed text-content/75 sm:text-base">{t(paid ? 'paidClosedBody' : 'closedBody')}</p>
+        <div className="relative mt-6 w-full sm:mt-8" aria-hidden="true">
+          <svg className="block w-full" viewBox="0 0 400 110" fill="none" preserveAspectRatio="xMidYMax slice">
+            <path d="M0 44C75 18 145 18 215 36C285 54 345 48 400 28V110H0V44Z" className="fill-[#F3EEFF] dark:fill-violet-500/10" />
+            <ellipse cx="64" cy="78" rx="16" ry="7" transform="rotate(-38 64 78)" className="fill-[#DDD6FE]/70 dark:fill-violet-400/15" />
+            <ellipse cx="336" cy="80" rx="16" ry="7" transform="rotate(32 336 80)" className="fill-[#DDD6FE]/70 dark:fill-violet-400/15" />
+            <g className="stroke-[#C4B5FD] dark:stroke-violet-400/35" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="152" cy="24" r="7" className="fill-white/70 dark:fill-transparent" />
+              <path d="M116 26h36l-18 22-18-22Z" className="fill-[#EDE9FE]/80 dark:fill-violet-500/15" />
+              <path d="M134 48v24M122 72h24" />
+              <rect x="176" y="42" width="32" height="30" rx="4" className="fill-[#EDE9FE]/70 dark:fill-violet-500/15" />
+              <circle cx="187" cy="59" r="5" className="fill-white/60 dark:fill-transparent" />
+              <circle cx="198" cy="56" r="5" className="fill-white/60 dark:fill-transparent" />
+              <path d="M234 10h12v14l7 10v38a3 3 0 0 1-3 3h-20a3 3 0 0 1-3-3V34l7-10V10Z" className="fill-[#EDE9FE]/85 dark:fill-violet-500/15" />
+              <path d="M232 10h16" />
+            </g>
+          </svg>
+        </div>
       </div>
     </div>
   );
