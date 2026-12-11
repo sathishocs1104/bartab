@@ -1,5 +1,6 @@
 import { saveOffer, lineAmount, publicPricing } from '../services/offerService.js';
 import { getBillingSettings } from '../services/billingSettings.js';
+import { buildEscPosTestPage, sendToWifiPrinter } from '../services/printerService.js';
 import { Router, raw } from 'express';
 import { exportWorkbook, importWorkbook } from '../services/menuWorkbook.js';
 import bcrypt from 'bcryptjs';
@@ -43,6 +44,9 @@ const taxSettingsBody = z.object({
   vatRate: z.number().min(0).max(100),
   upiId: z.string().trim().refine((v) => v === '' || (v.includes('@') && !/\s/.test(v)), 'Enter a valid UPI ID (e.g. name@bank)').optional(),
   showPricesInCustomerApp: z.boolean().optional(),
+  printerIp: z.string().trim().refine((v) => v === '' || /^(\d{1,3}\.){3}\d{1,3}$|^[a-zA-Z0-9.-]+$/.test(v), 'Enter a valid printer IP or hostname').optional(),
+  printerPort: z.number().int().min(1).max(65535).optional(),
+  printerWidth: z.union([z.literal(58), z.literal(80)]).optional(),
 }).strict();
 router.get('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => res.json(await getBillingSettings())));
 router.patch('/admin/billing-settings', ...requireManager, asyncHandler(async (req,res) => {
@@ -54,6 +58,19 @@ router.patch('/admin/billing-settings', ...requireManager, asyncHandler(async (r
   const activeSessions = await prisma.session.findMany({ where: { status: { in: ['OPEN', 'BILLING'] } }, select: { id: true } });
   await Promise.all(activeSessions.map((s) => publishSession(s.id)));
   res.json(await getBillingSettings());
+}));
+router.post('/admin/billing-settings/test-print', ...requireManager, asyncHandler(async (req, res) => {
+  const saved = await getBillingSettings();
+  const body = z.object({
+    printerIp: z.string().trim().optional(),
+    printerPort: z.number().int().min(1).max(65535).optional(),
+    printerWidth: z.union([z.literal(58), z.literal(80)]).optional(),
+  }).strict().parse(req.body ?? {});
+  const ip = body.printerIp ?? saved.printerIp;
+  const port = body.printerPort ?? saved.printerPort ?? 9100;
+  const width = body.printerWidth ?? saved.printerWidth ?? 80;
+  await sendToWifiPrinter({ ip, port, payload: buildEscPosTestPage(width) });
+  res.json({ ok: true, ip, port, width });
 }));
 const reason = z.string().trim().min(1).max(300);
 

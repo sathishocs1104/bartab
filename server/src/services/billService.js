@@ -101,8 +101,9 @@ export const billNumber = (s) => `EB-${String(s.createdAt.getFullYear()).slice(2
 export async function buildPrintableBill(sessionId, db = prisma) {
   const s = await db.session.findUnique({ where: { id: sessionId }, include: { table: true, booking: true, items: { orderBy: { createdAt: 'asc' } }, members: true } });
   if (!s) throw new HttpError(404, 'Session not found');
-  if (s.receiptSnapshot) return s.receiptSnapshot;
-  const { upiId } = await getBillingSettings(db);
+  const settings = await getBillingSettings(db);
+  if (s.receiptSnapshot) return { ...s.receiptSnapshot, printerConfigured: !!settings.printerIp, printerWidth: settings.printerWidth || 80 };
+  const { upiId } = settings;
   const bill = computeBill(s.items, s.members.filter((m) => m.approved).length, { partySize: s.booking?.partySize, sponsorPays: s.booking?.sponsorPays, discountPercent: s.discountPercent, billingSettings: s.billingSettings, upiId });
   const names = await tableNames(db);
   const waiters = await db.staff.findMany({ where: { id: { in: [...new Set(s.items.map((i) => i.addedByStaffId))] } }, select: { name: true } });
@@ -119,6 +120,8 @@ export async function buildPrintableBill(sessionId, db = prisma) {
     receiptLines: s.items.filter(i => i.status === 'CONFIRMED').map(i => ({ name: i.nameSnapshot, qty: i.qty, price: i.priceSnapshot, amount: lineAmount(i), discount: i.discountSnapshot || 0, offer: i.offerSnapshot || null })),
     lines: bill.lines, total: bill.total, itemCount: bill.itemCount, memberCount: bill.memberCount, perMember: bill.perMember, sponsorPays: bill.sponsorPays, partySize: bill.partySize,
     pendingCount: bill.pendingCount, blockers: bill.blockers,
+    printerConfigured: !!settings.printerIp,
+    printerWidth: settings.printerWidth || 80,
     upiUri: bill.upiUri, // for the WAITER's payment screen only; never sent to customers
   };
 }

@@ -87,13 +87,23 @@ export function Receipt({ bill, format }) {
 export default function PrintBill({ sessionId, open, onClose, title = 'Print bill', note }) {
   const [bill, setBill] = useState(null);
   const [err, setErr] = useState('');
+  const [wifiMsg, setWifiMsg] = useState('');
+  const [wifiBusy, setWifiBusy] = useState(false);
   const [format, setFormat] = useState(() => FORMATS[localStorage.getItem('bt_print_fmt')] ? localStorage.getItem('bt_print_fmt') : '80');
 
   useEffect(() => {
     if (!open || !sessionId) return;
-    setBill(null); setErr('');
+    setBill(null); setErr(''); setWifiMsg('');
     staffApi.get(`/staff/sessions/${sessionId}/bill`).then(setBill).catch((e) => setErr(e.message));
   }, [open, sessionId]);
+
+  const printWifi = async () => {
+    setWifiBusy(true); setErr(''); setWifiMsg('');
+    try {
+      await staffApi.post(`/staff/sessions/${sessionId}/print`, { width: format === '58' ? 58 : 80 });
+      setWifiMsg('✓ Sent to WiFi printer');
+    } catch (e) { setErr(e.message); } finally { setWifiBusy(false); }
+  };
 
   const print = () => {
     localStorage.setItem('bt_print_fmt', format);
@@ -110,14 +120,22 @@ export default function PrintBill({ sessionId, open, onClose, title = 'Print bil
     <>
       <Sheet open={open} onClose={onClose} title={title}>
         {note && <p className="mb-3 rounded-2xl bg-mint/15 px-3 py-2 font-semibold text-mint">{note}</p>}
-        {err && <p className="mb-3 text-rose-glow">{err}</p>}
+        {err && <p className="mb-3 text-sm font-semibold text-rose-glow">{err}</p>}
+        {wifiMsg && <p className="mb-3 rounded-2xl bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">{wifiMsg}</p>}
         <label className="mb-1 block text-sm font-semibold text-content/80">Paper / printer type</label>
         <Select className="mb-3" ariaLabel="Paper type" value={format} onChange={setFormat} options={Object.entries(FORMATS).map(([k, f]) => ({ value: k, label: f.label }))} />
         <div className="mb-3 max-h-[42vh] overflow-auto rounded-2xl bg-white p-3">
           {bill ? <div className="mx-auto w-fit"><Receipt bill={bill} format={format} /></div> : <div className="py-8 text-center text-gray-500">Loading…</div>}
         </div>
         <p className="mb-3 text-xs text-content/75">The next window lets you pick any connected printer (USB, network or Bluetooth) and, for a thermal printer, set margins to “None”.</p>
-        <button className="btn-primary" disabled={!bill} onClick={print}>🖨 Print</button>
+        <div className={`grid gap-2.5 ${bill?.printerConfigured ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {bill?.printerConfigured && (
+            <button type="button" className="btn-green !min-h-[48px]" disabled={!bill || wifiBusy} onClick={printWifi}>
+              {wifiBusy ? 'Sending…' : '📶 WiFi Print'}
+            </button>
+          )}
+          <button type="button" className="btn-primary !min-h-[48px]" disabled={!bill} onClick={print}>🖨 Print</button>
+        </div>
       </Sheet>
       {open && bill && createPortal(<div id="print-area"><Receipt bill={bill} format={format} /></div>, document.body)}
     </>

@@ -122,6 +122,9 @@ model BillingSettings {
   vatEnabled Boolean @default(false)
   vatRate Float @default(0)
   showPricesInCustomerApp Boolean @default(true)
+  printerIp String @default("")
+  printerPort Int @default(9100)
+  printerWidth Int @default(80)
 }
 
 model Session {

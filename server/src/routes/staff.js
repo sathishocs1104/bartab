@@ -10,6 +10,8 @@ import { HttpError, asyncHandler } from '../errors.js';
 import { requireStaff, requireWaiter, signStaffToken } from '../middleware/requireStaff.js';
 import { audit } from '../services/audit.js';
 import { buildPrintableBill } from '../services/billService.js';
+import { getBillingSettings } from '../services/billingSettings.js';
+import { buildEscPosReceipt, sendToWifiPrinter } from '../services/printerService.js';
 import { config } from '../config.js';
 import * as items from '../services/itemService.js';
 import * as rounds from '../services/roundService.js';
@@ -187,6 +189,12 @@ router.patch('/staff/sessions/:id/discount', ...requireWaiter, asyncHandler(asyn
 }));
 router.get('/staff/sessions/:id/bill', requireStaff, asyncHandler(async (req, res) => {
   res.json(await buildPrintableBill(req.params.id));
+}));
+router.post('/staff/sessions/:id/print', requireStaff, asyncHandler(async (req, res) => {
+  const [bill, settings] = await Promise.all([buildPrintableBill(req.params.id), getBillingSettings()]);
+  const width = req.body?.width === 58 || req.body?.width === 80 ? req.body.width : (settings.printerWidth || 80);
+  await sendToWifiPrinter({ ip: settings.printerIp, port: settings.printerPort || 9100, payload: buildEscPosReceipt(bill, width) });
+  res.json({ ok: true });
 }));
 
 router.post('/staff/sessions/:id/close', ...requireWaiter, asyncHandler(async (req, res) => {
