@@ -777,7 +777,12 @@ export default function AddItems() {
     <div className="waiter-booking">
       <section aria-label="Booking details" className="booking-summary-card mb-2.5 rounded-2xl border border-white/80 bg-white/95 p-2.5 shadow-[0_6px_24px_rgba(20,20,50,0.06)] dark:border-line/10 dark:bg-ink/80 sm:mb-3 sm:rounded-3xl sm:p-3.5">
         <div className="waiter-booking-heading flex flex-wrap items-center gap-2.5 sm:flex-nowrap sm:gap-3">
-          <Link to="/staff" aria-label="Back to tables" className="booking-back grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line/10 bg-tint/5 text-lg transition-colors hover:bg-tint/10">←</Link>
+          <Link to="/staff" aria-label="Back to tables" className="booking-back grid h-10 w-10 shrink-0 place-items-center rounded-full border-[1.5px] border-[#C4B5FD] !bg-[#F5F3FF] !text-[#4C1D95] shadow-sm transition-all hover:!bg-[#EDE9FE] active:scale-95 dark:border-violet-400/35 dark:!bg-white/10 dark:!text-white">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m11 18-6-6 6-6" />
+              <path d="M5 12h14" />
+            </svg>
+          </Link>
           {data?.booking.layout?.[0]?.table && (
             <div className="booking-table-art hidden w-[78px] shrink-0 sm:block">
               <TableIllustration number={data.booking.layout[0].table} seats={4} round ring="mint" />

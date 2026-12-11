@@ -161,20 +161,68 @@ export default function Tables() {
               {t.bookings.length > 0 && (
                 <SessionPages table={t}>
                   {[...t.bookings].sort((a, b) => (b.session?.status === 'BILLING') - (a.session?.status === 'BILLING')).map((b) => (
-                    <Link key={b.id} to={`/staff/booking/${b.id}`} className={`table-session-page block rounded-2xl p-3 transition active:scale-[.98] ${b.session?.status === 'BILLING' ? 'border border-amber-glow/70 bg-amber-glow/10 animate-pulseGlow' : 'bg-tint/[0.06]'}`}>
-                      <div className="min-w-0 break-words font-bold">Seat {b.seats.join(', ')}{b.customerName ? ` · ${b.customerName}` : ''}{b.layout?.length > 1 && <span className="ml-2 chip border-violet-400/50 bg-violet-400/10 text-accent">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>}</div>
-                      <div className="table-session-status">
-                        <span className="chip border-line/15 text-content/80">{b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : 'Not scanned'}</span>
-                        <div className="table-session-time"><BookingTimer startedAt={b.createdAt} /></div>
+                    <Link
+                      key={b.id}
+                      to={`/staff/booking/${b.id}`}
+                      className={`table-session-page block rounded-2xl border-[1.5px] p-3 transition-all active:scale-[.98] ${
+                        b.session?.status === 'BILLING'
+                          ? 'border-amber-400/85 bg-amber-50 shadow-[0_3px_12px_rgba(217,119,6,0.14)] animate-pulseGlow dark:border-amber-400/50 dark:bg-amber-500/15'
+                          : b.session
+                            ? 'border-[#93C5FD] bg-[#EFF6FF] shadow-[0_3px_12px_rgba(37,99,235,0.10)] hover:border-[#60A5FA] hover:bg-[#E0EDFF] dark:border-sky-400/35 dark:bg-sky-500/12 dark:hover:bg-sky-500/20'
+                            : 'border-[#FDE047] bg-[#FEFCE8] shadow-[0_3px_12px_rgba(202,138,4,0.08)] hover:border-[#FACC15] hover:bg-[#FEF9C3] dark:border-amber-400/35 dark:bg-amber-500/10 dark:hover:bg-amber-500/15'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-bold">
+                          <span
+                            className={`h-2.5 w-2.5 shrink-0 rounded-full ring-[3px] ${
+                              b.session?.status === 'BILLING'
+                                ? 'bg-amber-500 ring-amber-200/80'
+                                : b.session
+                                  ? 'bg-[#2563EB] ring-blue-200/80 dark:ring-sky-500/30'
+                                  : 'bg-[#CA8A04] ring-yellow-200/80 dark:ring-amber-500/30'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span className="shrink-0 text-content">Seat {b.seats.join(', ')}</span>
+                          {b.customerName && <span className="truncate font-semibold text-content/80">· {b.customerName}</span>}
+                        </div>
+                        <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-0.5 text-xs font-extrabold shadow-sm ${
+                          b.session?.status === 'BILLING'
+                            ? 'bg-amber-500 text-white'
+                            : b.session
+                              ? 'bg-[#2563EB] text-white'
+                              : 'bg-[#CA8A04] text-white'
+                        }`}>
+                          <span>{b.session?.status === 'BILLING' ? 'Bill' : 'Order'}</span>
+                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="m9 18 6-6-6-6" />
+                          </svg>
+                        </span>
                       </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <Count n={b.draft} label="draft" cls="border-line/20 text-content/90" />
-                        <Count n={b.awaitingScan} label="QR waiting" cls="border-violet-400/50 bg-violet-400/10 text-accent" />
+                      {b.layout?.length > 1 && (
+                        <div className="mt-1.5">
+                          <span className="chip border-violet-400/50 bg-white/80 text-accent">👥 {b.partySize ? `Party of ${b.partySize} · ` : ''}{b.layout.map((g) => g.table).join(' + ')}</span>
+                        </div>
+                      )}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span className={`chip font-bold ${
+                          b.session?.status === 'BILLING'
+                            ? 'border-amber-400/60 bg-white text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
+                            : b.session
+                              ? 'border-emerald-500/35 bg-white text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                              : 'border-amber-400/60 bg-white text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                        }`}>
+                          {b.session ? (b.session.status === 'BILLING' ? '🧾 Bill requested' : '● Open') : '● Seated'}
+                        </span>
+                        <div className="table-session-time"><BookingTimer startedAt={b.createdAt} /></div>
+                        <Count n={b.draft} label="draft" cls="border-line/20 bg-white/80 text-content/90" />
+                        <Count n={b.awaitingScan} label="QR waiting" cls="border-violet-400/50 bg-white/80 text-accent" />
                         {b.session && <>
-                          <Count n={b.session.counts.PENDING} label="pending" cls="border-amber-glow/50 bg-amber-glow/10 text-amber-glow" />
-                          <Count n={b.session.counts.DISPUTED} label="disputed" cls="border-rose-glow/50 bg-rose-glow/10 text-rose-glow" />
-                          <Count n={b.session.counts.VOID_REQUESTED} label="void?" cls="border-sky-glow/50 bg-sky-glow/10 text-sky-glow" />
-                          <Count n={b.session.counts.CONFIRMED} label="delivered" cls="border-mint/40 bg-mint/10 text-mint" />
+                          <Count n={b.session.counts.PENDING} label="pending" cls="border-amber-glow/50 bg-white/80 text-amber-glow" />
+                          <Count n={b.session.counts.DISPUTED} label="disputed" cls="border-rose-glow/50 bg-white/80 text-rose-glow" />
+                          <Count n={b.session.counts.VOID_REQUESTED} label="void?" cls="border-sky-glow/50 bg-white/80 text-sky-glow" />
+                          <Count n={b.session.counts.CONFIRMED} label="delivered" cls="border-mint/40 bg-white/80 text-mint" />
                         </>}
                       </div>
                     </Link>

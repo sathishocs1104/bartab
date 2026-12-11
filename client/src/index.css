@@ -349,8 +349,8 @@ h1 { font-weight: 700; }
 /* Share the document scroll with booking details; only menu controls stick. */
 .waiter-menu-controls {
   position: sticky;
-  scroll-margin-top: calc(3.95rem + var(--safe-t));
-  top: calc(3.875rem + var(--safe-t));
+  scroll-margin-top: calc(4.5rem + var(--safe-t));
+  top: calc(4.35rem + var(--safe-t));
   z-index: 20;
   margin-inline: -1rem;
   padding: .35rem 1rem .2rem;
@@ -696,8 +696,10 @@ h1 { font-weight: 700; }
 /* One session page at a time; leave the next page visible as a swipe hint. */
 .table-session-pages { min-width: 0; margin-top: 8px; border-top: 1px solid rgb(var(--line-rgb) / .1); padding-top: 0; }
 .table-session-heading { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 8px; font-size: 11px; font-weight: 600; color: rgb(var(--content-rgb) / .65); }
-.table-session-heading button { width: 44px; height: 44px; border-radius: 50%; font-size: 25px; color: rgb(var(--content-rgb)); }
-.table-session-heading button:hover { background: rgb(var(--content-rgb) / .06); }
+.table-session-heading > div { display: flex; align-items: center; gap: 6px; }
+.table-session-heading button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 20px; line-height: 1; color: #FFFFFF; background: linear-gradient(180deg, #9a58ff, #6b25ed 55%, #4f15cf); border: 1px solid #7d3bed; box-shadow: inset 0 1px 1px #ffffff50, 0 4px 10px #6d28d92b; transition: transform 120ms ease, filter 150ms ease; }
+.table-session-heading button:hover { filter: brightness(1.06); }
+.table-session-heading button:active { transform: scale(.93); }
 .table-session-rail { display: flex; gap: 10px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 3px 0; }
 .table-session-rail::-webkit-scrollbar { display: none; }
 .table-session-page { flex: 0 0 100%; min-width: 0; min-height: 120px; padding: 10px; scroll-snap-align: start; scroll-snap-stop: always; }
@@ -776,7 +778,8 @@ h1 { font-weight: 700; }
   .booking-summary-card .waiter-booking-heading { gap: 10px; align-items: flex-start; }
   .booking-summary-card .booking-back { width: 40px; height: 40px; }
   .booking-summary-card .booking-identity { flex: 1 1 calc(100% - 52px); }
-  .booking-identity .booking-contact { margin-top: 6px; font-size: 12px; gap: 4px 12px; }
+  .booking-identity h1 { font-size: 20px; }
+  .booking-identity .booking-contact { margin-top: 6px; font-size: 13px; gap: 4px 12px; }
   .booking-contact svg { width: 14px; height: 14px; }
   .booking-summary-card .booking-tools { width: 100%; flex-wrap: nowrap; border-top: 1px solid rgb(var(--line-rgb) / .1); padding-top: 10px; gap: 8px; }
   .booking-tools .booking-add-seats { flex: 1 1 0%; min-width: 0; min-height: 40px; height: 40px; padding: 6px 10px; gap: 6px; border-radius: 12px; font-size: 13px; }
