@@ -238,7 +238,7 @@ export default function OffersScreen({ navigation }) {
           right={<PrimaryButton small icon="add-outline" title="Create offer" onPress={() => open(null)} />}
         />
 
-        <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+        <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: theme.contentMuted }}>
           All dates and times use India time (IST).
         </Text>
 
