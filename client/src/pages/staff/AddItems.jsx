@@ -526,31 +526,49 @@ export default function AddItems() {
         </span>
       </button>
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/70">New order (not sent)</h2>
-        {!draft && <div className="glass rounded-3xl p-6 text-center text-content/75">Pick items from the menu</div>}
+        <h2 className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-content/70">
+          <span className="h-2 w-2 rounded-full bg-indigo-500" aria-hidden="true" />
+          New order (not sent)
+        </h2>
+        {!draft && (
+          <div className="glass flex items-center justify-center gap-2.5 rounded-3xl border border-dashed border-indigo-300/60 bg-indigo-50/40 p-5 text-center text-sm font-medium text-content/70 dark:border-indigo-400/25 dark:bg-indigo-500/[0.05]">
+            <span className="text-lg" aria-hidden="true">🍹</span>
+            <span>Pick items from the menu to start a new order</span>
+          </div>
+        )}
         {draft && (
-          <div className="glass space-y-2 rounded-3xl border border-violet-400/30 p-4">
+          <div className="glass space-y-1 rounded-3xl border border-violet-400/30 p-3.5 sm:space-y-2 sm:p-4">
             {draft.items.map((i) => {
               const lineTotal = i.amount ?? i.price * i.qty;
               return (
-                <div key={i.id} className="waiter-draft-row flex flex-wrap items-center gap-3">
+                <div key={i.id} className="waiter-draft-row flex flex-wrap items-center gap-3 border-b border-line/10 pb-2.5 last:border-b-0 last:pb-0">
                   <div className="text-2xl">{iconFor(i.name, i.type)}</div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 font-bold leading-tight">
-                      <span>{i.qty} × {i.name}</span>
+                    <div className="flex flex-wrap items-center gap-1.5 font-bold leading-snug">
+                      <span className="inline-flex shrink-0 items-center rounded-full border border-[#881337]/20 bg-[#881337]/10 px-2.5 py-0.5 text-lg font-black text-[#881337] tabular-nums dark:border-rose-400/30 dark:bg-rose-500/20 dark:text-rose-200">
+                        {i.qty} ×
+                      </span>
+                      <span className="text-content">{i.name}</span>
                       {i.offer && (
                         <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                           {i.offer.label}
                         </span>
                       )}
                     </div>
-                    {i.waiterNote && <div className="text-sm text-content/80">📝 {i.waiterNote}</div>}
+                    {i.waiterNote && <div className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">📝 {i.waiterNote}</div>}
                   </div>
-                  <div className="text-right font-bold tabular-nums">
-                    <div>{rupees(lineTotal)}</div>
+                  <div className="text-right font-extrabold tabular-nums">
+                    <div className="text-lg text-[#1D4ED8] dark:text-sky-300">{rupees(lineTotal)}</div>
                     {i.discount > 0 && <div className="text-xs font-normal text-content/50 line-through">{rupees(i.price * i.qty)}</div>}
                   </div>
-                  <button className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-tint/10" onClick={() => { setNoting(i); setText(i.waiterNote || ''); }} aria-label="Note">📝</button>
+                  <button
+                    type="button"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-300/50 bg-amber-50/80 text-base transition-colors hover:bg-amber-100 active:scale-95 dark:border-amber-400/25 dark:bg-amber-500/10 sm:h-11 sm:w-11"
+                    onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}
+                    aria-label="Note"
+                  >
+                    📝
+                  </button>
                 </div>
               );
             })}
@@ -560,7 +578,13 @@ export default function AddItems() {
                 <span className="tabular-nums">−{rupees(draft.offerDiscount)}</span>
               </div>
             )}
-            <div className={`flex items-center justify-between ${draft.offerDiscount > 0 ? 'pt-1' : 'border-t border-line/10 pt-3'} text-lg font-extrabold`}><span>Total</span><span className="tabular-nums">{rupees(draftTotal)}</span></div>
+            <div className={`${draft.offerDiscount > 0 ? 'pt-1' : 'border-t border-line/10 pt-3'}`}>
+              <div className="flex items-center justify-between text-lg font-extrabold">
+                <span>Total</span>
+                <span className="text-xl tabular-nums text-[#1D4ED8] dark:text-sky-300">{rupees(draftTotal)}</span>
+              </div>
+              <p className="mt-0.5 text-[11px] font-medium text-content/60">Excludes GST &amp; VAT · applied on final bill</p>
+            </div>
             <button
               type="button"
               className="mx-auto inline-flex w-full items-center justify-center gap-3 rounded-full bg-gradient-to-r from-[#16A34A] to-[#15803D] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(21,128,61,0.28)] transition-all duration-200 hover:from-[#15803D] hover:to-[#166534] active:scale-[0.97] disabled:cursor-not-allowed disabled:from-[#D1D5DB] disabled:to-[#D1D5DB] disabled:text-slate-500 disabled:shadow-none sm:w-auto sm:px-8"
@@ -584,20 +608,58 @@ export default function AddItems() {
 
       {data?.sent.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/70">Waiting for customer to scan</h2>
-          {data.sent.map((r) => (
-            <button key={r.id} onClick={() => { setQrJoin(false); setQrToken(r.token); }} className="glass flex w-full items-center gap-3 rounded-3xl border border-violet-400/40 p-4 text-left">
-              <span className="text-3xl">📲</span>
-              <span className="min-w-0 flex-1 break-words font-bold">{r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</span>
-              <span className="chip border-violet-400/40 text-accent">Show QR</span>
-            </button>
-          ))}
+          <h2 className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" aria-hidden="true" />
+            Waiting for customer to scan
+          </h2>
+          <div className="space-y-2.5">
+            {data.sent.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => { setQrJoin(false); setQrToken(r.token); }}
+                className="glass w-full rounded-3xl border border-amber-300/70 bg-white/95 p-3.5 text-left shadow-[0_6px_20px_rgba(109,40,217,0.06)] transition-all hover:border-violet-400 active:scale-[0.99] dark:border-amber-400/30 dark:bg-ink/90"
+              >
+                <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-line/10 pb-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <span className="grid h-7 w-7 place-items-center rounded-xl bg-amber-500/15 text-base" aria-hidden="true">📲</span>
+                    <span>{r.items.reduce((n, i) => n + i.qty, 0)} {r.items.reduce((n, i) => n + i.qty, 0) === 1 ? 'item' : 'items'} · Scan pending</span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#5B21B6] px-3 py-1 text-xs font-bold text-white shadow-sm">
+                    <span>Show QR</span>
+                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {r.items.map((i, idx) => (
+                    <div key={i.id || idx} className="flex items-center gap-2 text-sm font-bold leading-snug">
+                      <span className="inline-flex shrink-0 items-center rounded-full border border-[#881337]/20 bg-[#881337]/10 px-2.5 py-0.5 text-lg font-black text-[#881337] tabular-nums dark:border-rose-400/30 dark:bg-rose-500/20 dark:text-rose-200">
+                        {i.qty} ×
+                      </span>
+                      <span className="min-w-0 flex-1 text-content">{i.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </button>
+            ))}
+          </div>
         </section>
       )}
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-widest text-content/70">Live tab {tab && `· ${rupees(tab.totals.confirmedTotal)} confirmed`}</h2>
-        {!tab && <div className="glass rounded-3xl p-6 text-center text-content/75">No tab yet — it opens when the customer scans the first QR.</div>}
+        <h2 className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-content/70">
+          <span className={`h-2 w-2 rounded-full ${tab ? 'bg-emerald-500' : 'bg-slate-400'}`} aria-hidden="true" />
+          Live tab {tab && <span className="text-[#1D4ED8] dark:text-sky-300">· {rupees(tab.totals.confirmedTotal)} confirmed</span>}
+        </h2>
+        {!tab && (
+          <div className="glass flex flex-col items-center justify-center gap-1.5 rounded-3xl border border-dashed border-line/20 p-5 text-center text-sm text-content/70">
+            <span className="text-xl" aria-hidden="true">🧾</span>
+            <p className="font-semibold text-content/80">No tab yet</p>
+            <p className="text-xs text-content/60">It opens automatically when the customer scans the first QR.</p>
+          </div>
+        )}
         {tab && [...tab.rounds].reverse().map((r, idx) => {
           const list = tab.items.filter((i) => i.roundId === r.id);
           const pendingN = list.filter((i) => i.status === 'PENDING').length;
@@ -633,16 +695,19 @@ export default function AddItems() {
                   <div className="flex items-start gap-2.5">
                     <div className="text-3xl">{iconFor(i.name, i.type)}</div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5 font-bold leading-tight">
-                        <span>{i.qty} × {i.name}</span>
+                      <div className="flex items-start gap-1.5 font-bold leading-snug">
+                        <span className="inline-flex shrink-0 items-center rounded-full border border-[#881337]/20 bg-[#881337]/10 px-2.5 py-0.5 text-lg font-black text-[#881337] tabular-nums dark:border-rose-400/30 dark:bg-rose-500/20 dark:text-rose-200">
+                          {i.qty} ×
+                        </span>
+                        <span className="min-w-0 flex-1">{i.name}</span>
                         {i.offer && (
                           <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                             {i.offer.label}
                           </span>
                         )}
                       </div>
-                      <div className="text-sm text-content/70">
-                        <span className={`font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300 ${i.status === 'VOIDED' ? 'line-through opacity-60' : ''}`}>{rupees(i.amount ?? i.price * i.qty)}</span>
+                      <div className="mt-0.5 text-sm text-content/70">
+                        <span className={`text-lg font-extrabold tabular-nums text-[#1D4ED8] dark:text-sky-300 ${i.status === 'VOIDED' ? 'line-through opacity-60' : ''}`}>{rupees(i.amount ?? i.price * i.qty)}</span>
                         {i.discount > 0 && <span className="ml-1.5 text-xs tabular-nums text-content/45 line-through">{rupees(i.price * i.qty)}</span>}
                         {' '}· {timeOf(i.createdAt)} · {i.waiter}
                       </div>
@@ -651,41 +716,41 @@ export default function AddItems() {
                   </div>
                   {i.waiterNote && <div className="mt-2 rounded-xl bg-tint/5 px-3 py-2 text-sm text-content/90">📝 {i.waiterNote}</div>}
                   {i.voidReason && <div className="mt-2 text-sm text-sky-glow">{i.status === 'VOIDED' ? 'Cancelled' : 'Cancellation requested'}: “{i.voidReason}”</div>}
-                  <div className="mt-3 grid grid-flow-col auto-cols-fr gap-[10px]">
+                  <div className="mt-3 grid grid-flow-col auto-cols-fr gap-2">
                     {r.ackedAt && (
                       <button
                         type="button"
-                        className="inline-flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[12px] bg-[#7C3AED] px-2.5 text-[13px] font-semibold text-white shadow-sm transition-all duration-[180ms] ease-out hover:bg-[#6D28D9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none sm:px-3 sm:text-[15px]"
+                        className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#93C5FD] bg-[#EFF6FF] px-2 text-xs font-bold text-[#1E40AF] shadow-sm transition-all duration-[180ms] ease-out hover:border-transparent hover:bg-[#2563EB] hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 dark:border-sky-400/35 dark:bg-sky-500/15 dark:text-sky-200 dark:hover:bg-sky-600 dark:hover:text-white sm:h-[44px] sm:px-3 sm:text-sm"
                         disabled={!canAdd || busy}
                         onClick={() => { setRepeating(i); setRepeatQty(i.qty); }}
                       >
-                        <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
                           <path d="M21 3v5h-5" />
                         </svg>
-                        <span className="truncate">Repeat</span>
+                        <span>Repeat</span>
                       </button>
                     )}
                     {(i.status === 'PENDING' || i.status === 'CONFIRMED') && (
                       <button
                         type="button"
-                        className="inline-flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#FDA4AF] bg-[#FFF1F2] px-2.5 text-[13px] font-semibold text-[#BE123C] shadow-sm transition-all duration-[180ms] ease-out hover:bg-[#FFE4E6] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25 sm:px-3 sm:text-[15px]"
+                        className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#FDA4AF] bg-[#FFF1F2] px-2 text-xs font-bold text-[#BE123C] shadow-sm transition-all duration-[180ms] ease-out hover:border-transparent hover:bg-[#E11D48] hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-600 dark:hover:text-white sm:h-[44px] sm:px-3 sm:text-sm"
                         onClick={() => { setVoiding(i); setVoidReason(''); setText(''); }}
                       >
-                        <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M3 6h18" />
                           <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
                           <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
                           <line x1="10" x2="10" y1="11" y2="17" />
                           <line x1="14" x2="14" y1="11" y2="17" />
                         </svg>
-                        <span className="truncate">Request Void</span>
+                        <span>Void</span>
                       </button>
                     )}
                     {i.status !== 'VOIDED' && (
                       <button
                         type="button"
-                        className="inline-flex h-[48px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] font-semibold text-[#1E293B] shadow-sm transition-all duration-[180ms] ease-out hover:bg-[#F1F5F9] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 sm:px-3 sm:text-[15px]"
+                        className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-amber-300/80 bg-amber-50/90 px-2 text-xs font-bold text-amber-800 shadow-sm transition-all duration-[180ms] ease-out hover:border-transparent hover:bg-amber-500 hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-600 dark:hover:text-white sm:h-[44px] sm:px-3 sm:text-sm"
                         onClick={() => { setNoting(i); setText(i.waiterNote || ''); }}
                       >
                         <svg className="h-[18px] w-[18px] shrink-0 text-amber-600 dark:text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -820,50 +885,46 @@ export default function AddItems() {
             )}
           </div>
         </div>
-      </section>
-      {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
-
-
-      {tab && (tab.session.status === 'OPEN' || tab.session.status !== 'CLOSED') && (
-        <div className="booking-bill-actions mb-4 flex items-center justify-center gap-2.5">
-          {tab.session.status === 'OPEN' && (
-            <button
-              type="button"
-              disabled={busy || !online || needsVerification}
-              onClick={() => { if (window.confirm('Generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}
-              className="inline-flex items-center justify-center gap-2.5 rounded-full border border-emerald-200/80 bg-white/95 px-4 py-2 text-sm font-semibold text-[#14532D] shadow-sm transition-all hover:bg-white active:scale-[0.98] disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] disabled:shadow-none [[data-theme='dark']_&]:border-emerald-400/30 [[data-theme='dark']_&]:bg-emerald-500/15 [[data-theme='dark']_&]:text-emerald-200 [[data-theme='dark']_&]:disabled:border-transparent [[data-theme='dark']_&]:disabled:bg-tint/10 [[data-theme='dark']_&]:disabled:text-content/40"
-            >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#14532D]/10 [[data-theme='dark']_&]:bg-emerald-400/20" aria-hidden="true">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        {tab && (tab.session.status === 'OPEN' || tab.session.status !== 'CLOSED') && (
+          <div className="booking-bill-actions mt-2.5 !mb-0 flex items-center justify-center gap-2 border-t border-line/10 pt-2.5 sm:mt-3 sm:gap-2.5 sm:pt-3">
+            {tab.session.status === 'OPEN' && (
+              <button
+                type="button"
+                disabled={busy || !online || needsVerification}
+                onClick={() => { if (window.confirm('Close the tab & generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-emerald-400/75 bg-emerald-50/95 px-3.5 py-1.5 text-sm font-bold text-[#065F46] shadow-sm transition-all duration-[180ms] hover:border-transparent hover:bg-[#059669] hover:text-white active:scale-[0.98] disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] disabled:shadow-none sm:flex-none sm:rounded-full sm:px-5 sm:py-2 [[data-theme='dark']_&]:border-emerald-400/35 [[data-theme='dark']_&]:bg-emerald-500/15 [[data-theme='dark']_&]:text-emerald-200 [[data-theme='dark']_&]:hover:bg-emerald-600 [[data-theme='dark']_&]:hover:text-white [[data-theme='dark']_&]:disabled:border-transparent [[data-theme='dark']_&]:disabled:bg-tint/10 [[data-theme='dark']_&]:disabled:text-content/40"
+              >
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
                   <path d="M8 7h8" />
                   <path d="M8 11h8" />
                   <path d="M8 15h5" />
                 </svg>
-              </span>
-              <span className="whitespace-nowrap">Generate Bill</span>
-              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-          )}
-          {tab.session.status !== 'CLOSED' && (
-            <button
-              type="button"
-              aria-label="Print Bill"
-              title="Print Bill"
-              onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-slate-300/80 bg-white/80 text-slate-600 shadow-sm transition-all hover:bg-white active:scale-95 [[data-theme='dark']_&]:border-white/15 [[data-theme='dark']_&]:bg-tint/15 [[data-theme='dark']_&]:text-white [[data-theme='dark']_&]:hover:bg-tint/25"
-            >
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
-                <rect x="6" y="14" width="12" height="8" rx="1" />
-              </svg>
-            </button>
-          )}
-        </div>
-      )}
+                <span className="whitespace-nowrap">Close &amp; Bill</span>
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+            )}
+            {tab.session.status !== 'CLOSED' && (
+              <button
+                type="button"
+                aria-label="Print Bill"
+                title="Print Bill"
+                onClick={() => { setPaidNote(false); setPrintId(tab.session.id); }}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-[1.5px] border-slate-300/85 bg-slate-50/90 text-slate-700 shadow-sm transition-all duration-[180ms] hover:border-transparent hover:bg-slate-700 hover:text-white active:scale-95 sm:h-11 sm:w-11 sm:rounded-full [[data-theme='dark']_&]:border-white/20 [[data-theme='dark']_&]:bg-tint/15 [[data-theme='dark']_&]:text-white [[data-theme='dark']_&]:hover:bg-white/25"
+              >
+                <svg className="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+                  <rect x="6" y="14" width="12" height="8" rx="1" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+      {billing && <div className="mb-4 rounded-2xl bg-sky-glow/10 p-3 text-center font-semibold text-sky-glow">Bill requested — adding items is locked.</div>}
       {billing && (
         <div className="mb-4 flex flex-col items-center gap-2">
           <button
