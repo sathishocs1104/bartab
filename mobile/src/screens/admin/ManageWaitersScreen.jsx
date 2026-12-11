@@ -7,15 +7,15 @@ import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
 import {
   AppInput,
+  AppScrollView,
+  AppSwitch,
   AuroraBg,
+  EditIconButton,
   ErrorToast,
-  GhostButton,
   GlassCard,
-  GreenButton,
   PageHeader,
   PrimaryButton,
   Sheet,
-  AppScrollView,
 } from '../../components/ui';
 import StaffShellHeader from '../../components/StaffShellHeader';
 
@@ -65,6 +65,16 @@ export default function ManageWaitersScreen({ navigation }) {
     setBusy(false);
   };
 
+  const toggleWaiter = async (waiter, nextActive) => {
+    setRows((cur) => cur.map((item) => (item.id === waiter.id ? { ...item, active: nextActive } : item)));
+    try {
+      await staffApi.patch(`/admin/waiters/${waiter.id}`, { active: nextActive });
+    } catch (e) {
+      setRows((cur) => cur.map((item) => (item.id === waiter.id ? { ...item, active: !nextActive } : item)));
+      setErr(e.message);
+    }
+  };
+
   const validPin = /^\d{4}$/.test(pin) && !['0000', '1111', '1234', '9999', '123456', '000000'].includes(pin);
 
   const save = () => {
@@ -101,32 +111,26 @@ export default function ManageWaitersScreen({ navigation }) {
         ) : null}
 
         {rows
-          .filter((r) => r.name.toLowerCase().includes(q.toLowerCase()))
-          .map((r) => (
-            <GlassCard key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 17, color: theme.content }}>{r.name}</Text>
-                <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 13, color: r.active ? theme.mint : theme.contentMuted }}>
-                  {r.active ? 'Active · can sign in' : 'Disabled · access blocked'}
+          .filter((w) => w.name.toLowerCase().includes(q.toLowerCase()))
+          .map((w) => (
+            <GlassCard key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 11 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16, color: theme.content }}>{w.name}</Text>
+                <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12.5, color: w.active ? theme.mint : theme.contentMuted }}>
+                  {w.active ? 'Active · can sign in' : 'Disabled · access blocked'}
                 </Text>
               </View>
-              <GhostButton small title="Edit / PIN" disabled={busy} onPress={() => open(r)} />
-              {r.active ? (
-                <GhostButton
-                  small
-                  danger
-                  title="Disable"
-                  disabled={busy}
-                  onPress={() => run(() => staffApi.patch(`/admin/waiters/${r.id}`, { active: false }))}
-                />
-              ) : (
-                <GreenButton
-                  small
-                  title="Enable"
-                  disabled={busy}
-                  onPress={() => run(() => staffApi.patch(`/admin/waiters/${r.id}`, { active: true }))}
-                />
-              )}
+              <EditIconButton
+                disabled={busy}
+                accessibilityLabel={`Edit ${w.name} or PIN`}
+                onPress={() => open(w)}
+              />
+              <AppSwitch
+                value={!!w.active}
+                disabled={busy}
+                accessibilityLabel={`Toggle ${w.name} login access`}
+                onValueChange={(next) => toggleWaiter(w, next)}
+              />
             </GlassCard>
           ))}
       </AppScrollView>
