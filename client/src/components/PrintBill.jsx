@@ -18,6 +18,37 @@ export function Receipt({ bill, format }) {
   const s = bill.session;
   const date = s.billingGeneratedAt || s.closedAt || s.createdAt;
   const paid = s.paymentMethod && s.paymentMethod !== 'ESCAPED';
+  const rawLines = bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap(r => r.lines) : bill.lines) || [];
+  let bogoFreeValue = 0;
+  const displayLines = rawLines.flatMap((line) => {
+    const isBogo = line.offer?.kind === 'BOGO' && line.price > 0 && (line.discount || 0) > 0;
+    const freeQty = isBogo ? Math.min(line.qty, Math.floor(line.discount / line.price)) : 0;
+    if (freeQty <= 0) {
+      return [{
+        label: `${line.name}${line.offer?.kind !== 'BOGO' && line.offer?.label ? ` (${line.offer.label})` : ''}`,
+        qty: line.qty,
+        price: line.price,
+        amount: line.amount,
+      }];
+    }
+    const freeAmount = freeQty * line.price;
+    bogoFreeValue += freeAmount;
+    const paidQty = line.qty - freeQty;
+    const rows = [];
+    if (paidQty > 0) {
+      rows.push({ label: line.name, qty: paidQty, price: line.price, amount: line.amount - (line.discount - freeAmount) });
+    }
+    rows.push({
+      label: `${line.name} (${line.offer.label || 'BUY X GET Y'})`,
+      qty: freeQty,
+      price: 0,
+      amount: 0,
+    });
+    return rows;
+  });
+  const displayQty = displayLines.reduce((sum, l) => sum + l.qty, 0);
+  const displaySubtotal = Math.max(0, (bill.subtotal ?? bill.total) - bogoFreeValue);
+  const remainingOfferDiscount = Math.max(0, (bill.offerDiscount || 0) - bogoFreeValue);
   return (
     <div className={`receipt ${FORMATS[format].cls}`}>
       <div style={{ textAlign: 'center' }}>
@@ -27,20 +58,18 @@ export function Receipt({ bill, format }) {
         {bill.business.gstin && <div>GSTIN: {bill.business.gstin}</div>}
       </div>
       <div className="rule" />
-      <div>Name: {s.customerName || ''}</div>
+      <div className="row"><span>Name: {s.customerName || '—'}</span></div>
       <div className="rule" />
-      <div className="row"><span>Date: {fmtDate(date)}</span><b>Dine In: {s.layout?.map(t => t.name || t.table).join(', ') || s.table}</b></div>
-      <div>{fmtTime(date)}</div>
+      <div className="row"><span>Date: {fmtDate(date)} {fmtTime(date)}</span><b>Dine In: {s.layout?.map(t => t.name || t.table).join(', ') || s.table}</b></div>
+      <div className="row"><span>Bill: <b>{bill.billNo}</b></span><b>Round: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</b></div>
       <div>Cashier: {bill.cashier || bill.waiters.join(', ') || '—'}</div>
-      <div>Bill No.: <b>{bill.billNo}</b></div>
-      <div><b>Round No.: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</b></div>
       <div className="rule" />
       <table className="receipt-items"><thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>
-        <tbody>{(bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap(r => r.lines) : bill.lines)).map((line,i) => <tr key={i}><td>{line.name}{line.offer?.label ? ` (${line.offer.label})` : ''}</td><td>{line.qty}</td><td>{(line.price/100).toFixed(2)}</td><td>{(line.amount/100).toFixed(2)}</td></tr>)}</tbody>
+        <tbody>{displayLines.map((line, i) => <tr key={i}><td>{line.label}</td><td>{line.qty}</td><td>{(line.price/100).toFixed(2)}</td><td>{(line.amount/100).toFixed(2)}</td></tr>)}</tbody>
       </table>
       <div className="rule" />
-      <div className="row"><span>Total Qty: {bill.itemCount}</span><span>Sub Total <b>{((bill.subtotal ?? bill.total)/100).toFixed(2)}</b></span></div>
-      {bill.offerDiscount > 0 && <div className="row"><span>Offer Discount</span><span>-{(bill.offerDiscount/100).toFixed(2)}</span></div>}
+      <div className="row"><span>Total Qty: {displayQty}</span><span>Sub Total <b>{(displaySubtotal/100).toFixed(2)}</b></span></div>
+      {remainingOfferDiscount > 0 && <div className="row"><span>Offer Discount</span><span>-{(remainingOfferDiscount/100).toFixed(2)}</span></div>}
       {bill.discountPercent > 0 && <div className="row"><span>Discount</span><span>{bill.discountPercent}% ({(bill.discountAmount/100).toFixed(2)})</span></div>}
       {bill.gstRate > 0 && <><div className="row"><span>CGST {bill.gstRate/2}%</span><span>{(bill.cgst/100).toFixed(2)}</span></div><div className="row"><span>SGST {bill.gstRate/2}%</span><span>{(bill.sgst/100).toFixed(2)}</span></div></>}
       {bill.vatRate > 0 && <div className="row"><span>VAT {bill.vatRate}%</span><span>{(bill.vat/100).toFixed(2)}</span></div>}

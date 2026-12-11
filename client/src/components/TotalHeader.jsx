@@ -21,8 +21,26 @@ export default function TotalHeader({ tab, onInvite }) {
         {tab.session.partySize && <div className="mt-1 text-sm font-semibold text-content/85">👥 {tab.session.partySize}{tab.session.sponsorPays ? ' · ' + t('sponsorPays') : ''}</div>}
         {(tab.booking?.name || tab.booking?.phone || onInvite) && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0 break-words text-sm text-content/85">
-              {(tab.booking?.name || tab.booking?.phone) && <>👤 {tab.booking.name || '—'}{tab.booking.phone && <span className="block sm:ml-2 sm:inline">📞 {tab.booking.phone}</span>}</>}
+            <div className="min-w-0 flex flex-col gap-0.5 text-base sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+              {(tab.booking?.name || tab.booking?.phone) && (
+                <>
+                  <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-indigo-700 dark:text-indigo-300">
+                    <svg className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    <span className="truncate">{tab.booking.name || '—'}</span>
+                  </span>
+                  {tab.booking.phone && (
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-teal-700 tabular-nums dark:text-teal-300">
+                      <svg className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                      <span>{tab.booking.phone}</span>
+                    </span>
+                  )}
+                </>
+              )}
             </div>
             {onInvite && <button onClick={onInvite} className="chip min-h-[44px] shrink-0 border-line/25 bg-tint/10 px-3 text-sm text-content">👥 {t('invite')}</button>}
           </div>

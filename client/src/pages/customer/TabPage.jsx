@@ -198,10 +198,26 @@ export default function TabPage() {
           <div ref={orderMotion} id="order-panel" role="tabpanel" aria-labelledby={`tab-${orderTab}`} className="space-y-3">
           {visibleRounds.length === 0 && (
             orderTab === 'current' && tab.rounds.some((r) => !!r.ackedAt) ? (
-              <div className="glass rounded-4xl p-8 text-center text-content/80 animate-rise">
-                <div className="text-5xl">✅</div>
-                <p className="mt-3 font-semibold text-content">{t('allVerified')}</p>
-                <p className="mt-1 text-sm text-content/70">{t('allVerifiedSub')}</p>
+              <div className="glass rounded-3xl border border-emerald-400/40 bg-emerald-500/[0.06] p-6 text-center shadow-[0_8px_24px_rgba(16,185,129,0.08)] animate-rise sm:p-8">
+                <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15 ring-8 ring-emerald-500/10">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-[#10B981] text-white shadow-[0_6px_16px_rgba(16,185,129,0.35)]">
+                    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  </span>
+                </div>
+                <p className="mt-4 text-base font-extrabold text-content sm:text-lg">{t('allVerified')}</p>
+                <p className="mt-1 text-sm font-medium text-content/70">{t('allVerifiedSub')}</p>
+                <button
+                  type="button"
+                  onClick={() => setOrderTab('past')}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-4 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 active:scale-95 dark:text-emerald-300"
+                >
+                  <span>{t('past')} ({tab.rounds.filter((r) => !!r.ackedAt).length})</span>
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
               </div>
             ) : (
               <div className="glass rounded-4xl p-10 text-center text-content/80 animate-rise">

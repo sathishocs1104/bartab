@@ -51,6 +51,7 @@ export default function AddItems() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [billConfirmOpen, setBillConfirmOpen] = useState(false);
   const [cancelError, setCancelError] = useState('');
   const cancelInFlight = useRef(false);
   const [err, setErr] = useState('');
@@ -896,7 +897,7 @@ export default function AddItems() {
               <button
                 type="button"
                 disabled={busy || !online || needsVerification}
-                onClick={() => { if (window.confirm('Close the tab & generate the bill? No more items can be added after this.')) run(async () => { await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`); await load(); }); }}
+                onClick={() => setBillConfirmOpen(true)}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-emerald-400/75 bg-emerald-50/95 px-3.5 py-1.5 text-sm font-bold text-[#065F46] shadow-sm transition-all duration-[180ms] hover:border-transparent hover:bg-[#059669] hover:text-white active:scale-[0.98] disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] disabled:shadow-none sm:flex-none sm:rounded-full sm:px-5 sm:py-2 [[data-theme='dark']_&]:border-emerald-400/35 [[data-theme='dark']_&]:bg-emerald-500/15 [[data-theme='dark']_&]:text-emerald-200 [[data-theme='dark']_&]:hover:bg-emerald-600 [[data-theme='dark']_&]:hover:text-white [[data-theme='dark']_&]:disabled:border-transparent [[data-theme='dark']_&]:disabled:bg-tint/10 [[data-theme='dark']_&]:disabled:text-content/40"
               >
                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1358,6 +1359,50 @@ export default function AddItems() {
       <Sheet open={!!noting} onClose={() => setNoting(null)} title="Waiter note">
         <input className="input mb-4" placeholder="e.g. no ice, extra spicy" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
         <button className="btn-primary" disabled={busy || !text.trim()} onClick={submitNote}>Save note</button>
+      </Sheet>
+
+      <Sheet open={billConfirmOpen} onClose={() => { if (!busy) setBillConfirmOpen(false); }} title="Close tab & generate bill">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/35 bg-emerald-500/[0.08] p-3.5">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Confirmed tab total</p>
+              <p className="mt-0.5 truncate text-sm font-bold text-content">{data ? layoutLabel(data.booking.layout) : ''}</p>
+            </div>
+            <span className="shrink-0 text-xl font-black tabular-nums text-[#1D4ED8] dark:text-sky-300">
+              {tab ? rupees(tab.totals.confirmedTotal) : ''}
+            </span>
+          </div>
+          <p className="text-sm leading-relaxed text-content/80">
+            Generating the bill will lock this tab for payment. No new items can be added after this.
+          </p>
+          {draftCount > 0 && (
+            <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
+              Note: You still have {draftCount} unsent {draftCount === 1 ? 'item' : 'items'} in your draft — those will not be included in this bill.
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setBillConfirmOpen(false)}
+              className="inline-flex h-[46px] items-center justify-center rounded-xl border border-line/20 bg-tint/[0.06] px-4 text-sm font-bold text-content transition-colors hover:bg-tint/15 active:scale-[0.98] disabled:opacity-50"
+            >
+              Keep Open
+            </button>
+            <button
+              type="button"
+              disabled={busy || !online || !tab}
+              onClick={() => run(async () => {
+                await staffApi.post(`/staff/sessions/${tab.session.id}/request-bill`);
+                setBillConfirmOpen(false);
+                await load();
+              })}
+              className="inline-flex h-[46px] items-center justify-center rounded-xl bg-[#059669] px-4 text-sm font-bold text-white shadow-[0_4px_12px_rgba(5,150,105,0.28)] transition-all hover:bg-[#047857] active:scale-[0.98] disabled:opacity-50"
+            >
+              {busy ? 'Closing…' : 'Yes, Close & Bill'}
+            </button>
+          </div>
+        </div>
       </Sheet>
 
       <Sheet open={catSheetOpen} onClose={() => setCatSheetOpen(false)} title={`${menuType === 'BAR' ? 'Bar' : menuType === 'BEVERAGES' ? 'Soft Drinks' : menuType === 'FOOD' ? 'Food' : 'Tobacco'} Categories`}>
