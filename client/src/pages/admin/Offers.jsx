@@ -5,8 +5,17 @@ import { PageHeader, Sheet } from '../../components/ui.jsx';
 import OfferCard from '../../components/OfferCard.jsx';
 import OfferMenuPicker from '../../components/OfferMenuPicker.jsx';
 import OfferSchedule, { prettyTime } from '../../components/OfferSchedule.jsx';
+import Select from '../../components/Select.jsx';
+import { offerStatus } from '../../lib/offerDisplay.js';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const STATUS_OPTIONS = [
+  { value: '', label: 'Any status' },
+  { value: 'live', label: 'Running' },
+  { value: 'scheduled', label: 'Scheduled' },
+  { value: 'paused', label: 'Paused' },
+  { value: 'ended', label: 'Ended' },
+];
 const today = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 const fresh = () => ({ name: '', kind: 'PERCENT', percent: 20, buyQty: 1, freeQty: 1, active: true, startDate: today(), endDate: today(), weekdays: [0, 1, 2, 3, 4, 5, 6], allDay: false, startTime: '16:00', endTime: '19:00', scope: 'CATEGORIES', menuItemIds: [], categories: [] });
 
@@ -26,6 +35,7 @@ export default function Offers() {
   const [step, setStep] = useState(0);
   const stepTitle = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [fStatus, setFStatus] = useState('live');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -91,16 +101,23 @@ export default function Offers() {
     catch (e) { setError(e.message); }
     finally { working.current = false; setBusy(false); }
   };
+  const filteredOffers = fStatus
+    ? offers.filter(offer => offerStatus(offer, now).tone === fStatus)
+    : offers;
+  const activeStatusLabel = STATUS_OPTIONS.find(o => o.value === fStatus)?.label;
   return <div>
     <PageHeader title="Offers" subtitle="Choose an offer, choose the menu, and set the hours. We’ll apply it automatically." />
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-content/70">All dates and times use India time (IST).</p>
-      <button type="button" className="btn-primary !w-auto" onClick={() => open(null)}>＋ Create offer</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select ariaLabel="Status" value={fStatus} onChange={setFStatus} className="!w-auto min-w-[160px]" options={STATUS_OPTIONS} />
+        <button type="button" className="btn-primary !w-auto" onClick={() => open(null)}>＋ Create offer</button>
+      </div>
     </div>
     {error && !form && <p role="alert" className="mb-4 rounded-xl bg-rose-glow/10 p-3 text-rose-glow">{error}</p>}
     {success && <p role="status" className="mb-4 rounded-xl bg-mint/10 p-3 text-mint">{success}</p>}
-    {loading ? <p role="status">Loading offers…</p> : !offers.length ? <div className="glass rounded-2xl p-6 text-center text-content/65">No offers yet. Start with a discount or a Buy X Get Y free offer.</div> : <div className="grid gap-4 md:grid-cols-2">
-      {offers.map(offer => <OfferCard key={offer.id} offer={offer} catalog={catalog} now={now} busy={busy} onEdit={open} onToggle={toggleActive} />)}
+    {loading ? <p role="status">Loading offers…</p> : !offers.length ? <div className="glass rounded-2xl p-6 text-center text-content/65">No offers yet. Start with a discount or a Buy X Get Y free offer.</div> : !filteredOffers.length ? <div className="glass rounded-2xl p-6 text-center text-content/65">No {activeStatusLabel?.toLowerCase() || 'matching'} offers. <button type="button" className="font-semibold text-accent underline" onClick={() => setFStatus('')}>Show all offers</button></div> : <div className="grid gap-4 md:grid-cols-2">
+      {filteredOffers.map(offer => <OfferCard key={offer.id} offer={offer} catalog={catalog} now={now} busy={busy} onEdit={open} onToggle={toggleActive} />)}
     </div>}
     <Sheet open={!!form} onClose={() => { if (!busy) setForm(null); }} title={editing ? 'Edit offer' : 'Create offer'} footer={<div className="flex gap-2">{step > 0 && <button type="button" className="btn-ghost !w-auto px-5" disabled={busy} onClick={() => goTo(step - 1)}>Back</button>}<button type="submit" form="offer-form" className="btn-primary flex-1" disabled={busy}>{busy ? 'Saving…' : step < 3 ? ['Next: Choose menu', 'Next: Set date & time', 'Review offer'][step] : editing ? 'Save changes' : form?.active ? 'Create offer' : 'Save paused offer'}</button></div>}>
       {form && <form id="offer-form" onSubmit={save} className="space-y-4">

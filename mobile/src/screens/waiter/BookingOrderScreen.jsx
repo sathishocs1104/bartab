@@ -1494,7 +1494,7 @@ export default function BookingOrderScreen({ navigation, route }) {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         {[
                           ['ALL', `All (${localCats.length + importedCats.length})`],
-                          ['LOCAL', `Local (${localCats.length})`],
+                          ['LOCAL', `Domestic (${localCats.length})`],
                           ['IMPORTED', `Imp (${importedCats.length})`],
                         ].map(([key, label]) => {
                           const on = barOriginFilter === key;

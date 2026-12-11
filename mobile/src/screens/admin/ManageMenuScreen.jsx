@@ -465,7 +465,7 @@ export default function ManageMenuScreen({ navigation }) {
                 value={originFilter}
                 options={[
                   { value: '', label: 'All origins' },
-                  { value: 'LOCAL', label: 'Local' },
+                  { value: 'LOCAL', label: 'Domestic' },
                   { value: 'IMPORTED', label: 'Imported' },
                   { value: 'NOT_APPLICABLE', label: 'Not applicable' },
                 ]}

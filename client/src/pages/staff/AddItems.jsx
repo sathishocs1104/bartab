@@ -2,7 +2,7 @@ import AddSeatsSheet from '../../components/AddSeatsSheet.jsx';
 import { voidReasonsFor } from '../../lib/voidReasons.js';
 import { usePanelMotion } from '../../lib/motion.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../../lib/api.js';
 import { menuTypeIcon, iconFor, layoutLabel, rupees, timeOf } from '../../lib/format.js';
@@ -18,6 +18,7 @@ import PrintBill, { UpiQr } from '../../components/PrintBill.jsx';
 export default function AddItems() {
   const { bookingId } = useParams();
   const nav = useNavigate();
+  const location = useLocation();
   const { online } = useStaff();
   const [menu, setMenu] = useState([]);
   const [data, setData] = useState(null); // { table, draft, sent, tab }
@@ -162,7 +163,34 @@ export default function AddItems() {
   const [payMethod, setPayMethod] = useState('UPI');
   const [printId, setPrintId] = useState(null); // session whose bill is being printed
   const [paidNote, setPaidNote] = useState(false); // true right after payment was recorded -> offer the receipt
-  useEffect(() => { if (paying && tab) { setPayBill(null); setDiscount(''); setShowQr(false); setPayMethod('UPI'); staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(setPayBill).catch(e => setErr(e.message)); } }, [paying]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!paying || !tab?.session.id) return;
+    let active = true;
+    setPayBill(null); setDiscount(''); setShowQr(false); setPayMethod('UPI');
+    staffApi.get(`/staff/sessions/${tab.session.id}/bill`).then(bill => { if (active) setPayBill(bill); }).catch(e => { if (active) setErr(e.message); });
+    return () => { active = false; };
+  }, [paying, tab?.session.id]);
+  useEffect(() => {
+    const sessionId = location.state?.collectPaymentSessionId;
+    if (!sessionId) return;
+    let active = true;
+    setPaying(false);
+    staffApi.get(`/staff/bookings/${bookingId}`).then(fresh => {
+      if (!active) return;
+      setData(fresh);
+      const session = fresh.tab?.session;
+      if (session?.id !== sessionId || session.status !== 'BILLING') {
+        setErr('This session is no longer awaiting payment.');
+      } else if (fresh.sent?.length || fresh.tab.rounds.some(r => !r.ackedAt) || fresh.tab.items.some(i => ['DISPUTED', 'VOID_REQUESTED'].includes(i.status))) {
+        setErr('Complete verification and resolve disputed items before collecting payment.');
+      } else {
+        setVerifying(null); setQrToken(null); setPaying(true);
+      }
+      nav(location.pathname + location.search, { replace: true, state: null });
+    }).catch(e => { if (active) setErr(e.message); });
+    return () => { active = false; };
+  }, [bookingId, location.key, nav]);
+
   const [escaping, setEscaping] = useState(false);
   const [escReason, setEscReason] = useState('');
   // Open each newly ready round directly; closing deliberately does not reopen it on live updates.
@@ -298,14 +326,14 @@ export default function AddItems() {
               className="bar-category-heading w-full justify-between text-left"
             >
               <span className="inline-flex items-center gap-1.5 !bg-transparent !p-0 !text-[10.5px] !font-extrabold !tracking-wider !text-slate-600 dark:!text-slate-300">
-                {index ? 'IMPORTED' : 'LOCAL'} ({categories.length})
+                {index ? 'IMPORTED' : 'DOMESTIC'} ({categories.length})
               </span>
               <svg className={`h-3.5 w-3.5 text-content/55 transition-transform ${collapsedGroups[index] ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m18 15-6-6-6 6" />
               </svg>
             </button>
             {!collapsedGroups[index] && (
-              <div className="bar-category-grid" tabIndex={0} role="region" aria-label={index ? 'Imported categories' : 'Local categories'}>
+              <div className="bar-category-grid" tabIndex={0} role="region" aria-label={index ? 'Imported categories' : 'Domestic categories'}>
                 {categories.map(renderCategoryButton)}
               </div>
             )}
@@ -966,7 +994,7 @@ export default function AddItems() {
             </button>
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
-            <p className="text-xs text-content/65">Applied before tax</p>
+            <p className="text-xs text-content/65">Applied after offers, before tax</p>
             {payBill?.discountPercent > 0 && (
               <button
                 type="button"

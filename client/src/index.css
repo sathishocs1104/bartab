@@ -773,3 +773,11 @@ h1 { font-weight: 700; }
 .sales-card.sales-card--billing { background: linear-gradient(145deg, rgb(var(--sky-rgb) / .13), rgb(var(--sky-rgb) / .03)); border: 1px solid rgb(var(--sky-rgb) / .4); }
 .sales-card.sales-card--closed { background: linear-gradient(145deg, rgb(var(--accent-rgb) / .1), rgb(var(--accent-rgb) / .02)); border: 1px solid rgb(var(--accent-rgb) / .25); }
 .sales-card.sales-card--abscond { background: linear-gradient(145deg, rgb(var(--rose-rgb) / .13), rgb(var(--rose-rgb) / .03)); border: 1px solid rgb(var(--rose-rgb) / .4); }
+
+/* Tactile sculpted seat tiles with subtle hover lift. */
+.admin-seat-number {
+  transition: transform 150ms ease;
+}
+.admin-seat-number:hover {
+  transform: translateY(-1px);
+}

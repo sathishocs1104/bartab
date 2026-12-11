@@ -177,6 +177,15 @@ export function useCountUp(target) {
   return v;
 }
 
+export function LiveBadge() {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-100/80 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+      <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+      Live
+    </span>
+  );
+}
+
 // Consistent page title row: title + subtitle on the left, optional actions on the right (vertically centred).
 export function PageHeader({ title, subtitle, children }) {
   return (

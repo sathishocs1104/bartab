@@ -2,11 +2,11 @@ import UnscannedOrders from '../../components/UnscannedOrders.jsx';
 import BillCharges from '../../components/BillCharges.jsx';
 import RoundBill from '../../components/RoundBill.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { dateOf, layoutLabel, rupees, timeOf } from '../../lib/format.js';
 import { useLive } from '../../components/StaffContext.jsx';
-import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
+import { ErrorToast, LiveBadge, PageHeader, Sheet } from '../../components/ui.jsx';
 import PrintBill from '../../components/PrintBill.jsx';
 import Select from '../../components/Select.jsx';
 
@@ -19,6 +19,14 @@ const TONE = {
   CLOSED: 'border-slate-200 bg-slate-200/80 text-slate-700 dark:border-slate-600/40 dark:bg-slate-700/40 dark:text-slate-300',
   ESCAPED: 'border-rose-200 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300',
 };
+
+const STATUS_LEGEND = [
+  { key: 'OPEN', label: 'Active', color: 'text-amber-600 dark:text-amber-400', path: 'M12 8v4l3 2', circle: true },
+  { key: 'BILLING', label: 'Billing', color: 'text-sky-600 dark:text-sky-400', path: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6' },
+  { key: 'PAID', label: 'Paid', color: 'text-emerald-600 dark:text-emerald-400', path: 'm8 12 3 3 5-6', circle: true },
+  { key: 'CLOSED', label: 'Closed', color: 'text-slate-500 dark:text-slate-400', path: 'm9 9 6 6m0-6-6 6', circle: true },
+  { key: 'ESCAPED', label: 'Abscond', color: 'text-rose-600 dark:text-rose-400', path: 'M9 21H4V3h5M14 8l5 4-5 4M8 12h11' },
+];
 
 const CARD_TONE = {
   OPEN: '!border-amber-200 !bg-amber-50/80 dark:!border-amber-500/30 dark:!bg-amber-950/25',
@@ -33,6 +41,8 @@ const sessionKey = (s) => (s.paymentMethod === 'ESCAPED' ? 'ESCAPED' : s.status 
 const FLAG_TEXT = { REPEAT_OWNER_DEVICE: 'Same phone started 3+ tabs recently', FAST_CONFIRM: 'Round confirmed within seconds' };
 
 export default function Sessions() {
+  const location = useLocation();
+  const nav = useNavigate();
   const [initial] = useState(() => new URLSearchParams(window.location.search));
   const sessionId = initial.get('sessionId') || '';
   const [nextCursor, setNextCursor] = useState(null);
@@ -50,9 +60,7 @@ export default function Sessions() {
   const [esc, setEsc] = useState(null);
   const [printId, setPrintId] = useState(null);
   const [escReason, setEscReason] = useState('');
-  const [reset, setReset] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -75,19 +83,35 @@ export default function Sessions() {
   }, [sessionId]);
 
   const [paying, setPaying] = useState(null);
+  useEffect(() => {
+    const id = location.state?.collectPaymentSessionId;
+    if (!id) return;
+    let active = true;
+    staffApi.get(`/admin/sessions/${id}/bill`).then(result => {
+      if (!active) return;
+      if (result.session.status !== 'BILLING') setErr('This session is no longer awaiting payment.');
+      else if (result.bill.blockers > 0) setErr('Resolve disputed items before collecting payment.');
+      else setPaying({ ...result.session, totals: { confirmedTotal: result.bill.total } });
+      nav(location.pathname + location.search, { replace: true, state: null });
+    }).catch(e => { if (active) setErr(e.message); });
+    return () => { active = false; };
+  }, [location.key, nav]);
   const markEscaped = () => staffApi.post(`/admin/sessions/${esc.id}/escaped`, { reason: escReason.trim() }).then(() => { setEsc(null); load(); }).catch((e) => setErr(e.message));
   const close = (method) => staffApi.post(`/admin/sessions/${paying.id}/close`, { method }).then(() => { setPaying(null); load(); }).catch((e) => setErr(e.message));
-  const doReset = async () => {
-    setBusy(true);
-    try { await staffApi.post(`/admin/sessions/${reset.id}/reset`, { reason }); setReset(null); setReason(''); load(); }
-    catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
+
 
   return (
     <div className="space-y-8">
       <section>
-        <PageHeader title="Sales" subtitle="Mark paid to close. Reset force-closes a stuck tab (items kept, reason logged)." />
+        <PageHeader
+          title={(
+            <span className="inline-flex flex-wrap items-center gap-2.5">
+              <span>Sales</span>
+              <LiveBadge />
+            </span>
+          )}
+          subtitle="View bills, record payments, and manage customer sessions."
+        />
         {sessionId && <Link to="/admin/dashboard" className="mb-4 inline-block text-sky-glow underline">← Dashboard</Link>}
         <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-5">
           <Select ariaLabel="Waiter" value={fWaiter} onChange={setFWaiter} options={[{ value: '', label: 'All waiters' }, ...waiters.map((w) => ({ value: w.id, label: w.name + (w.active ? '' : ' (disabled)') }))]} />
@@ -95,6 +119,20 @@ export default function Sessions() {
           <Select ariaLabel="Status" value={fStatus} onChange={setFStatus} options={[{ value: '', label: 'Any status' }, { value: 'ACTIVE', label: 'Active' }, { value: 'PAID', label: 'Paid' }, { value: 'ESCAPED', label: 'Abscond' }]} />
           <input className="input cursor-pointer !text-base" type="date" aria-label="From" value={fFrom} onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {} }} onChange={(e) => setFFrom(e.target.value)} />
           <input className="input cursor-pointer !text-base" type="date" aria-label="To" value={fTo} onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch {} }} onChange={(e) => setFTo(e.target.value)} />
+        </div>
+        <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2.5" role="group" aria-label="Session status legend">
+          {STATUS_LEGEND.map((status) => (
+            <div key={status.key} className="inline-flex items-center gap-2 text-sm font-semibold text-content/75">
+              <span className={`inline-flex items-center gap-1.5 ${status.color}`} aria-hidden="true">
+                <span className="h-2.5 w-2.5 rounded-full bg-current" />
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  {status.circle && <circle cx="12" cy="12" r="9" />}
+                  <path d={status.path} />
+                </svg>
+              </span>
+              {status.label}
+            </div>
+          ))}
         </div>
         {!sessionId && <UnscannedOrders tableId={fTable} waiterId={fWaiter} status={fStatus} from={fFrom} to={fTo} />}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -107,15 +145,11 @@ export default function Sessions() {
                 <div className="text-3xl font-black">{s.table}</div>
                 <div className="flex items-center gap-2">
                   <span className={`chip ${TONE[key]}`}>{label}</span>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${s.table} session`}
-                    title="Delete test session"
-                    onClick={() => setDeleting(s)}
-                    className="grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white/80 text-sm font-bold text-content/55 transition hover:border-rose-300 hover:bg-rose-100 hover:text-rose-600 dark:border-line/20 dark:bg-tint/10 dark:text-content/60 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
-                  >
-                    ✕
-                  </button>
+                  {key !== 'PAID' && <button type="button" aria-label={`Delete ${s.table} session`} title="Delete session"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-pink-200 bg-pink-100 text-pink-700 transition hover:bg-pink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 dark:border-pink-500/30 dark:bg-pink-500/15 dark:text-pink-300" onClick={() => setDeleting(s)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                  </button>}
+
                 </div>
               </div>
               {(s.flags?.length > 0 || s.reports > 0) && (
@@ -155,12 +189,16 @@ export default function Sessions() {
                   {[s.totals.pendingCount > 0 && `${s.totals.pendingCount} pending`, s.unresolved > 0 && `${s.unresolved} unresolved`].filter(Boolean).join(' · ')}
                 </div>
               )}
-              <div className="mt-auto grid gap-2 pt-4">
-                {s.status === 'BILLING' && <button className="btn-green !min-h-[52px]" disabled={s.unresolved > 0} onClick={() => setPaying(s)}>{s.unresolved ? 'Resolve disputes first' : '✓ Record payment & close'}</button>}
-                {s.status !== 'CLOSED' && <button className="btn-danger !min-h-[52px]" onClick={() => { setEsc(s); setEscReason(''); }}>🚪 Customer abscond</button>}
-                {s.status !== 'CLOSED' && <button className="btn-ghost !min-h-[52px]" onClick={() => { setReset(s); setReason(''); }}>Reset session</button>}
-                <button className="btn !min-h-[46px] !rounded-xl border border-slate-200 bg-white/95 !text-sm text-content transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-line/20 dark:bg-tint/10 dark:hover:border-accent/40 dark:hover:bg-accent/15 dark:hover:text-accent" onClick={() => openBill(s)}>🧾 View bill</button>
-                <Link className="text-center text-xs font-semibold text-content/70 underline hover:text-content" to={`/admin/audit?sessionId=${s.id}`}>Audit trail</Link>
+              <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+                {s.status === 'BILLING' && <button className="btn-green col-span-2 !min-h-[52px]" disabled={s.unresolved > 0} onClick={() => setPaying(s)}>{s.unresolved ? 'Resolve disputes first' : '✓ Record payment & close'}</button>}
+                {s.status !== 'CLOSED' && <button type="button" className="flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2 py-2.5 text-xs font-semibold leading-snug text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300" onClick={() => { setEsc(s); setEscReason(''); }}>
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H4V3h5M14 8l5 4-5 4M8 12h11" /></svg>
+                  <span>Abscond</span>
+                </button>}
+                <button type="button" className={`flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-xs font-semibold leading-snug text-slate-700 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-line/20 dark:bg-tint/10 dark:text-content dark:hover:bg-accent/15 ${s.status === 'CLOSED' ? 'col-span-2' : ''}`} onClick={() => openBill(s)}>
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3" /></svg>
+                  <span>View bill</span>
+                </button>
               </div>
             </div>
             );
@@ -226,16 +264,10 @@ export default function Sessions() {
         </div>
       </Sheet>
 
-      <Sheet open={!!reset} onClose={() => setReset(null)} title={reset && `Reset ${reset.table}`}>
-        <p className="mb-3 text-sm text-content/80">The tab closes and the table becomes free. A reason is required.</p>
-        <input className="input mb-4" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
-        <button className="btn-danger" disabled={busy || !reason.trim()} onClick={doReset}>Reset session</button>
-      </Sheet>
-
-      <Sheet open={!!deleting} onClose={() => setDeleting(null)} title={deleting && `Delete ${deleting.table} session?`}>
+      <Sheet open={!!deleting} onClose={() => { if (!busy) setDeleting(null); }} title={deleting && `Delete ${deleting.table} session?`}>
         <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-3 text-sm font-medium leading-relaxed text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
           <span aria-hidden="true" className="mt-0.5 shrink-0">⚠️</span>
-          <p>Warning: This permanently deletes this session, its orders, and its bill record. Only use this to remove test sessions.</p>
+          <p>Warning: This permanently deletes this session, its orders, bill record, and audit history. This cannot be undone. Only use this to remove test sessions.</p>
         </div>
         {deleting && (
           <div className="mb-4 rounded-2xl border border-line/15 bg-tint/[0.04] p-3 text-sm text-content/80">

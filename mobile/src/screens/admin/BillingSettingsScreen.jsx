@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { staffApi } from '../../lib/api';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
@@ -63,10 +63,15 @@ export default function BillingSettingsScreen({ navigation }) {
           subtitle="Configure UPI payment ID and taxes for new bills. Generated and paid bills keep their original tax rates."
         />
 
-        {form ? (
-          <GlassCard style={{ gap: 16 }}>
-            <View style={{ gap: 8, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: theme.line }}>
-              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16.5, color: theme.content }}>
+        {!form ? (
+          <GlassCard style={{ paddingVertical: 20, alignItems: 'center', gap: 8 }}>
+            <ActivityIndicator size="small" color={theme.accent} />
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>Loading settings…</Text>
+          </GlassCard>
+        ) : (
+          <GlassCard style={{ gap: 10, padding: 12 }}>
+            <View style={{ gap: 5, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: theme.line }}>
+              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15.5, color: theme.content }}>
                 UPI ID (for payment QR)
               </Text>
               <AppInput
@@ -75,12 +80,13 @@ export default function BillingSettingsScreen({ navigation }) {
                 placeholder="e.g. business@okicici"
                 value={form.upiId ?? ''}
                 onChangeText={(v) => setForm((f) => ({ ...f, upiId: v }))}
+                style={{ minHeight: 40, paddingVertical: 7, borderRadius: 12, fontSize: 14.5 }}
               />
-              <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 12, lineHeight: 16, color: theme.contentMuted }}>
                 Used to generate the UPI QR code on the waiter’s Collect payment screen.
               </Text>
               {!upiValid ? (
-                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.rose }}>
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.rose }}>
                   Enter a valid UPI ID (e.g. name@bank) with no spaces.
                 </Text>
               ) : null}
@@ -90,28 +96,29 @@ export default function BillingSettingsScreen({ navigation }) {
               ['gst', 'GST', 'Food, Soft Drinks and Tobacco. Split equally into CGST and SGST.'],
               ['vat', 'VAT', 'Bar items only.'],
             ].map(([key, label, hint]) => (
-              <View key={key} style={{ gap: 8 }}>
+              <View key={key} style={{ gap: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16.5, color: theme.content }}>Enable {label}</Text>
+                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15.5, color: theme.content }}>Enable {label}</Text>
                   <AppSwitch
                     value={!!form[`${key}Enabled`]}
                     accessibilityLabel={`Enable ${label}`}
                     onValueChange={(v) => setForm((f) => ({ ...f, [`${key}Enabled`]: v }))}
                   />
                 </View>
-                <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>{hint}</Text>
-                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.content }}>{label} rate (%)</Text>
+                <Text style={{ fontFamily: FONTS.sans, fontSize: 12, lineHeight: 16, color: theme.contentMuted }}>{hint}</Text>
+                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.content, marginTop: 2 }}>{label} rate (%)</Text>
                 <AppInput
                   keyboardType="decimal-pad"
                   value={String(form[`${key}Rate`] ?? '')}
                   onChangeText={(v) => setForm((f) => ({ ...f, [`${key}Rate`]: v }))}
+                  style={{ minHeight: 40, paddingVertical: 7, borderRadius: 12, fontSize: 14.5 }}
                 />
               </View>
             ))}
 
-            <View style={{ gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.line }}>
+            <View style={{ gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: theme.line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16.5, color: theme.content, flex: 1 }}>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15.5, color: theme.content, flex: 1 }}>
                   Show Prices for Customer to View
                 </Text>
                 <AppSwitch
@@ -120,22 +127,22 @@ export default function BillingSettingsScreen({ navigation }) {
                   onValueChange={(v) => setForm((f) => ({ ...f, showPricesInCustomerApp: v }))}
                 />
               </View>
-              <Text style={{ fontFamily: FONTS.sans, fontSize: 13, lineHeight: 18, color: theme.contentMuted }}>
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 12, lineHeight: 16, color: theme.contentMuted }}>
                 When off, the customer QR view shows ordered items and quantities without prices or totals. Staff billing still shows amounts.
               </Text>
             </View>
 
-            <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 12, lineHeight: 16, color: theme.contentMuted }}>
               Tax is added after the waiter’s bill discount. Grand total rounds to the nearest rupee. Enter the rates applicable to your business; both taxes start disabled.
             </Text>
 
             <PrimaryButton title={busy ? 'Saving…' : 'Save settings'} disabled={busy || invalid} loading={busy} onPress={save} />
 
             {message ? (
-              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.mint }}>{message}</Text>
+              <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.mint }}>{message}</Text>
             ) : null}
           </GlassCard>
-        ) : null}
+        )}
       </AppScrollView>
       <ErrorToast message={err} onDone={() => setErr('')} />
     </AuroraBg>
