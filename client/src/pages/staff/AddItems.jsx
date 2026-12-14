@@ -815,6 +815,11 @@ export default function AddItems() {
                 }`} aria-hidden="true" />
                 {tab ? (billing ? 'Billing' : 'Active') : data?.sent?.length ? 'QR sent' : draftCount > 0 ? 'Draft' : 'Seated'}
               </span>
+              {data?.booking.partySize && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-content/[0.06] px-2.5 py-0.5 text-[11px] font-bold text-content/75 dark:bg-white/10 sm:text-xs">
+                  👥 {data.booking.partySize} {data.booking.partySize === 1 ? 'guest' : 'guests'}{data.booking.sponsorPays ? ' · One pays' : ''}
+                </span>
+              )}
             </div>
             {(tab || data?.sent?.length > 0 || draftCount > 0) && (
               <div className="mt-1 text-xs font-medium text-content/75 sm:text-sm">
@@ -823,12 +828,12 @@ export default function AddItems() {
                   : `${draftCount} ${draftCount === 1 ? 'item' : 'items'} (${rupees(draftTotal)}) · Ready to place order`}
               </div>
             )}
-            {(data?.booking.customerName || data?.booking.customerPhone || data?.booking.partySize) && (
-              <div className="booking-contact mt-1.5 flex items-start justify-between gap-3 text-xs font-semibold text-content/80">
-                <div className="flex min-w-0 flex-col gap-0.5">
+            {(data?.booking.customerName || data?.booking.customerPhone) && (
+              <div className="booking-contact mt-1.5 flex items-start gap-3 text-xs font-semibold text-content/80 sm:text-base">
+                <div className="flex min-w-0 flex-col gap-0.5 sm:gap-1">
                   {data.booking.customerName && (
                     <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-indigo-700 dark:text-indigo-300">
-                      <svg className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <svg className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                         <circle cx="12" cy="7" r="4" />
                       </svg>
@@ -840,18 +845,13 @@ export default function AddItems() {
                       className="inline-flex items-center gap-1.5 font-semibold text-teal-700 tabular-nums transition-colors hover:text-teal-600 dark:text-teal-300 dark:hover:text-teal-200"
                       href={`tel:${data.booking.customerPhone}`}
                     >
-                      <svg className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <svg className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                       </svg>
                       <span>{data.booking.customerPhone}</span>
                     </a>
                   )}
                 </div>
-                {data.booking.partySize && (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-right text-content/75">
-                    👥 {data.booking.partySize} {data.booking.partySize === 1 ? 'guest' : 'guests'}{data.booking.sponsorPays ? ' · One pays' : ''}
-                  </span>
-                )}
               </div>
             )}
           </div>

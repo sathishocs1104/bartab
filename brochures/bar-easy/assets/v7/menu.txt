@@ -9,10 +9,10 @@ T1
 Table T1
 Seats 1, 2
 Draft
+👥 2 guests
 4 items (₹1,216) · Ready to place order
 Arun
 ••••••3210
-👥 2 guests
 Cancel
 🍺
 Bar
@@ -64,11 +64,11 @@ Imported Brandy
 Imported Vodka
 🥃
 Antiquity
-Domestic
 
 Domestic Whisky
 
 1 added
+Domestic
 30 ml
 ₹249
 1
@@ -77,10 +77,10 @@ Domestic Whisky
 0
 🥃
 Royal Challenge
-Domestic
 
 Domestic Whisky
 
+Domestic
 30 ml
 ₹219
 0
@@ -89,10 +89,10 @@ Domestic Whisky
 0
 🥃
 Signature
-Domestic
 
 Domestic Whisky
 
+Domestic
 30 ml
 ₹219
 0
