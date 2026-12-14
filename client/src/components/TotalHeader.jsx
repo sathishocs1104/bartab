@@ -1,4 +1,6 @@
 import { ThemeIconToggle } from './ThemeContext.jsx';
+import { useSite } from './SiteContext.jsx';
+import UnwindMark from './UnwindMark.jsx';
 import { useT } from '../lib/i18n.jsx';
 import { layoutLabel, rupees } from '../lib/format.js';
 import { LangToggle, useCountUp } from './ui.jsx';
@@ -6,19 +8,26 @@ import { LangToggle, useCountUp } from './ui.jsx';
 // Pinned at the top of every customer screen: "₹2,340 · 7 items".
 export default function TotalHeader({ tab, onInvite }) {
   const { t } = useT();
+  const site = useSite();
   const { confirmedTotal, confirmedCount, pendingTotal, pendingCount } = tab.totals;
   const showPrices = tab.showPrices !== false;
   const shown = useCountUp(confirmedTotal ?? 0);
   return (
     <header className="customer-header sticky top-0 z-40 px-4 pt-safe pb-3">
       <div className="glass mx-auto max-w-5xl rounded-3xl px-4 py-3 sm:rounded-4xl sm:px-5 sm:py-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="chip min-w-0 max-w-full break-words border-violet-400/40 bg-violet-400/10 text-accent">🪑 {t('table')} {layoutLabel(tab.session.layout, t('seat'))}</span>
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 border-b border-line/10 pb-2.5">
+          <div className="inline-flex min-w-0 items-center gap-2 rounded-full border border-line/10 bg-white/95 py-1 pl-1.5 pr-3 shadow-[0_3px_10px_rgba(20,20,50,0.06)] dark:bg-white/[0.08]">
+            <UnwindMark className="!h-7 !w-7 !rounded-lg sm:!h-8 sm:!w-8 sm:!rounded-[10px]" />
+            <span className="truncate font-display text-sm font-extrabold tracking-tight text-content sm:text-base">{site.name}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
             <ThemeIconToggle /><LangToggle />
           </div>
         </div>
-        {tab.session.partySize && <div className="mt-1 text-sm font-semibold text-content/85">👥 {tab.session.partySize}{tab.session.sponsorPays ? ' · ' + t('sponsorPays') : ''}</div>}
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <span className="chip min-w-0 max-w-full break-words border-violet-400/40 bg-violet-400/10 text-accent">🪑 {t('table')} {layoutLabel(tab.session.layout, t('seat'))}</span>
+          {tab.session.partySize && <span className="text-sm font-semibold text-content/85">👥 {tab.session.partySize}{tab.session.sponsorPays ? ' · ' + t('sponsorPays') : ''}</span>}
+        </div>
         {(tab.booking?.name || tab.booking?.phone || onInvite) && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex flex-col gap-0.5 text-base sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
