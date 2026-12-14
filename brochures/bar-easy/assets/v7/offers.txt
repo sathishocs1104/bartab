@@ -5,10 +5,9 @@ Tables
 🥘
 Menu
 🧾
-Sessions
+Sales
 ☰
 More
-🍸
 Unwind
 ☾
 Manager
@@ -20,6 +19,8 @@ Choose an offer, choose the menu, and set the hours. We’ll apply it automatica
 
 All dates and times use India time (IST).
 
+Running
+▾
 ＋ Create offer
 Running now
 2 categories
@@ -27,38 +28,21 @@ Running now
 
 Happy Hours · 20% off Cocktails
 
-On all items in
+ON ALL ITEMS IN
 Classic Cocktail
 Signature Cocktail
 
+TIME
+
 10:00 AM – 11:00 PM
 
-7 Dec 2026
+DATE
 
-India time
+14 Dec 2026
+
+India time (IST)
 
 Applies automatically to eligible orders.
-
-Edit offer
-Pause
-Scheduled
-1 category
-Buy 1 Get 1 free
-
-Buy 1 Get 1 · Shooters Night
-
-On all items in
-Shooters
-
-Same item & size, ordered together.
-
-7:00 PM – 11:30 PM
-
-7 Dec 2026
-
-India time
-
-Next runs today.
 
 Edit offer
 Pause

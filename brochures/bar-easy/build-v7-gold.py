@@ -54,7 +54,7 @@ step(
 page(
     '02 / WAITER · BAR & FOOD MENU',
     'Pick the item. Pick the serving.',
-    'One unified order across Bar (179 items · 17 categories), Food (100 items · 10 categories), Soft Drinks &amp; Tobacco.',
+    'One unified order across Bar (179 items · 17 categories), Food (98 items · 10 categories), Soft Drinks &amp; Tobacco.',
     f'<div class="wide-layout"><div class="device-pair">{tablet("menu","Bar menu · Tab portrait · 800 × 1280")}{staff_phone("food-mobile","Food menu · Waiter iPhone · 390 × 844")}</div><div class="right-col">{notes([("Browse Bar &amp; Food together","Switch between Bar (15 Local &amp; 2 Imported categories) and 10 Food categories without leaving the guest’s draft."),("Check serving size &amp; price","Each serving has its own price — Antiquity 30 ml (₹249) and 750 ml (₹4,980) are separate choices."),("Build the draft fast","Use + / − to adjust quantities and add waiter notes. Only available stocked items can be added.")])}<div class="banner"><b>Latest Unwind Menu (277 active items):</b> Bar &amp; Food prices are snapshotted when added so old orders stay consistent.</div></div></div>'
 )
 

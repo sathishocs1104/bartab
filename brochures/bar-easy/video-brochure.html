@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unwind — 15s Video Brochure (Gold Edition)</title>
+<style>
+@font-face { font-family: Inter; src: url(assets/inter.woff2); font-weight: 100 900; }
+@font-face { font-family: Sora; src: url(assets/sora.woff2); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 1920px; height: 1080px; overflow: hidden;
+  background: #07070b; color: #f8f6f2;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden;
+  background: radial-gradient(ellipse 110% 90% at 50% 45%, #161322 0%, #09090e 65%, #050508 100%);
+}
+
+/* Ambient animated background */
+.bg-photo {
+  position: absolute; inset: -40px;
+  background: url(assets/v6/bg-cover.jpg) center/cover no-repeat;
+  opacity: 0.16; filter: saturate(0.75) blur(3px);
+  transform-origin: center;
+}
+.bg-grid {
+  position: absolute; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 60 L60 0 L120 60 L60 120 Z' fill='none' stroke='%23fbbf24' stroke-width='0.6' stroke-opacity='0.09'/%3E%3C/svg%3E");
+  opacity: 0.7;
+}
+.orb {
+  position: absolute; border-radius: 50%; filter: blur(90px); pointer-events: none;
+}
+.orb-gold {
+  width: 780px; height: 780px;
+  background: radial-gradient(circle, rgba(245,158,11,0.28) 0%, rgba(217,119,6,0.06) 55%, transparent 75%);
+  top: -180px; right: -120px;
+}
+.orb-plum {
+  width: 720px; height: 720px;
+  background: radial-gradient(circle, rgba(99,102,241,0.16) 0%, rgba(45,36,59,0.08) 55%, transparent 75%);
+  bottom: -220px; left: -140px;
+}
+
+/* Persistent top chrome */
+.topbar {
+  position: absolute; top: 44px; left: 72px; right: 72px; z-index: 40;
+  display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.22);
+}
+.brand {
+  font-family: Sora, sans-serif; font-size: 32px; font-weight: 800;
+  letter-spacing: -1.4px; color: #ffffff; display: flex; align-items: baseline;
+}
+.brand span { color: #fbbf24; }
+.brand small {
+  font: 600 12px Inter, sans-serif; letter-spacing: 3px;
+  color: #cbbba0; margin-left: 18px; text-transform: uppercase;
+}
+.topbar-right { display: flex; align-items: center; gap: 22px; }
+.edition-pill {
+  padding: 7px 16px; border-radius: 999px;
+  border: 1px solid rgba(251,191,36,0.45);
+  background: rgba(251,191,36,0.09);
+  font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #fde68a;
+  text-transform: uppercase;
+}
+.topbar img { height: 34px; filter: brightness(0) invert(1); opacity: 0.92; }
+
+/* Bottom progress bar */
+.timeline {
+  position: absolute; bottom: 38px; left: 72px; right: 72px; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 28px;
+}
+.timeline-track {
+  flex: 1; height: 3px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden;
+}
+.timeline-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #d97706, #fbbf24, #fef3c7);
+  box-shadow: 0 0 12px rgba(251,191,36,0.7);
+}
+.timeline-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 2.4px;
+  color: #cbbba0; text-transform: uppercase; white-space: nowrap;
+}
+
+/* Scene containers */
+.scene {
+  position: absolute; inset: 0; z-index: 10;
+  opacity: 0; pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Shared typography */
+.kicker {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 13px; font-weight: 800; letter-spacing: 3.2px;
+  color: #fbbf24; text-transform: uppercase; margin-bottom: 18px;
+}
+.kicker::before {
+  content: ""; width: 28px; height: 2px; background: #fbbf24; display: inline-block;
+}
+.h-hero {
+  font-family: Sora, sans-serif; font-size: 86px; font-weight: 800;
+  line-height: 1.06; letter-spacing: -3.2px; color: #ffffff;
+}
+.h-hero em { font-style: normal; color: #fbbf24; }
+.h-title {
+  font-family: Sora, sans-serif; font-size: 64px; font-weight: 800;
+  line-height: 1.08; letter-spacing: -2.4px; color: #ffffff;
+}
+.h-title em { font-style: normal; color: #fbbf24; }
+.sub {
+  font-size: 22px; line-height: 1.55; color: #d5ccbe; margin-top: 20px; max-width: 620px;
+}
+
+/* Glass cards & pills */
+.feature-stack { display: flex; flex-direction: column; gap: 16px; margin-top: 34px; }
+.f-card {
+  display: flex; align-items: flex-start; gap: 18px;
+  padding: 18px 22px; border-radius: 16px;
+  background: rgba(255,255,255,0.045);
+  border: 1px solid rgba(251,191,36,0.22);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.32);
+}
+.f-num {
+  width: 36px; height: 36px; border-radius: 10px; flex: none;
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #14121d; font-weight: 900; font-size: 13px;
+  display: grid; place-items: center;
+}
+.f-card h4 { font-family: Sora, sans-serif; font-size: 19px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.f-card p { font-size: 15px; line-height: 1.5; color: #c7beaf; }
+
+/* Device mockups */
+.tablet {
+  position: relative; width: 470px; flex: none;
+  background: linear-gradient(145deg, #252333, #0e0e14);
+  border-radius: 30px; padding: 20px 14px;
+  border: 1px solid rgba(251,191,36,0.42);
+  box-shadow: 0 36px 80px rgba(0,0,0,0.68), 0 0 0 1px rgba(251,191,36,0.16), inset 0 1px 0 rgba(255,255,255,0.14);
+}
+.tablet::before {
+  content: ""; position: absolute; top: 9px; left: 50%; transform: translateX(-50%);
+  width: 6px; height: 6px; border-radius: 50%; background: #5a556e;
+}
+.tablet img { width: 100%; display: block; border-radius: 14px; }
+
+.phone {
+  position: relative; width: 295px; flex: none;
+  background: linear-gradient(145deg, #282636, #0e0e15);
+  border-radius: 42px; padding: 10px;
+  border: 1px solid rgba(251,191,36,0.42);
+  box-shadow: 0 32px 70px rgba(0,0,0,0.7), 0 0 0 1px rgba(251,191,36,0.18), inset 0 1px 0 rgba(255,255,255,0.16);
+}
+.phone-bar {
+  height: 30px; background: #eff1f4; border-radius: 30px 30px 0 0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+  font-size: 10px; font-weight: 600; color: #4b5563;
+}
+.phone img { width: 100%; display: block; }
+.phone-home {
+  height: 20px; background: #eff1f4; border-radius: 0 0 32px 32px;
+  display: grid; place-items: center;
+}
+.phone-home i { width: 88px; height: 4px; border-radius: 4px; background: #374151; }
+
+.device-tag {
+  position: absolute; bottom: -34px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #e2d8c6;
+  text-transform: uppercase; white-space: nowrap;
+}
+
+/* Split layout for Acts 1-4 */
+.act-grid {
+  position: absolute; top: 135px; left: 72px; right: 72px; bottom: 90px;
+  display: grid; grid-template-columns: 680px 1fr; gap: 56px; align-items: center;
+}
+.act-visual {
+  position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 30px;
+  perspective: 1600px;
+}
+
+/* Scene 1: Hero */
+#s1 .hero-wrap {
+  position: absolute; top: 145px; left: 72px; right: 72px; bottom: 90px;
+  display: grid; grid-template-columns: 790px 1fr; gap: 40px; align-items: center;
+}
+.hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 38px; }
+.hero-tags span {
+  padding: 11px 22px; border-radius: 999px;
+  border: 1px solid rgba(251,191,36,0.52);
+  background: rgba(18,15,26,0.72);
+  font-size: 15px; font-weight: 700; color: #fef3c7;
+}
+.hero-tags b { color: #fbbf24; font-size: 18px; }
+.hero-devices {
+  position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 22px;
+  perspective: 1800px;
+}
+
+/* Bill breakdown card in Act 3 */
+.bill-card {
+  margin-top: 28px; padding: 24px 28px; border-radius: 18px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(251,191,36,0.35);
+  border-top: 4px solid #fbbf24;
+}
+.bill-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; font-size: 16px; color: #d5ccbe;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.bill-row.total {
+  border-bottom: 0; padding-top: 14px; margin-top: 4px;
+  font-family: Sora, sans-serif; font-size: 28px; font-weight: 800; color: #fbbf24;
+}
+
+/* Scene 5: Finale */
+#s5 .finale {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 0 120px;
+}
+.finale-logo {
+  font-family: Sora, sans-serif; font-size: 112px; font-weight: 800;
+  letter-spacing: -4.5px; color: #ffffff;
+}
+.finale-logo span { color: #fbbf24; }
+.finale-sub {
+  font-size: 28px; font-weight: 500; color: #e2d8c6; margin-top: 14px; letter-spacing: -0.4px;
+}
+.finale-pills {
+  display: flex; gap: 16px; margin-top: 42px;
+}
+.finale-pills span {
+  padding: 12px 26px; border-radius: 999px;
+  background: rgba(251,191,36,0.12);
+  border: 1px solid rgba(251,191,36,0.45);
+  font-size: 15px; font-weight: 700; color: #fde68a; letter-spacing: 0.5px;
+}
+.finale-by {
+  margin-top: 52px; display: flex; align-items: center; gap: 18px;
+  opacity: 0.9;
+}
+.finale-by img { height: 38px; filter: brightness(0) invert(1); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg-photo" id="bgPhoto"></div>
+  <div class="bg-grid"></div>
+  <div class="orb orb-gold" id="orbGold"></div>
+  <div class="orb orb-plum" id="orbPlum"></div>
+
+  <div class="topbar">
+    <div class="brand">Unwind<span>.</span><small>Hospitality OS</small></div>
+    <div class="topbar-right">
+      <div class="edition-pill">Gold Edition · Live Experience</div>
+      <img src="assets/logo.svg" alt="O Clock Software">
+    </div>
+  </div>
+
+  <!-- SCENE 1: HERO (0.0s - 2.7s) -->
+  <section class="scene" id="s1">
+    <div class="hero-wrap">
+      <div id="s1-copy">
+        <div class="kicker">From the first pour to the final bill</div>
+        <h1 class="h-hero">Every round.<br><em>Clearly accounted for.</em></h1>
+        <p class="sub">One browser-based bar &amp; dining experience connecting waiters, guests, and managers in real time.</p>
+        <div class="hero-tags">
+          <span>Seat</span><b>→</b><span>Order</span><b>→</b><span>Review</span><b>→</b><span>Scan</span><b>→</b><span>Pay</span>
+        </div>
+      </div>
+      <div class="hero-devices">
+        <div class="tablet" id="s1-tab" style="width:410px">
+          <img src="assets/v7/menu.png" alt="Waiter Tablet">
+          <div class="device-tag">Waiter Tab</div>
+        </div>
+        <div class="phone" id="s1-ph1" style="width:245px; margin-left:-40px;">
+          <div class="phone-bar"><span>9:41</span><span>Unwind · Staff</span><span>5G</span></div>
+          <img src="assets/v7/menu-mobile.png" alt="Waiter Phone">
+          <div class="phone-home"><i></i></div>
+          <div class="device-tag">Waiter Mobile</div>
+        </div>
+        <div class="phone" id="s1-ph2" style="width:245px; margin-left:-25px;">
+          <div class="phone-bar"><span>9:41</span><span>Unwind · Guest</span><span>5G</span></div>
+          <img src="assets/v7/customer.png" alt="Customer Phone">
+          <div class="phone-home"><i></i></div>
+          <div class="device-tag">Guest Browser</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 2: ACT 1 - SEAT & ORDER (2.7s - 5.6s) -->
+  <section class="scene" id="s2">
+    <div class="act-grid">
+      <div id="s2-copy">
+        <div class="kicker">01 · Seat &amp; Order</div>
+        <h2 class="h-title">Seat fast.<br><em>Order in one tap.</em></h2>
+        <p class="sub">Auto-pick table seats, span multi-table groups, and build drafts across 277 Bar &amp; Food items.</p>
+        <div class="feature-stack">
+          <div class="f-card"><div class="f-num">01</div><div><h4>Smart Table &amp; Seat Mapping</h4><p>One-tap seat selection with guest count &amp; mobile lookup.</p></div></div>
+          <div class="f-card"><div class="f-num">02</div><div><h4>179 Bar · 98 Food · Live Stock</h4><p>Per-serving pricing (30 ml, 750 ml, Plate) locked at order time.</p></div></div>
+        </div>
+      </div>
+      <div class="act-visual">
+        <div class="tablet" id="s2-tab" style="width:460px">
+          <img src="assets/v7/seating.png" alt="Seating">
+          <div class="device-tag">Seat Selection · Table T1</div>
+        </div>
+        <div class="phone" id="s2-ph" style="width:285px">
+          <div class="phone-bar"><span>9:41</span><span>Unwind · Staff</span><span>5G</span></div>
+          <img src="assets/v7/food-mobile.png" alt="Food Menu">
+          <div class="phone-home"><i></i></div>
+          <div class="device-tag">Bar &amp; Food Draft</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 3: ACT 2 - ZERO-APP GUEST REVIEW (5.6s - 8.6s) -->
+  <section class="scene" id="s3">
+    <div class="act-grid">
+      <div id="s3-copy">
+        <div class="kicker">02 · Zero-App Guest Tab</div>
+        <h2 class="h-title">Scan once.<br><em>Confirm every round.</em></h2>
+        <p class="sub">Guests open their live tab directly in the mobile browser — no app download, no login required.</p>
+        <div class="feature-stack">
+          <div class="f-card"><div class="f-num">01</div><div><h4>Instant QR Hand-Off</h4><p>First scan opens the shared live tab; friends can join via invite QR.</p></div></div>
+          <div class="f-card"><div class="f-num">02</div><div><h4>Approve or Reject Items</h4><p>Nothing is billed until the guest confirms the round.</p></div></div>
+        </div>
+      </div>
+      <div class="act-visual">
+        <div class="tablet" id="s3-tab" style="width:430px">
+          <img src="assets/v7/first-qr.png" alt="First QR">
+          <div class="device-tag">Waiter Shows First QR</div>
+        </div>
+        <div class="phone" id="s3-ph" style="width:300px">
+          <div class="phone-bar"><span>9:41</span><span>unwind.bar</span><span>↻</span></div>
+          <img src="assets/v7/customer.png" alt="Customer Review">
+          <div class="phone-home"><i></i></div>
+          <div class="device-tag">Guest Live Review</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4: ACT 3 - VERIFY & FINAL BILL (8.6s - 11.4s) -->
+  <section class="scene" id="s4">
+    <div class="act-grid">
+      <div id="s4-copy">
+        <div class="kicker">03 · Verify &amp; Settle</div>
+        <h2 class="h-title">Verified rounds.<br><em>Crystal-clear bills.</em></h2>
+        <p class="sub">Round-specific QR verification plus automatic GST, VAT, discounts, and UPI / Card / Cash settlement.</p>
+        <div class="bill-card">
+          <div class="bill-row"><span>Item Subtotal (4 items)</span><span>₹1,216.00</span></div>
+          <div class="bill-row"><span>Discount (5%)</span><span>− ₹60.80</span></div>
+          <div class="bill-row"><span>CGST + SGST (18% Food) · VAT (14.5% Bar)</span><span>₹188.05</span></div>
+          <div class="bill-row total"><span>Final Payable</span><span>₹1,343</span></div>
+        </div>
+      </div>
+      <div class="act-visual">
+        <div class="phone" id="s4-ph" style="width:280px">
+          <div class="phone-bar"><span>9:41</span><span>unwind.bar</span><span>↻</span></div>
+          <img src="assets/v7/bill-detail.png" alt="Customer Bill">
+          <div class="phone-home"><i></i></div>
+          <div class="device-tag">Guest Bill Breakdown</div>
+        </div>
+        <div class="tablet" id="s4-tab" style="width:445px">
+          <img src="assets/v7/payment.png" alt="Waiter Payment">
+          <div class="device-tag">Waiter Collection · ₹1,343</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 5: ACT 4 - MANAGER CONTROL (11.4s - 13.6s) -->
+  <section class="scene" id="s5m">
+    <div class="act-grid">
+      <div id="s5m-copy">
+        <div class="kicker">04 · Manager Control</div>
+        <h2 class="h-title">Happy Hours.<br><em>Live intelligence.</em></h2>
+        <p class="sub">Schedule automatic % or BOGO offers in IST and track waiter collections, open tabs, and audits live.</p>
+        <div class="feature-stack">
+          <div class="f-card"><div class="f-num">01</div><div><h4>Automated Offers &amp; BOGO</h4><p>20% off Cocktails or Shooters BOGO — zero manual waiter math.</p></div></div>
+          <div class="f-card"><div class="f-num">02</div><div><h4>Real-Time Sales &amp; Audit</h4><p>Monitor live revenue, payment splits, and print-ready bills.</p></div></div>
+        </div>
+      </div>
+      <div class="act-visual">
+        <div class="tablet" id="s5m-tab1" style="width:435px">
+          <img src="assets/v7/offers.png" alt="Offers">
+          <div class="device-tag">Scheduled Offers · IST</div>
+        </div>
+        <div class="tablet" id="s5m-tab2" style="width:435px; margin-left:-120px;">
+          <img src="assets/v7/dashboard.png" alt="Dashboard">
+          <div class="device-tag">Live Sales Dashboard</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 6: FINALE (13.6s - 15.0s) -->
+  <section class="scene" id="s5">
+    <div class="finale" id="s5-wrap">
+      <div class="kicker" style="margin-bottom:22px;">Hospitality Reimagined</div>
+      <div class="finale-logo">Unwind<span>.</span></div>
+      <div class="finale-sub">Waiters · Guests · Managers — Connected on Every Round.</div>
+      <div class="finale-pills">
+        <span>Zero Guest App</span>
+        <span>QR Round Verification</span>
+        <span>Automated Offers</span>
+        <span>GST &amp; VAT Ready</span>
+      </div>
+      <div class="finale-by">
+        <img src="assets/logo.svg" alt="O Clock Software">
+      </div>
+    </div>
+  </section>
+
+  <div class="timeline">
+    <div class="timeline-label" id="chapterLabel">00 · UNWIND EXPERIENCE</div>
+    <div class="timeline-track"><div class="timeline-fill" id="timelineFill"></div></div>
+    <div class="timeline-label" id="timeCode">00.0s / 15.0s</div>
+  </div>
+</div>
+
+<script>
+const DURATION = 15.0;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutExpo = t => t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+const easeInOutCubic = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+
+function sceneAlpha(t, start, end, fadeIn = 0.35, fadeOut = 0.35) {
+  if (t < start || t > end) return 0;
+  const i = fadeIn > 0 ? easeOutCubic(seg(t, start, start + fadeIn)) : 1;
+  const o = fadeOut > 0 ? 1 - easeInOutCubic(seg(t, end - fadeOut, end)) : 1;
+  return Math.min(i, o);
+}
+
+const el = id => document.getElementById(id);
+
+window.setTime = function(t) {
+  t = Math.max(0, Math.min(DURATION, t));
+  el('timelineFill').style.width = ((t / DURATION) * 100).toFixed(2) + '%';
+  el('timeCode').textContent = t.toFixed(1).padStart(4, '0') + 's / 15.0s';
+
+  // Ambient motion
+  el('bgPhoto').style.transform = `scale(${lerp(1.02, 1.10, t / DURATION)}) translate(${Math.sin(t * 0.4) * 14}px, ${Math.cos(t * 0.3) * 10}px)`;
+  el('orbGold').style.transform = `translate(${Math.sin(t * 0.5) * 45}px, ${Math.cos(t * 0.4) * 30}px)`;
+  el('orbPlum').style.transform = `translate(${Math.cos(t * 0.45) * 40}px, ${Math.sin(t * 0.35) * 25}px)`;
+
+  // Chapter label
+  let chap = '00 · UNWIND EXPERIENCE';
+  if (t >= 2.6 && t < 5.6) chap = '01 · SEAT & ORDER';
+  else if (t >= 5.6 && t < 8.6) chap = '02 · ZERO-APP GUEST REVIEW';
+  else if (t >= 8.6 && t < 11.4) chap = '03 · VERIFY & FINAL BILL';
+  else if (t >= 11.4 && t < 13.6) chap = '04 · OFFERS & LIVE CONTROL';
+  else if (t >= 13.6) chap = '05 · UNWIND BY O CLOCK SOFTWARE';
+  el('chapterLabel').textContent = chap;
+
+  // SCENE 1: 0.0 - 2.85
+  const a1 = sceneAlpha(t, 0.0, 2.85, 0.25, 0.35);
+  el('s1').style.opacity = a1;
+  if (a1 > 0) {
+    const p = easeOutExpo(seg(t, 0.0, 1.1));
+    el('s1-copy').style.transform = `translateY(${lerp(36, 0, p)}px)`;
+    el('s1-tab').style.transform = `translateY(${lerp(70, 0, p)}px) rotateY(${lerp(-18, -8, p)}deg)`;
+    el('s1-ph1').style.transform = `translateY(${lerp(95, -18, easeOutExpo(seg(t, 0.15, 1.25)))}px) rotateY(-6deg)`;
+    el('s1-ph2').style.transform = `translateY(${lerp(120, 12, easeOutExpo(seg(t, 0.28, 1.38)))}px) rotateY(-4deg)`;
+  }
+
+  // SCENE 2: 2.55 - 5.85
+  const a2 = sceneAlpha(t, 2.55, 5.85, 0.35, 0.35);
+  el('s2').style.opacity = a2;
+  if (a2 > 0) {
+    const p = easeOutExpo(seg(t, 2.55, 3.6));
+    const drift = seg(t, 2.55, 5.85);
+    el('s2-copy').style.transform = `translateX(${lerp(-40, 0, p)}px)`;
+    el('s2-tab').style.transform = `translateY(${lerp(60, -8 * drift, p)}px) rotateY(${lerp(-14, -6, p)}deg)`;
+    el('s2-ph').style.transform = `translateY(${lerp(90, -16 - 10 * drift, easeOutExpo(seg(t, 2.75, 3.85)))}px) rotateY(-5deg)`;
+  }
+
+  // SCENE 3: 5.55 - 8.85
+  const a3 = sceneAlpha(t, 5.55, 8.85, 0.35, 0.35);
+  el('s3').style.opacity = a3;
+  if (a3 > 0) {
+    const p = easeOutExpo(seg(t, 5.55, 6.6));
+    const drift = seg(t, 5.55, 8.85);
+    el('s3-copy').style.transform = `translateX(${lerp(-40, 0, p)}px)`;
+    el('s3-tab').style.transform = `translateY(${lerp(55, 10 - 10 * drift, p)}px) rotateY(-10deg)`;
+    el('s3-ph').style.transform = `translateY(${lerp(95, -14 * drift, easeOutExpo(seg(t, 5.72, 6.8)))}px) rotateY(-4deg)`;
+  }
+
+  // SCENE 4: 8.55 - 11.65
+  const a4 = sceneAlpha(t, 8.55, 11.65, 0.35, 0.35);
+  el('s4').style.opacity = a4;
+  if (a4 > 0) {
+    const p = easeOutExpo(seg(t, 8.55, 9.6));
+    const drift = seg(t, 8.55, 11.65);
+    el('s4-copy').style.transform = `translateX(${lerp(-40, 0, p)}px)`;
+    el('s4-ph').style.transform = `translateY(${lerp(80, -12 * drift, p)}px) rotateY(8deg)`;
+    el('s4-tab').style.transform = `translateY(${lerp(60, 8 - 10 * drift, easeOutExpo(seg(t, 8.72, 9.8)))}px) rotateY(-8deg)`;
+  }
+
+  // SCENE 5M: 11.35 - 13.85
+  const a5m = sceneAlpha(t, 11.35, 13.85, 0.35, 0.35);
+  el('s5m').style.opacity = a5m;
+  if (a5m > 0) {
+    const p = easeOutExpo(seg(t, 11.35, 12.3));
+    const drift = seg(t, 11.35, 13.85);
+    el('s5m-copy').style.transform = `translateX(${lerp(-40, 0, p)}px)`;
+    el('s5m-tab1').style.transform = `translateY(${lerp(70, -18 - 8 * drift, p)}px) rotateY(-10deg)`;
+    el('s5m-tab2').style.transform = `translateY(${lerp(100, 26 - 10 * drift, easeOutExpo(seg(t, 11.5, 12.45)))}px) rotateY(-8deg)`;
+  }
+
+  // SCENE 6 FINALE: 13.55 - 15.0
+  const a5 = sceneAlpha(t, 13.55, 15.05, 0.4, 0.0);
+  el('s5').style.opacity = a5;
+  if (a5 > 0) {
+    const p = easeOutExpo(seg(t, 13.55, 14.5));
+    el('s5-wrap').style.transform = `scale(${lerp(0.92, 1.0, p)})`;
+  }
+};
+
+// Preview auto-play when opened directly in browser
+if (!window.__HEADLESS_RENDER__) {
+  let start = null;
+  function tick(ts) {
+    if (!start) start = ts;
+    const t = ((ts - start) / 1000) % DURATION;
+    window.setTime(t);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>

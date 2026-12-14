@@ -1,12 +1,10 @@
 Tables
 Logout
-🍸
 Unwind
 ☾
 Ravi
 WAITER
 R
-←
 T1
 Table T1
 Seats 1, 2
@@ -15,14 +13,20 @@ Active
 Arun
 ••••••3210
 👥 2 guests
-Generate Bill
+Close & Bill
+🍺
 Bar
+🥤
 Soft Drinks
+🍗
 Food
+🚬
 Tobacco
+Place Order
+0
 Filter by Category
 Active: Domestic Whisky
-LOCAL (15)
+DOMESTIC (15)
 🥃
 Domestic Whisky
 🥃
@@ -58,11 +62,9 @@ IMPORTED (2)
 Imported Brandy
 🍸
 Imported Vodka
-Place Order
-0
 🥃
 Antiquity
-Local
+Domestic
 
 Domestic Whisky
 
@@ -74,7 +76,7 @@ Domestic Whisky
 0
 🥃
 Royal Challenge
-Local
+Domestic
 
 Domestic Whisky
 
@@ -86,7 +88,7 @@ Domestic Whisky
 0
 🥃
 Signature
-Local
+Domestic
 
 Domestic Whisky
 
@@ -108,10 +110,7 @@ Arun
 
 Scan the QR on the customer's phone, or type the 6-digit code shown there. The customer’s page shows it once every item is confirmed or rejected.
 
-🍸
-
-Camera scan is unavailable here. Ask the customer for their 6-digit confirmation code and enter it below.
-
+LIVE QR SCAN
 CUSTOMER 6-DIGIT CODE
 0/6
 ✓

@@ -1,12 +1,10 @@
 Tables
 Logout
-🍸
 Unwind
 ☾
 Ravi
 WAITER
 R
-←
 Table T1
 Seats 1, 2
 Draft
@@ -14,11 +12,13 @@ Draft
 Arun
 ••••••3210
 👥 2 guests
-Cancel booking
-Bar
-Soft Drinks
-Food
-Tobacco
+Cancel
+🍺
+🥤
+🍗
+🚬
+4
+All (10)
 🥗
 Unwind Salads
 🥪
@@ -39,8 +39,6 @@ Wok Tossed
 Unwind Desi Combos
 🍨
 Desserts
-Place Order · ₹1,216
-4
 🥗
 Green Salad
 
@@ -80,4 +78,5 @@ Plate
 
 ₹1,216
 
-Place Order →
+Place Order
+4

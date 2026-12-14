@@ -1,12 +1,10 @@
 Tables
 Logout
-🍸
 Unwind
 ☾
 Ravi
 WAITER
 R
-←
 T1
 Table T1
 Seats 1, 2
@@ -15,14 +13,20 @@ Draft
 Arun
 ••••••3210
 👥 2 guests
-Cancel booking
+Cancel
+🍺
 Bar
+🥤
 Soft Drinks
+🍗
 Food
+🚬
 Tobacco
+Place Order · ₹1,216
+4
 Filter by Category
 Active: Domestic Whisky
-LOCAL (15)
+DOMESTIC (15)
 🥃
 Domestic Whisky
 🥃
@@ -58,57 +62,47 @@ IMPORTED (2)
 Imported Brandy
 🍸
 Imported Vodka
-Place Order · ₹1,216
-4
-🍸
+🥃
 Antiquity
-Local
+Domestic
+
+Domestic Whisky
+
 1 added
-
 30 ml
-
 ₹249
-
 1
-
 750 ml
-
 ₹4,980
-
 0
-🍸
+🥃
 Royal Challenge
-Local
+Domestic
+
+Domestic Whisky
 
 30 ml
-
 ₹219
-
 0
-
 750 ml
-
 ₹4,380
-
 0
-🍸
+🥃
 Signature
-Local
+Domestic
+
+Domestic Whisky
 
 30 ml
-
 ₹219
-
 0
-
 750 ml
-
 ₹4,380
-
 0
+
 4 items
+
 ₹1,216
+
 Place Order
-4 items
-₹1,216
-Place Order
+4

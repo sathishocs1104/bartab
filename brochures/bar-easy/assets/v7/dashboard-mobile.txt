@@ -5,14 +5,14 @@ Tables
 🥘
 Menu
 🧾
-Sessions
+Sales
 ☰
 More
-🍸
 Unwind
 ☾
 Manager
 MANAGER
+M
 Bar dashboard
 
 Collections, waiter performance and live work. All dates use India time.
@@ -39,7 +39,7 @@ Paid bills
 
 36
 
-Excludes escaped and force-reset tabs
+Excludes absconded and force-reset tabs
 
 Average bill
 
@@ -53,7 +53,7 @@ Customers served
 
 Recorded headcount on paid bills · 0 bills without headcount
 
-Unpaid / escaped
+Unpaid / absconded
 
 ₹0
 

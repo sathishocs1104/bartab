@@ -150,6 +150,9 @@ let mode = 'menu',
   sent = false,
   qrSvg = '';
 app.get('/demo-qr.svg', (_, res) => res.type('image/svg+xml').send(qrSvg));
+app.get('/api/site', (_, res) =>
+  res.json({ platform: false, passwordLogin: false, name: 'Unwind', logo: '' })
+);
 app.get('/api/session/current', (_, res) =>
   res.json({
     tab: mode.startsWith('bill')

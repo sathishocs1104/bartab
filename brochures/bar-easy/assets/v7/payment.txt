@@ -1,12 +1,10 @@
 Tables
 Logout
-🍸
 Unwind
 ☾
 Ravi
 WAITER
 R
-←
 T1
 Table T1
 Seats 1, 2
@@ -18,13 +16,19 @@ Arun
 Bill requested — adding items is locked.
 ✓
 Collect payment & close
+🍺
 Bar
+🥤
 Soft Drinks
+🍗
 Food
+🚬
 Tobacco
+Place Order
+0
 Filter by Category
 Active: Domestic Whisky
-LOCAL (15)
+DOMESTIC (15)
 🥃
 Domestic Whisky
 🥃
@@ -60,11 +64,9 @@ IMPORTED (2)
 Imported Brandy
 🍸
 Imported Vodka
-Place Order
-0
 🥃
 Antiquity
-Local
+Domestic
 
 Domestic Whisky
 
@@ -76,7 +78,7 @@ Domestic Whisky
 0
 🥃
 Royal Challenge
-Local
+Domestic
 
 Domestic Whisky
 
@@ -88,7 +90,7 @@ Domestic Whisky
 0
 🥃
 Signature
-Local
+Domestic
 
 Domestic Whisky
 
@@ -120,7 +122,7 @@ Discount (%)
 15%
 Apply
 
-Applied before tax
+Applied after offers, before tax
 
 ✕
 Remove 5% discount
