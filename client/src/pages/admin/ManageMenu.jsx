@@ -1,5 +1,5 @@
 import MenuWorkbook from '../../components/MenuWorkbook.jsx';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { rupees } from '../../lib/format.js';
@@ -7,6 +7,7 @@ import { useLive } from '../../components/StaffContext.jsx';
 import Select from '../../components/Select.jsx';
 import { ErrorToast, PageHeader, Sheet } from '../../components/ui.jsx';
 
+const PAGE_SIZE = 30;
 const SIZES = ['30 ml', '60 ml', '90 ml', '180 ml', '330 ml', '500 ml', '650 ml', '750 ml bottle', 'Glass', 'Pitcher', 'Bottle', 'Can', 'Plate', 'Half', 'Full'];
 export default function ManageMenu() {
   const [menu, setMenu] = useState([]);
@@ -20,6 +21,8 @@ export default function ManageMenu() {
   const [stock, setStock] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [originFilter, setOriginFilter] = useState('');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  useEffect(() => { setLimit(PAGE_SIZE); }, [q, filter, stock, typeFilter, originFilter]);
   const refreshMenu = () => staffApi.get('/admin/menu').then((r) => { setMenu(r.menu); setCategories(r.categories); });
   const load = () => refreshMenu().catch((e) => setErr(e.message));
   useLive('menu:update', load);
@@ -70,7 +73,7 @@ export default function ManageMenu() {
     </div>
     <div className="grid gap-4 xl:grid-cols-2">
       {!groups.length && <p className="glass rounded-2xl p-6">No matching items.</p>}
-      {groups.map((g) => <section key={JSON.stringify([g.category, g.name, g.origin])} className="glass rounded-3xl p-4">
+      {groups.slice(0, limit).map((g) => <section key={JSON.stringify([g.category, g.name, g.origin])} className="glass rounded-3xl p-4">
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{g.name}</h2><p className="text-sm text-content/70">{{ BAR: 'Bar', FOOD: 'Food', BEVERAGES: 'Soft Drinks', TOBACCO: 'Tobacco' }[g.type]} · {g.category}{g.origin !== 'NOT_APPLICABLE' && ` · ${g.origin === 'LOCAL' ? 'Domestic' : 'Imported'}`}{!availableCategory(g.category) && ' · Category off'}</p></div>
           <button className="btn-ghost !w-auto !text-sm" disabled={busy} onClick={() => open(g, true)}>＋ Size</button>
@@ -83,6 +86,14 @@ export default function ManageMenu() {
         </div>)}</div>
       </section>)}
     </div>
+    {groups.length > limit && (
+      <div className="mt-5 flex flex-col items-center gap-2">
+        <p className="text-xs font-medium text-content/65">Showing {Math.min(limit, groups.length)} of {groups.length} items</p>
+        <button type="button" className="btn-ghost !w-auto !px-5 !text-sm" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+          Load more ({Math.min(PAGE_SIZE, groups.length - limit)} more)
+        </button>
+      </div>
+    )}
     <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add item / serving size' : 'Edit serving'}>
       <div className="space-y-4">
         <div><span className="mb-1 block">Type</span><Select ariaLabel="Item type" value={form.type} onChange={(v) => setForm((f) => ({ ...f, type: v, category: categories.find((c) => c.type === v)?.name || '', origin: 'NOT_APPLICABLE' }))} options={[{ value: 'BAR', label: 'Bar' }, { value: 'FOOD', label: 'Food' }, { value: 'BEVERAGES', label: 'Soft Drinks' }, { value: 'TOBACCO', label: 'Tobacco' }]} /></div>

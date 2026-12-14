@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { PageHeader } from '../../components/ui.jsx';
@@ -21,12 +21,28 @@ export default function AuditLog() {
   const [params, setParams] = useSearchParams();
   const sessionId = params.get('sessionId') || '';
   const [logs, setLogs] = useState(null);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestId = useRef(0);
   const [report, setReport] = useState(null);
   useEffect(() => { staffApi.get('/admin/reports/waiters').then(setReport).catch(() => {}); }, []);
 
-  useEffect(() => {
-    staffApi.get(`/admin/audit${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`).then((r) => setLogs(r.logs)).catch(() => {});
-  }, [sessionId]);
+  const load = (cursor = null) => {
+    if (typeof cursor !== 'string') cursor = null;
+    setLoadingMore(true);
+    const id = ++requestId.current;
+    const qs = new URLSearchParams(Object.entries({ sessionId, cursor }).filter(([, v]) => v)).toString();
+    staffApi.get(`/admin/audit${qs ? `?${qs}` : ''}`)
+      .then((r) => {
+        if (id !== requestId.current) return;
+        setLogs((current) => cursor ? [...(current || []), ...r.logs.filter((l) => !(current || []).some((old) => old.id === l.id))] : r.logs);
+        setNextCursor(r.nextCursor ?? null);
+      })
+      .catch(() => {})
+      .finally(() => { if (id === requestId.current) setLoadingMore(false); });
+  };
+
+  useEffect(() => { load(); }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div>
@@ -39,22 +55,48 @@ export default function AuditLog() {
             Waiter report · This week (Mon–Sun){report.range ? ` · ${displayDate(report.range.from)} — ${displayDate(report.range.to)}` : ''}
           </h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {report.waiters.map((w) => (
-              <div key={w.id} className={`glass rounded-3xl p-4 ${w.flagged ? 'border-rose-glow/60' : ''}`}>
-                <div className="flex items-center justify-between">
-                  <div className="text-lg font-bold">{w.name}</div>
-                  {w.flagged && <span className="chip border-rose-glow/60 bg-rose-glow/15 text-rose-glow">⚠ Review</span>}
+            {report.waiters.map((w) => {
+              const metrics = [
+                { label: 'Items Sold', value: w.itemsAdded },
+                { label: 'Total Billed', value: rupees(w.billed), accent: 'text-indigo-700 dark:text-indigo-300' },
+                { label: 'Customer Rejects', value: `${w.rejectRate}%`, alert: w.rejectRate >= 20 },
+                { label: 'Void Requests', value: w.voidRequests },
+                { label: 'Abscond Tabs', value: w.escapedTabs, alert: w.escapedTabs >= 2 },
+                { label: 'Manual Verifies', value: w.manualVerifies },
+              ];
+              return (
+                <div key={w.id} className={`glass rounded-3xl p-4 sm:p-5 ${w.flagged ? 'border-rose-glow/60' : ''}`}>
+                  <div className="flex items-center justify-between gap-2 border-b border-line/10 pb-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/15 text-sm font-extrabold text-accent">
+                        {w.name?.[0]?.toUpperCase() || 'W'}
+                      </span>
+                      <div className="truncate text-lg font-extrabold tracking-tight text-content">{w.name}</div>
+                    </div>
+                    {w.flagged && <span className="chip shrink-0 border-rose-glow/60 bg-rose-glow/15 text-rose-glow">⚠ Review</span>}
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {metrics.map((m) => (
+                      <div
+                        key={m.label}
+                        className={`rounded-2xl border px-3 py-2.5 ${
+                          m.alert
+                            ? 'border-rose-glow/40 bg-rose-glow/10 text-rose-glow'
+                            : 'border-line/10 bg-white/60 dark:bg-white/[0.04]'
+                        }`}
+                      >
+                        <div className={`text-[11px] font-semibold uppercase tracking-wide ${m.alert ? 'text-rose-glow/90' : 'text-content/60'}`}>
+                          {m.label}
+                        </div>
+                        <div className={`mt-1 text-xl font-extrabold leading-tight tabular-nums ${m.alert ? 'text-rose-glow' : m.accent || 'text-content'}`}>
+                          {m.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="mt-2 grid grid-cols-3 gap-2 text-center text-sm">
-                  <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.itemsAdded}</div>items sold</div>
-                  <div className={`rounded-xl p-2 ${w.rejectRate >= 20 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.rejectRate}%</div>rejected by customers</div>
-                  <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{rupees(w.billed)}</div>billed</div>
-                  <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.voidRequests}</div>void requests</div>
-                  <div className={`rounded-xl p-2 ${w.escapedTabs >= 2 ? 'bg-rose-glow/15 text-rose-glow' : 'bg-tint/[0.06]'}`}><div className="text-lg font-extrabold">{w.escapedTabs}</div>abscond count</div>
-                  <div className="rounded-xl bg-tint/[0.06] p-2"><div className="text-lg font-extrabold">{w.manualVerifies}</div>manual verifies</div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {report.waiters.length === 0 && <div className="text-content/75">No waiters yet.</div>}
           </div>
         </section>
@@ -71,6 +113,14 @@ export default function AuditLog() {
         ))}
         {logs?.length === 0 && <div className="glass rounded-3xl p-10 text-center text-content/75">Nothing logged yet.</div>}
       </div>
+      {nextCursor && (
+        <div className="mt-5 flex flex-col items-center gap-2">
+          <p className="text-xs font-medium text-content/65">Showing {logs?.length || 0} logs</p>
+          <button type="button" className="btn-ghost !w-auto !px-5 !text-sm" disabled={loadingMore} onClick={() => load(nextCursor)}>
+            {loadingMore ? 'Loading…' : 'Load more'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

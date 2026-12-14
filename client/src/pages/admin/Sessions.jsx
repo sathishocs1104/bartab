@@ -205,7 +205,14 @@ export default function Sessions() {
           })}
           {rows?.length === 0 && <div className="text-content/75">No sales match these filters.</div>}
         </div>
-        {nextCursor && <button className="btn-ghost mt-4" disabled={loadingMore} onClick={() => load(nextCursor)}>{loadingMore ? 'Loading…' : 'Load older sales'}</button>}
+        {nextCursor && (
+          <div className="mt-5 flex flex-col items-center gap-2">
+            <p className="text-xs font-medium text-content/65">Showing {rows?.length || 0} sales</p>
+            <button type="button" className="btn-ghost !w-auto !px-5 !text-sm" disabled={loadingMore} onClick={() => load(nextCursor)}>
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </button>
+          </div>
+        )}
       </section>
 
       <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail && `Bill · ${detail.session.layout?.length ? layoutLabel(detail.session.layout) : detail.session.table}`}>

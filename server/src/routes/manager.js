@@ -271,12 +271,12 @@ router.get('/admin/sessions', ...requireManager, asyncHandler(async (req, res) =
   if (q.status) where.status = q.status === 'ACTIVE' ? { in: ['OPEN', 'BILLING'] } : q.status === 'PAID' ? 'CLOSED' : q.status;
   if (q.status === 'PAID') where.paymentMethod = { in: ['CASH', 'UPI', 'CARD', 'CUSTOMER_REPORTED'] };
   if (q.from || q.to) where.createdAt = { ...(q.from && { gte: new Date(`${q.from}T00:00:00+05:30`) }), ...(q.to && { lt: new Date(new Date(`${q.to}T00:00:00+05:30`).getTime() + 86_400_000) }) };
-  const page = await prisma.session.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 101, ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}), include: { table: true, booking: true, items: true, members: true } });
-  const rows = page.slice(0, 100);
+  const page = await prisma.session.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 31, ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}), include: { table: true, booking: true, items: true, members: true } });
+  const rows = page.slice(0, 30);
   const ids = rows.map((s) => s.id);
   const [fast, repeat, reports, names] = await Promise.all([fastConfirmCounts(ids), repeatOwnerCounts(14), reportCounts(ids), tableNames()]);
   res.json({
-    nextCursor: page.length > 100 ? rows.at(-1).id : null,
+    nextCursor: page.length > 30 ? rows.at(-1).id : null,
     sessions: rows.map((s) => ({
       flags: flagsFor(s, { fast, repeat }), reports: reports[s.id] || 0,
       id: s.id, table: s.table.name, tableId: s.tableId, seats: s.booking?.seats ?? [], layout: s.booking ? layoutOf(s.booking, names) : [], partySize: s.booking?.partySize ?? null, sponsorPays: s.booking?.sponsorPays ?? false, customerName: s.booking?.customerName ?? null, customerPhone: s.booking?.customerPhone ?? null,
@@ -491,14 +491,19 @@ router.patch('/admin/tables/:id', ...requireManager, asyncHandler(async (req, re
 }));
 
 router.get('/admin/audit', ...requireManager, asyncHandler(async (req, res) => {
-  const { sessionId } = z.object({ sessionId: z.string().optional() }).parse(req.query);
-  const logs = await prisma.auditLog.findMany({
+  const { sessionId, cursor } = z.object({ sessionId: z.string().optional(), cursor: z.string().min(1).optional() }).parse(req.query);
+  const page = await prisma.auditLog.findMany({
     where: sessionId ? { sessionId } : {},
-    orderBy: { createdAt: 'desc' },
-    take: 300,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 31,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     include: { session: { include: { table: true } } },
   });
-  res.json({ logs: logs.map(({ session, ...l }) => ({ ...l, table: session?.table.name ?? null })) });
+  const logs = page.slice(0, 30);
+  res.json({
+    nextCursor: page.length > 30 ? logs.at(-1).id : null,
+    logs: logs.map(({ session, ...l }) => ({ ...l, table: session?.table.name ?? null })),
+  });
 }));
 
 export default router;
