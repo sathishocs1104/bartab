@@ -523,11 +523,17 @@ export default function SessionsScreen({ navigation, route }) {
         </View>
 
         {nextCursor ? (
-          <GhostButton
-            title={loadingMore ? 'Loading…' : 'Load older sales'}
-            disabled={loadingMore}
-            onPress={() => load(nextCursor)}
-          />
+          <View style={{ alignItems: 'center', gap: 6, paddingVertical: 4 }}>
+            <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12, color: theme.contentMuted }}>
+              Showing {rows?.length || 0} sales
+            </Text>
+            <GhostButton
+              small
+              title={loadingMore ? 'Loading…' : 'Load more'}
+              disabled={loadingMore}
+              onPress={() => load(nextCursor)}
+            />
+          </View>
         ) : null}
       </AppScrollView>
 

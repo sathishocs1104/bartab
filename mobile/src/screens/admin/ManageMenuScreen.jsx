@@ -24,6 +24,7 @@ import {
 import StaffShellHeader from '../../components/StaffShellHeader';
 import MenuWorkbook from '../../components/MenuWorkbook';
 
+const PAGE_SIZE = 30;
 const SIZES = [
   '30 ml',
   '60 ml',
@@ -316,6 +317,11 @@ export default function ManageMenuScreen({ navigation }) {
   const [typeFilter, setTypeFilter] = useState('');
   const [originFilter, setOriginFilter] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setLimit(PAGE_SIZE);
+  }, [q, filter, stock, typeFilter, originFilter]);
 
   const listRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -551,13 +557,16 @@ export default function ManageMenuScreen({ navigation }) {
     </View>
   );
 
+  const visibleGroups = useMemo(() => groups.slice(0, limit), [groups, limit]);
+  const hasMoreGroups = groups.length > limit;
+
   return (
     <AuroraBg>
       <StaffShellHeader navigation={navigation} />
       <FlatList
         ref={listRef}
         key={`menu-cols-${numCols}`}
-        data={groups}
+        data={visibleGroups}
         numColumns={numCols}
         keyExtractor={(item) => item.key}
         keyboardShouldPersistTaps="always"
@@ -574,6 +583,20 @@ export default function ManageMenuScreen({ navigation }) {
           <GlassCard animate={false} style={{ paddingVertical: 20, alignItems: 'center' }}>
             <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>No matching items.</Text>
           </GlassCard>
+        }
+        ListFooterComponent={
+          hasMoreGroups ? (
+            <View style={{ alignItems: 'center', gap: 6, paddingTop: 6, paddingBottom: 8 }}>
+              <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12, color: theme.contentMuted }}>
+                Showing {Math.min(limit, groups.length)} of {groups.length} items
+              </Text>
+              <GhostButton
+                small
+                title={`Load more (${Math.min(PAGE_SIZE, groups.length - limit)} more)`}
+                onPress={() => setLimit((n) => n + PAGE_SIZE)}
+              />
+            </View>
+          ) : null
         }
         renderItem={({ item }) => (
           <MenuGroupCard

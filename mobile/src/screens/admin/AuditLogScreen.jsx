@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, RefreshControl, Text, View } from 'react-native';
 import { staffApi } from '../../lib/api';
 import { displayDate, rupees } from '../../lib/format';
 import { useTheme } from '../../context/ThemeContext';
@@ -35,6 +35,9 @@ export default function AuditLogScreen({ navigation, route }) {
   const r = useResponsive();
   const [sessionId, setSessionId] = useState(route.params?.sessionId || '');
   const [logs, setLogs] = useState(null);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestId = useRef(0);
   const [report, setReport] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [err, setErr] = useState('');
@@ -43,26 +46,48 @@ export default function AuditLogScreen({ navigation, route }) {
     setSessionId(route.params?.sessionId || '');
   }, [route.params?.sessionId]);
 
-  const load = useCallback(async () => {
-    try {
-      const [logsRes, repRes] = await Promise.all([
-        staffApi.get(`/admin/audit${sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''}`),
-        sessionId ? Promise.resolve(null) : staffApi.get('/admin/reports/waiters').catch(() => null),
-      ]);
-      setLogs(logsRes.logs || []);
-      if (repRes) setReport(repRes);
-    } catch (e) {
-      setErr(e.message);
-    }
+  const loadReport = useCallback(() => {
+    if (sessionId) return Promise.resolve();
+    return staffApi
+      .get('/admin/reports/waiters')
+      .then(setReport)
+      .catch(() => {});
   }, [sessionId]);
+
+  const load = useCallback(
+    async (cursor = null) => {
+      if (typeof cursor !== 'string') cursor = null;
+      setLoadingMore(true);
+      const id = ++requestId.current;
+      const qs = new URLSearchParams(Object.entries({ sessionId, cursor }).filter(([, v]) => v)).toString();
+      try {
+        const res = await staffApi.get(`/admin/audit${qs ? `?${qs}` : ''}`);
+        if (id !== requestId.current) return;
+        setLogs((current) =>
+          cursor ? [...(current || []), ...res.logs.filter((l) => !(current || []).some((old) => old.id === l.id))] : res.logs
+        );
+        setNextCursor(res.nextCursor ?? null);
+        setErr('');
+      } catch (e) {
+        if (id === requestId.current) {
+          setErr(e.message);
+          setLogs((cur) => cur ?? []);
+        }
+      } finally {
+        if (id === requestId.current) setLoadingMore(false);
+      }
+    },
+    [sessionId]
+  );
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadReport();
+  }, [load, loadReport]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), loadReport()]);
     setRefreshing(false);
   };
 
@@ -91,22 +116,26 @@ export default function AuditLogScreen({ navigation, route }) {
                   <Text style={{ fontFamily: FONTS.sansBold, fontSize: 16, color: theme.content }}>{w.name}</Text>
                   {w.flagged ? <Chip label="Review" icon="warning-outline" tone="rose" /> : null}
                 </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {[
-                    [String(w.itemsAdded), 'items sold', null],
-                    [`${w.rejectRate}%`, 'rejected by customers', w.rejectRate >= 20 ? 'rose' : null],
-                    [rupees(w.billed), 'billed', null],
-                    [String(w.voidRequests), 'void requests', null],
-                    [String(w.escapedTabs), 'abscond count', w.escapedTabs >= 2 ? 'rose' : null],
-                    [String(w.manualVerifies), 'manual verifies', null],
+                    [String(w.itemsAdded), 'Items Sold', null],
+                    [rupees(w.billed), 'Total Billed', 'accent'],
+                    [`${w.rejectRate}%`, 'Customer Rejects', w.rejectRate >= 20 ? 'rose' : null],
+                    [String(w.voidRequests), 'Void Requests', null],
+                    [String(w.escapedTabs), 'Abscond Tabs', w.escapedTabs >= 2 ? 'rose' : null],
+                    [String(w.manualVerifies), 'Manual Verifies', null],
                   ].map(([val, lbl, tone]) => (
                     <View
                       key={lbl}
                       style={{
-                        width: '31%',
+                        width: '31.5%',
                         borderRadius: 12,
                         backgroundColor:
-                          tone === 'rose' ? theme.roseBg : tone === 'amber' ? theme.amberBg : theme.surfaceSoft,
+                          tone === 'rose'
+                            ? theme.roseBg
+                            : tone === 'accent'
+                              ? theme.accentBg
+                              : theme.surfaceSoft,
                         padding: 8,
                         alignItems: 'center',
                       }}
@@ -115,7 +144,8 @@ export default function AuditLogScreen({ navigation, route }) {
                         style={{
                           fontFamily: FONTS.displayBold,
                           fontSize: 15,
-                          color: tone === 'rose' ? theme.rose : tone === 'amber' ? theme.amber : theme.content,
+                          color:
+                            tone === 'rose' ? theme.rose : tone === 'accent' ? theme.accent : theme.content,
                         }}
                       >
                         {val}
@@ -124,7 +154,8 @@ export default function AuditLogScreen({ navigation, route }) {
                         style={{
                           fontFamily: FONTS.sans,
                           fontSize: 11,
-                          color: tone === 'rose' ? theme.rose : tone === 'amber' ? theme.amber : theme.contentMuted,
+                          color:
+                            tone === 'rose' ? theme.rose : tone === 'accent' ? theme.accent : theme.contentMuted,
                           textAlign: 'center',
                         }}
                       >
@@ -136,6 +167,13 @@ export default function AuditLogScreen({ navigation, route }) {
               </GlassCard>
             ))}
           </View>
+        ) : null}
+
+        {logs === null ? (
+          <GlassCard style={{ paddingVertical: 24, alignItems: 'center', gap: 8 }}>
+            <ActivityIndicator size="small" color={theme.accent} />
+            <Text style={{ fontFamily: FONTS.sans, fontSize: 13.5, color: theme.contentMuted }}>Loading audit log…</Text>
+          </GlassCard>
         ) : null}
 
         {logs?.map((l) => (
@@ -158,6 +196,20 @@ export default function AuditLogScreen({ navigation, route }) {
           <GlassCard style={{ paddingVertical: 28, alignItems: 'center' }}>
             <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>Nothing logged yet.</Text>
           </GlassCard>
+        ) : null}
+
+        {nextCursor ? (
+          <View style={{ alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+            <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12, color: theme.contentMuted }}>
+              Showing {logs?.length || 0} logs
+            </Text>
+            <GhostButton
+              small
+              title={loadingMore ? 'Loading…' : 'Load more'}
+              disabled={loadingMore}
+              onPress={() => load(nextCursor)}
+            />
+          </View>
         ) : null}
       </AppScrollView>
       <ErrorToast message={err} onDone={() => setErr('')} />

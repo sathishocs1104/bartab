@@ -21,6 +21,7 @@ export default function MenuProductCard({
   const isDark = theme.isDark;
   const total = product.variants.reduce((sum, variant) => sum + (quantities[variant.id] || 0), 0);
   const hasSelection = total > 0;
+  const offers = [...new Set(product.variants.map((v) => v.offer?.label).filter(Boolean))];
 
   const cardBg = isDark ? ['#211D30', '#171421'] : ['#FFFFFF', '#FCFAFF'];
   const cardBorder = hasSelection ? (isDark ? '#A57AFF' : '#9460FF') : isDark ? '#413450' : '#E2DAF9';
@@ -75,10 +76,26 @@ export default function MenuProductCard({
           </LinearGradient>
 
           <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-              <Text style={{ fontFamily: FONTS.displayExtra, fontSize: compact ? 16 : 17.5, color: titleColor }}>
-                {product.name}
-              </Text>
+            <Text style={{ fontFamily: FONTS.displayExtra, fontSize: compact ? 16 : 17.5, color: titleColor }}>
+              {product.name}
+            </Text>
+            <Text numberOfLines={1} style={{ marginTop: 2, fontFamily: FONTS.sansMedium, fontSize: compact ? 12 : 13, color: mutedColor }}>
+              {showCategoryBadge ? `${product.category} · ${product.type}` : product.category}
+            </Text>
+          </View>
+
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              {hasSelection ? (
+                <LinearGradient
+                  colors={['#9D48FF', '#467CFF']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}
+                >
+                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11, color: '#FFFFFF' }}>{total} added</Text>
+                </LinearGradient>
+              ) : null}
               {['LOCAL', 'IMPORTED'].includes(product.origin) ? (
                 <View
                   style={{
@@ -114,21 +131,12 @@ export default function MenuProductCard({
                 </View>
               ) : null}
             </View>
-            <Text numberOfLines={1} style={{ marginTop: 2, fontFamily: FONTS.sansMedium, fontSize: compact ? 12 : 13, color: mutedColor }}>
-              {showCategoryBadge ? `${product.category} · ${product.type}` : product.category}
-            </Text>
+            {offers.map((label) => (
+              <View key={label} style={{ borderRadius: 6, backgroundColor: offerBg, paddingHorizontal: 7, paddingVertical: 2.5 }}>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 10.5, color: offerFg }}>{label}</Text>
+              </View>
+            ))}
           </View>
-
-          {hasSelection ? (
-            <LinearGradient
-              colors={['#9D48FF', '#467CFF']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{ borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}
-            >
-              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11, color: '#FFFFFF' }}>{total} added</Text>
-            </LinearGradient>
-          ) : null}
         </View>
 
         {product.description && product.description !== product.category ? (
@@ -252,14 +260,6 @@ export default function MenuProductCard({
                   </Pressable>
                 </View>
               </View>
-
-              {variant.offer ? (
-                <View style={{ alignSelf: 'flex-start', borderRadius: 6, backgroundColor: offerBg, paddingHorizontal: 7, paddingVertical: 3 }}>
-                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11, color: offerFg }}>
-                    {variant.offer.label}
-                  </Text>
-                </View>
-              ) : null}
             </View>
           );
         })}

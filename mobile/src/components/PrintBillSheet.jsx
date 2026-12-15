@@ -24,6 +24,45 @@ const fmtTime = (d) =>
 const esc = (s = '') =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+function buildReceiptDisplay(bill) {
+  const rawLines = bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap((r) => r.lines) : bill.lines) || [];
+  let bogoFreeValue = 0;
+  const displayLines = rawLines.flatMap((line) => {
+    const isBogo = line.offer?.kind === 'BOGO' && line.price > 0 && (line.discount || 0) > 0;
+    const freeQty = isBogo ? Math.min(line.qty, Math.floor(line.discount / line.price)) : 0;
+    if (freeQty <= 0) {
+      return [
+        {
+          label: `${line.name}${line.offer?.kind !== 'BOGO' && line.offer?.label ? ` (${line.offer.label})` : ''}`,
+          qty: line.qty,
+          price: line.price,
+          amount: line.amount,
+        },
+      ];
+    }
+    const freeAmount = freeQty * line.price;
+    bogoFreeValue += freeAmount;
+    const paidQty = line.qty - freeQty;
+    const rows = [];
+    if (paidQty > 0) {
+      rows.push({ label: line.name, qty: paidQty, price: line.price, amount: line.amount - (line.discount - freeAmount) });
+    }
+    rows.push({
+      label: `${line.name} (${line.offer.label || 'BUY X GET Y'})`,
+      qty: freeQty,
+      price: 0,
+      amount: 0,
+    });
+    return rows;
+  });
+  return {
+    displayLines,
+    displayQty: displayLines.reduce((sum, l) => sum + l.qty, 0),
+    displaySubtotal: Math.max(0, (bill.subtotal ?? bill.total) - bogoFreeValue),
+    remainingOfferDiscount: Math.max(0, (bill.offerDiscount || 0) - bogoFreeValue),
+  };
+}
+
 function buildReceiptHtml(bill, formatKey) {
   const fmt = FORMATS.find((f) => f.value === formatKey) || FORMATS[0];
   const s = bill.session;
@@ -31,7 +70,7 @@ function buildReceiptHtml(bill, formatKey) {
   const paid = s.paymentMethod && s.paymentMethod !== 'ESCAPED';
   const dineIn = s.layout?.map((t) => t.name || t.table).join(', ') || s.table;
   const roundNos = (bill.rounds || []).map((r) => r.n).filter(Boolean).join(', ') || '—';
-  const lines = bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap((r) => r.lines) : bill.lines);
+  const { displayLines, displayQty, displaySubtotal, remainingOfferDiscount } = buildReceiptDisplay(bill);
   const statusLine = paid
     ? `Paid via ${s.paymentMethod.replaceAll('_', ' ')}`
     : s.paymentMethod === 'ESCAPED'
@@ -76,17 +115,17 @@ function buildReceiptHtml(bill, formatKey) {
       <table>
         <thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>
         <tbody>
-          ${lines
+          ${displayLines
             .map(
               (line) =>
-                `<tr><td>${esc(line.name)}</td><td>${line.qty}</td><td>${(line.price / 100).toFixed(2)}</td><td>${(line.amount / 100).toFixed(2)}</td></tr>`
+                `<tr><td>${esc(line.label)}</td><td>${line.qty}</td><td>${(line.price / 100).toFixed(2)}</td><td>${(line.amount / 100).toFixed(2)}</td></tr>`
             )
             .join('')}
         </tbody>
       </table>
       <div class="rule"></div>
-      <div class="row"><span>Total Qty: ${bill.itemCount}</span><span>Sub Total <b>${((bill.subtotal ?? bill.total) / 100).toFixed(2)}</b></span></div>
-      ${bill.offerDiscount > 0 ? `<div class="row"><span>Offer Discount</span><span>-${(bill.offerDiscount / 100).toFixed(2)}</span></div>` : ''}
+      <div class="row"><span>Total Qty: ${displayQty}</span><span>Sub Total <b>${(displaySubtotal / 100).toFixed(2)}</b></span></div>
+      ${remainingOfferDiscount > 0 ? `<div class="row"><span>Offer Discount</span><span>-${(remainingOfferDiscount / 100).toFixed(2)}</span></div>` : ''}
       ${bill.discountPercent > 0 ? `<div class="row"><span>Discount</span><span>${bill.discountPercent}% (${(bill.discountAmount / 100).toFixed(2)})</span></div>` : ''}
       ${bill.gstRate > 0 ? `<div class="row"><span>CGST ${bill.gstRate / 2}%</span><span>${(bill.cgst / 100).toFixed(2)}</span></div><div class="row"><span>SGST ${bill.gstRate / 2}%</span><span>${(bill.sgst / 100).toFixed(2)}</span></div>` : ''}
       ${bill.vatRate > 0 ? `<div class="row"><span>VAT ${bill.vatRate}%</span><span>${(bill.vat / 100).toFixed(2)}</span></div>` : ''}
@@ -120,6 +159,8 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
   const { theme } = useTheme();
   const [bill, setBill] = useState(null);
   const [err, setErr] = useState('');
+  const [wifiMsg, setWifiMsg] = useState('');
+  const [wifiBusy, setWifiBusy] = useState(false);
   const [format, setFormat] = useState('80');
   const [busy, setBusy] = useState(false);
 
@@ -127,11 +168,26 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
     if (!open || !sessionId) return;
     setBill(null);
     setErr('');
+    setWifiMsg('');
     staffApi
       .get(`/staff/sessions/${sessionId}/bill`)
       .then(setBill)
       .catch((e) => setErr(e.message));
   }, [open, sessionId]);
+
+  const handleWifiPrint = async () => {
+    if (!bill || wifiBusy) return;
+    setWifiBusy(true);
+    setErr('');
+    setWifiMsg('');
+    try {
+      await staffApi.post(`/staff/sessions/${sessionId}/print`, { width: format === '58' ? 58 : 80 });
+      setWifiMsg('✓ Sent to WiFi printer');
+    } catch (e) {
+      setErr(e.message);
+    }
+    setWifiBusy(false);
+  };
 
   const handlePrint = async () => {
     if (!bill) return;
@@ -158,7 +214,7 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
     setBusy(false);
   };
 
-  const lines = bill ? bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap((r) => r.lines) : bill.lines) : [];
+  const preview = bill ? buildReceiptDisplay(bill) : { displayLines: [], displaySubtotal: 0, remainingOfferDiscount: 0 };
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
@@ -170,6 +226,11 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
         ) : null}
         {err ? (
           <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.rose }}>{err}</Text>
+        ) : null}
+        {wifiMsg ? (
+          <View style={{ borderRadius: 12, backgroundColor: theme.mintBg, padding: 10 }}>
+            <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 13, color: theme.mint }}>{wifiMsg}</Text>
+          </View>
         ) : null}
 
         <SelectSheet
@@ -191,10 +252,10 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
                 Bill #{bill.billNo} · Dine In: {bill.session.layout?.map((t) => t.name || t.table).join(', ') || bill.session.table}
               </Text>
               <View style={{ borderTopWidth: 1, borderColor: '#0F172A', marginVertical: 4 }} />
-              {lines.map((line, i) => (
-                <View key={`${line.name}-${i}`} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
+              {preview.displayLines.map((line, i) => (
+                <View key={`${line.label}-${i}`} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
                   <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: '#1E293B', flex: 1 }}>
-                    {line.qty} × {line.name}
+                    {line.qty} × {line.label}
                   </Text>
                   <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: '#0F172A' }}>
                     {rupees(line.amount)}
@@ -205,13 +266,13 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: '#334155' }}>Sub Total</Text>
                 <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: '#0F172A' }}>
-                  {rupees(bill.subtotal ?? bill.total)}
+                  {rupees(preview.displaySubtotal)}
                 </Text>
               </View>
-              {bill.offerDiscount > 0 ? (
+              {preview.remainingOfferDiscount > 0 ? (
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: '#047857' }}>Offer Discount</Text>
-                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: '#047857' }}>-{rupees(bill.offerDiscount)}</Text>
+                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: '#047857' }}>-{rupees(preview.remainingOfferDiscount)}</Text>
                 </View>
               ) : null}
               {bill.discountPercent > 0 ? (
@@ -250,9 +311,19 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
           </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PrimaryButton style={{ flex: 1 }} title="Print" icon="print-outline" disabled={!bill || busy} onPress={handlePrint} />
-          <GhostButton style={{ flex: 1 }} title="Share PDF" icon="share-outline" disabled={!bill || busy} onPress={handleSharePdf} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {bill?.printerConfigured ? (
+            <PrimaryButton
+              style={{ flex: 1, minWidth: 130 }}
+              title={wifiBusy ? 'Sending…' : 'WiFi Print'}
+              icon="wifi-outline"
+              disabled={!bill || busy || wifiBusy}
+              loading={wifiBusy}
+              onPress={handleWifiPrint}
+            />
+          ) : null}
+          <PrimaryButton style={{ flex: 1, minWidth: 110 }} title="Print" icon="print-outline" disabled={!bill || busy || wifiBusy} onPress={handlePrint} />
+          <GhostButton style={{ flex: 1, minWidth: 110 }} title="Share PDF" icon="share-outline" disabled={!bill || busy || wifiBusy} onPress={handleSharePdf} />
         </View>
       </View>
     </Sheet>
