@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import QRCode from 'react-native-qrcode-svg';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { staffApi } from '../lib/api';
+import {
+  buildEscPosReceipt,
+  canDirectWifiPrint,
+  getSavedPrinters,
+  removeWifiPrinter,
+  saveWifiPrinter,
+  sendDirectWifiPrint,
+} from '../lib/escPos';
 import { rupees } from '../lib/format';
+import { useStaff } from '../context/StaffContext';
 import { useTheme } from '../context/ThemeContext';
 import { FONTS } from '../theme/tokens';
-import { GhostButton, PrimaryButton, SelectSheet, Sheet } from './ui';
+import { AppInput, GhostButton, PrimaryButton, SelectSheet, Sheet } from './ui';
 import BillCharges from './BillCharges';
 
 const FORMATS = [
@@ -157,32 +167,103 @@ export function UpiQr({ uri, size = 200 }) {
 
 export default function PrintBillSheet({ sessionId, open, onClose, title = 'Print bill', note }) {
   const { theme } = useTheme();
+  const { site } = useStaff();
   const [bill, setBill] = useState(null);
   const [err, setErr] = useState('');
   const [wifiMsg, setWifiMsg] = useState('');
   const [wifiBusy, setWifiBusy] = useState(false);
   const [format, setFormat] = useState('80');
   const [busy, setBusy] = useState(false);
+  const [printers, setPrinters] = useState([]);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [addingPrinter, setAddingPrinter] = useState(false);
+  const [newIp, setNewIp] = useState('');
+  const [newPort, setNewPort] = useState('9100');
 
   useEffect(() => {
     if (!open || !sessionId) return;
     setBill(null);
     setErr('');
     setWifiMsg('');
+    setAddingPrinter(false);
+
+    (async () => {
+      let saved = await getSavedPrinters();
+      if (!saved.length) {
+        const settings = await staffApi.get('/admin/billing-settings').catch(() => null);
+        if (settings?.printerIp) {
+          saved = await saveWifiPrinter({
+            ip: settings.printerIp,
+            port: settings.printerPort || 9100,
+            width: settings.printerWidth || 80,
+          });
+        }
+      }
+      setPrinters(saved);
+      setSelectedIdx(0);
+    })();
+
     staffApi
       .get(`/staff/sessions/${sessionId}/bill`)
-      .then(setBill)
+      .then((res) => {
+        setBill(res);
+        if (res?.printerWidth === 58 || res?.printerWidth === 80) {
+          setFormat(String(res.printerWidth));
+        }
+      })
       .catch((e) => setErr(e.message));
   }, [open, sessionId]);
 
+  const activePrinter = printers[selectedIdx] || printers[0] || null;
+
   const handleWifiPrint = async () => {
     if (!bill || wifiBusy) return;
+    const width = format === '58' ? 58 : 80;
+    if (canDirectWifiPrint() && !activePrinter) {
+      setAddingPrinter(true);
+      return;
+    }
     setWifiBusy(true);
     setErr('');
     setWifiMsg('');
     try {
-      await staffApi.post(`/staff/sessions/${sessionId}/print`, { width: format === '58' ? 58 : 80 });
-      setWifiMsg('✓ Sent to WiFi printer');
+      if (canDirectWifiPrint() && activePrinter) {
+        await sendDirectWifiPrint(activePrinter.ip, activePrinter.port, buildEscPosReceipt(bill, width, site?.name));
+        setWifiMsg(`✓ Printed to ${activePrinter.ip}:${activePrinter.port} (${width}mm)`);
+      } else {
+        await staffApi.post(`/staff/sessions/${sessionId}/print`, { width });
+        setWifiMsg('✓ Sent to WiFi printer');
+      }
+    } catch (e) {
+      setErr(e.message);
+    }
+    setWifiBusy(false);
+  };
+
+  const handleSaveAndPrint = async () => {
+    const ip = newIp.trim();
+    const port = Number(newPort) || 9100;
+    if (!/^(\d{1,3}\.){3}\d{1,3}$|^[a-zA-Z0-9.-]+$/.test(ip)) {
+      setErr('Enter a valid printer IP (e.g. 192.168.1.204).');
+      return;
+    }
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      setErr('Port must be between 1 and 65535.');
+      return;
+    }
+    const width = format === '58' ? 58 : 80;
+    const next = await saveWifiPrinter({ ip, port, width });
+    setPrinters(next);
+    setSelectedIdx(0);
+    setAddingPrinter(false);
+    setNewIp('');
+    if (!bill) return;
+    setWifiBusy(true);
+    setErr('');
+    setWifiMsg('');
+    try {
+      await sendDirectWifiPrint(ip, port, buildEscPosReceipt(bill, width, site?.name));
+      setWifiMsg(`✓ Printed to ${ip}:${port} (${width}mm)`);
     } catch (e) {
       setErr(e.message);
     }
@@ -311,19 +392,137 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
           </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {bill?.printerConfigured ? (
+        {canDirectWifiPrint() || bill?.printerConfigured ? (
+          <View
+            style={{
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: theme.line,
+              backgroundColor: theme.surfaceSoft,
+              padding: 10,
+              gap: 8,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                <Ionicons name="wifi-outline" size={16} color={theme.accent} />
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: theme.content }}>
+                  WiFi Thermal Printer
+                </Text>
+              </View>
+              <Pressable
+                unstable_pressDelay={0}
+                onPress={() => setAddingPrinter((v) => !v)}
+                style={{ paddingHorizontal: 8, paddingVertical: 3 }}
+              >
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.accent }}>
+                  {addingPrinter ? 'Cancel' : '+ Add IP'}
+                </Text>
+              </Pressable>
+            </View>
+
+            {printers.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {printers.map((p, idx) => {
+                  const selected = idx === selectedIdx;
+                  return (
+                    <Pressable
+                      key={`${p.ip}:${p.port}`}
+                      unstable_pressDelay={0}
+                      onPress={() => setSelectedIdx(idx)}
+                      onLongPress={async () => {
+                        const next = await removeWifiPrinter(p.ip, p.port);
+                        setPrinters(next);
+                        setSelectedIdx(0);
+                      }}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: selected ? theme.accentSolid : theme.line,
+                        backgroundColor: selected ? theme.accentBg : theme.inputBg,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                      }}
+                    >
+                      <Ionicons name={selected ? 'checkmark-circle' : 'print-outline'} size={14} color={selected ? theme.accent : theme.contentMuted} />
+                      <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: selected ? theme.accent : theme.content }}>
+                        {p.ip}:{p.port}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : !addingPrinter ? (
+              <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: theme.contentMuted }}>
+                Tap + Add IP (e.g. 192.168.1.204:9100) to print directly from your phone over WiFi.
+              </Text>
+            ) : null}
+
+            {addingPrinter ? (
+              <View style={{ gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <AppInput
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    placeholder="Printer IP (e.g. 192.168.1.204)"
+                    value={newIp}
+                    onChangeText={setNewIp}
+                    style={{ flex: 2, minHeight: 38, paddingVertical: 6, borderRadius: 10, fontSize: 13.5 }}
+                  />
+                  <AppInput
+                    keyboardType="number-pad"
+                    placeholder="9100"
+                    value={newPort}
+                    onChangeText={(v) => setNewPort(v.replace(/\D/g, ''))}
+                    style={{ flex: 1, minHeight: 38, paddingVertical: 6, borderRadius: 10, fontSize: 13.5 }}
+                  />
+                </View>
+                <PrimaryButton
+                  small
+                  title={wifiBusy ? 'Printing…' : 'Save & WiFi Print'}
+                  disabled={!newIp.trim() || wifiBusy}
+                  loading={wifiBusy}
+                  onPress={handleSaveAndPrint}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {canDirectWifiPrint() || bill?.printerConfigured ? (
             <PrimaryButton
-              style={{ flex: 1, minWidth: 130 }}
-              title={wifiBusy ? 'Sending…' : 'WiFi Print'}
+              small
+              numberOfLines={1}
+              style={{ flex: 1.2, paddingHorizontal: 10 }}
+              title={wifiBusy ? 'Printing…' : activePrinter ? 'Print' : 'Setup WiFi'}
               icon="wifi-outline"
               disabled={!bill || busy || wifiBusy}
               loading={wifiBusy}
               onPress={handleWifiPrint}
             />
           ) : null}
-          <PrimaryButton style={{ flex: 1, minWidth: 110 }} title="Print" icon="print-outline" disabled={!bill || busy || wifiBusy} onPress={handlePrint} />
-          <GhostButton style={{ flex: 1, minWidth: 110 }} title="Share PDF" icon="share-outline" disabled={!bill || busy || wifiBusy} onPress={handleSharePdf} />
+          <GhostButton
+            small
+            numberOfLines={1}
+            style={{ flex: 1, paddingHorizontal: 10 }}
+            title="System"
+            icon="print-outline"
+            disabled={!bill || busy || wifiBusy}
+            onPress={handlePrint}
+          />
+          <GhostButton
+            small
+            numberOfLines={1}
+            style={{ flex: 1, paddingHorizontal: 10 }}
+            title="Share PDF"
+            icon="share-outline"
+            disabled={!bill || busy || wifiBusy}
+            onPress={handleSharePdf}
+          />
         </View>
       </View>
     </Sheet>

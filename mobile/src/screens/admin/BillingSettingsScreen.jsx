@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { staffApi } from '../../lib/api';
+import { buildEscPosTestPage, canDirectWifiPrint, saveWifiPrinter, sendDirectWifiPrint } from '../../lib/escPos';
+import { useStaff } from '../../context/StaffContext';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
 import { useResponsive } from '../../lib/responsive';
@@ -9,6 +11,7 @@ import StaffShellHeader from '../../components/StaffShellHeader';
 
 export default function BillingSettingsScreen({ navigation }) {
   const { theme } = useTheme();
+  const { site } = useStaff();
   const r = useResponsive();
   const [form, setForm] = useState(null);
   const [message, setMessage] = useState('');
@@ -57,6 +60,13 @@ export default function BillingSettingsScreen({ navigation }) {
         printerWidth: Number(form?.printerWidth) === 58 ? 58 : 80,
       });
       setForm(saved);
+      if (printerIpTrimmed) {
+        await saveWifiPrinter({
+          ip: printerIpTrimmed,
+          port: printerPortNum,
+          width: Number(saved?.printerWidth ?? form?.printerWidth) === 58 ? 58 : 80,
+        });
+      }
       setMessage('Saved. Applies to new bills, payment UPI QR codes, and WiFi printing from now on.');
     } catch (e) {
       setErr(e.message);
@@ -69,13 +79,20 @@ export default function BillingSettingsScreen({ navigation }) {
     setTestingPrint(true);
     setMessage('');
     setErr('');
+    const width = Number(form?.printerWidth) === 58 ? 58 : 80;
     try {
-      const res = await staffApi.post('/admin/billing-settings/test-print', {
-        printerIp: printerIpTrimmed,
-        printerPort: printerPortNum,
-        printerWidth: Number(form?.printerWidth) === 58 ? 58 : 80,
-      });
-      setMessage(`✓ Test print sent to ${res.ip}:${res.port} (${res.width}mm).`);
+      if (canDirectWifiPrint()) {
+        await sendDirectWifiPrint(printerIpTrimmed, printerPortNum, buildEscPosTestPage(width, site?.name));
+        await saveWifiPrinter({ ip: printerIpTrimmed, port: printerPortNum, width });
+        setMessage(`✓ Test print sent directly to ${printerIpTrimmed}:${printerPortNum} (${width}mm).`);
+      } else {
+        const res = await staffApi.post('/admin/billing-settings/test-print', {
+          printerIp: printerIpTrimmed,
+          printerPort: printerPortNum,
+          printerWidth: width,
+        });
+        setMessage(`✓ Test print sent to ${res.ip}:${res.port} (${res.width}mm).`);
+      }
     } catch (e) {
       setErr(e.message);
     }

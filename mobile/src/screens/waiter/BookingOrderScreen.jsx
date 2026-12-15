@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import QRCode from 'react-native-qrcode-svg';
-import Svg, { Line, Path } from 'react-native-svg';
+import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { getApiOrigin, staffApi } from '../../lib/api';
 import { iconFor, layoutLabel, rupees, subCategoryEmoji, timeOf } from '../../lib/format';
 import { voidReasonsFor } from '../../lib/voidReasons';
@@ -241,36 +241,12 @@ const MENU_TABS = [
   ['tobacco', 'Tobacco', 'TOBACCO'],
 ];
 
-function MenuTypeSvg({ type, size = 18, color = 'currentColor' }) {
+function MenuTypeSvg({ type, size = 18 }) {
+  const emoji = type === 'BEVERAGES' ? '🥤' : type === 'FOOD' ? '🍗' : type === 'TOBACCO' ? '🚬' : '🍺';
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
-      {type === 'BEVERAGES' ? (
-        <>
-          <Path d="M6 8h12l-1.5 13h-9L6 8Z" />
-          <Path d="M5 8h14" />
-          <Path d="m14 8 2-5h3" />
-        </>
-      ) : type === 'FOOD' ? (
-        <>
-          <Path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
-          <Path d="M7 2v20" />
-          <Path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
-        </>
-      ) : type === 'TOBACCO' ? (
-        <>
-          <Path d="M18 12H2v4h16" />
-          <Path d="M22 12v4" />
-          <Path d="M18 8c0-2.5-2-2.5-2-5" />
-          <Path d="M22 8c0-2.5-2-2.5-2-5" />
-        </>
-      ) : (
-        <>
-          <Path d="M8 22h8" />
-          <Path d="M12 11v11" />
-          <Path d="M19 3l-7 8-7-8Z" />
-        </>
-      )}
-    </Svg>
+    <Text style={{ fontSize: size, lineHeight: Math.round(size * 1.2) }}>
+      {emoji}
+    </Text>
   );
 }
 
@@ -444,6 +420,7 @@ export default function BookingOrderScreen({ navigation, route }) {
   const floatingBarAnim = useRef(new Animated.Value(0)).current;
   const [view, setView] = useState('bar'); // bar | beverages | food | tobacco | order
   const [menuType, setMenuType] = useState('BAR');
+  const [catSheetOpen, setCatSheetOpen] = useState(false);
   const quantityInFlight = useRef(new Set());
   const [pendingVariants, setPendingVariants] = useState({});
 
@@ -1343,16 +1320,156 @@ export default function BookingOrderScreen({ navigation, route }) {
         >
         <PanelMotionView motionKey={view} order={['bar', 'beverages', 'food', 'tobacco', 'order']}>
         {view !== 'order' ? (
-          <View style={{ gap: 7 }}>
+          <View style={{ gap: 8 }}>
+            <View
+              onLayout={(e) => {
+                searchRowBottomOffsetRef.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+                syncFloatingOrderBar(scrollYRef.current);
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
+              <Pressable
+                unstable_pressDelay={0}
+                onPress={() => setSearchOpen(true)}
+                accessibilityLabel="Search all menu items"
+                style={({ pressed }) => ({
+                  flex: 1,
+                  minWidth: 0,
+                  height: r.isTablet ? 48 : 42,
+                  borderRadius: 16,
+                  borderWidth: 1.5,
+                  borderColor: theme.isDark ? 'rgba(167,139,250,0.35)' : '#C4B5FD',
+                  backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
+                  paddingLeft: 7,
+                  paddingRight: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  elevation: 2,
+                  shadowColor: '#6D28D9',
+                  shadowOpacity: 0.08,
+                  shadowRadius: 8,
+                  shadowOffset: { width: 0, height: 3 },
+                  opacity: pressed ? 0.88 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: r.isTablet ? 32 : 28,
+                    height: r.isTablet ? 32 : 28,
+                    borderRadius: 11,
+                    backgroundColor: theme.isDark ? 'rgba(167,139,250,0.2)' : 'rgba(139,92,246,0.1)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="search-outline" size={r.isTablet ? 17 : 15} color={theme.isDark ? '#C4B5FD' : '#6D28D9'} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={{ flex: 1, fontFamily: FONTS.sansMedium, fontSize: r.isTablet ? 15 : 13.5, color: theme.placeholder }}
+                >
+                  Search Beer, Whisky, Food…
+                </Text>
+              </Pressable>
+
+              {!r.isTablet ? (
+                <Pressable
+                  unstable_pressDelay={0}
+                  onPress={openOrderTab}
+                  accessibilityLabel={`View order (${draftCount} items)`}
+                  style={({ pressed }) => ({
+                    height: 42,
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingHorizontal: 13,
+                    borderWidth: draftCount > 0 ? 0 : 1,
+                    borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : '#DDD6F5',
+                    backgroundColor: draftCount > 0 ? 'transparent' : theme.isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                    elevation: draftCount > 0 ? 4 : 0,
+                    shadowColor: '#15803D',
+                    shadowOpacity: draftCount > 0 ? 0.28 : 0,
+                    shadowRadius: 8,
+                    shadowOffset: { width: 0, height: 3 },
+                    transform: [{ scale: pressed ? 0.96 : 1 }],
+                  })}
+                >
+                  {draftCount > 0 ? (
+                    <LinearGradient
+                      colors={['#16A34A', '#15803D']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                    />
+                  ) : null}
+                  <Ionicons name="cart-outline" size={16} color={draftCount > 0 ? '#FFFFFF' : theme.isDark ? theme.content : '#25213A'} />
+                  <Text style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: draftCount > 0 ? '#FFFFFF' : theme.isDark ? theme.content : '#25213A' }}>
+                    {draftCount}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  unstable_pressDelay={0}
+                  onPress={openOrderTab}
+                  style={({ pressed }) => ({
+                    height: 48,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingHorizontal: 16,
+                    elevation: 4,
+                    shadowColor: '#15803D',
+                    shadowOpacity: 0.24,
+                    shadowRadius: 8,
+                    shadowOffset: { width: 0, height: 4 },
+                    transform: [{ scale: pressed ? 0.98 : 1 }],
+                  })}
+                >
+                  <LinearGradient
+                    colors={['#16A34A', '#15803D']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                  />
+                  <Ionicons name="cart-outline" size={17} color="#FFFFFF" />
+                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 15, color: '#FFFFFF' }}>
+                    {draftCount > 0 ? `Place Order · ${rupees(draftTotal)}` : 'Place Order'}
+                  </Text>
+                  <View
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 999,
+                      backgroundColor: '#FFFFFF',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 12, color: '#15803D' }}>{draftCount}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward-outline" size={15} color="#FFFFFF" />
+                </Pressable>
+              )}
+            </View>
+
             {(() => {
-              const renderCategoryButton = (c) => {
+              const renderCategoryButton = (c, fromSheet = false) => {
                 const active = c === activeCat;
                 const textColor = active ? '#FFFFFF' : theme.isDark ? theme.content : '#25213A';
                 return (
                   <Pressable
                     key={c}
                     unstable_pressDelay={0}
-                    onPress={() => setCat(c)}
+                    onPress={() => {
+                      setCat(c);
+                      if (fromSheet) setCatSheetOpen(false);
+                    }}
                     style={({ pressed }) => ({
                       borderRadius: 999,
                       overflow: 'hidden',
@@ -1382,20 +1499,20 @@ export default function BookingOrderScreen({ navigation, route }) {
                         end={{ x: 1, y: 1 }}
                         style={{
                           paddingLeft: 10,
-                          paddingRight: 7,
-                          paddingVertical: 3.5,
-                          minHeight: 30,
+                          paddingRight: 8,
+                          paddingVertical: 5,
+                          minHeight: 34,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 6,
                         }}
                       >
-                        <Text style={{ fontSize: 13.5, lineHeight: 16, color: '#FFFFFF' }}>{subCategoryEmoji(c, menuType)}</Text>
-                        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: '#FFFFFF' }}>{c}</Text>
+                        <Text style={{ fontSize: 14, lineHeight: 17, color: '#FFFFFF' }}>{subCategoryEmoji(c, menuType)}</Text>
+                        <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 12.5, color: '#FFFFFF', flexShrink: 1 }}>{c}</Text>
                         <View
                           style={{
-                            width: 16,
-                            height: 16,
+                            width: 17,
+                            height: 17,
                             borderRadius: 999,
                             backgroundColor: '#FFFFFF',
                             alignItems: 'center',
@@ -1410,240 +1527,144 @@ export default function BookingOrderScreen({ navigation, route }) {
                     ) : (
                       <View
                         style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 3.5,
-                          minHeight: 30,
+                          paddingHorizontal: 11,
+                          paddingVertical: 5,
+                          minHeight: 34,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 5,
+                          gap: 6,
                         }}
                       >
-                        <Text style={{ fontSize: 13.5, lineHeight: 16, color: textColor }}>{subCategoryEmoji(c, menuType)}</Text>
-                        <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12, color: textColor }}>{c}</Text>
+                        <Text style={{ fontSize: 14, lineHeight: 17, color: textColor }}>{subCategoryEmoji(c, menuType)}</Text>
+                        <Text numberOfLines={1} style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: textColor, flexShrink: 1 }}>{c}</Text>
                       </View>
                     )}
                   </Pressable>
                 );
               };
 
-              const localCats = barCategoryGroups[0] || [];
-              const importedCats = barCategoryGroups[1] || [];
-              const displayedCats =
-                menuType === 'BAR'
-                  ? barOriginFilter === 'LOCAL' && localCats.length
-                    ? localCats
-                    : barOriginFilter === 'IMPORTED' && importedCats.length
-                      ? importedCats
-                      : [...localCats, ...importedCats]
-                  : cats;
+              const orderedCats = menuType === 'BAR' ? barCategoryGroups.flat() : cats;
+              if (orderedCats.length === 0) return null;
 
-              if (displayedCats.length === 0) return null;
-
-              const rows = splitIntoHorizontalRows(displayedCats, 4);
-
-              return (
-                <View
-                  style={{
-                    borderRadius: 15,
-                    borderWidth: 1,
-                    borderColor: theme.line,
-                    backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.88)',
-                    padding: 8,
-                    gap: 6,
-                  }}
-                >
+              if (r.isTablet && menuType === 'BAR') {
+                return (
                   <View
                     style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 6,
-                      borderBottomWidth: 1,
-                      borderBottomColor: theme.line,
-                      paddingBottom: 5,
+                      borderRadius: 15,
+                      borderWidth: 1,
+                      borderColor: theme.line,
+                      backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.88)',
+                      padding: 10,
+                      gap: 8,
                     }}
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Svg
-                        width={14}
-                        height={14}
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke={theme.isDark ? '#818CF8' : '#4F46E5'}
-                        strokeWidth={2.2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <Line x1="4" x2="4" y1="21" y2="14" />
-                        <Line x1="4" x2="4" y1="10" y2="3" />
-                        <Line x1="12" x2="12" y1="21" y2="12" />
-                        <Line x1="12" x2="12" y1="8" y2="3" />
-                        <Line x1="20" x2="20" y1="21" y2="16" />
-                        <Line x1="20" x2="20" y1="12" y2="3" />
-                        <Line x1="2" x2="6" y1="14" y2="14" />
-                        <Line x1="10" x2="14" y1="8" y2="8" />
-                        <Line x1="18" x2="22" y1="16" y2="16" />
-                      </Svg>
-                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.contentMuted }}>
-                        Categories
-                      </Text>
-                    </View>
-
-                    {menuType === 'BAR' && importedCats.length > 0 ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        {[
-                          ['ALL', `All (${localCats.length + importedCats.length})`],
-                          ['LOCAL', `Domestic (${localCats.length})`],
-                          ['IMPORTED', `Imp (${importedCats.length})`],
-                        ].map(([key, label]) => {
-                          const on = barOriginFilter === key;
-                          return (
-                            <Pressable
-                              key={key}
-                              unstable_pressDelay={0}
-                              onPress={() => {
-                                setBarOriginFilter(key);
-                                const nextList = key === 'LOCAL' ? localCats : key === 'IMPORTED' ? importedCats : [...localCats, ...importedCats];
-                                if (nextList.length && !nextList.includes(activeCat)) {
-                                  setCat(nextList[0]);
-                                }
-                              }}
-                              style={{
-                                borderRadius: 999,
-                                paddingHorizontal: 8,
-                                paddingVertical: 3,
-                                backgroundColor: on ? theme.accentBg : theme.surfaceSoft,
-                                borderWidth: 1,
-                                borderColor: on ? theme.accentBorder : theme.line,
-                              }}
-                            >
-                              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11, color: on ? theme.accent : theme.contentMuted }}>
-                                {label}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    ) : activeCat ? (
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          borderRadius: 999,
-                          borderWidth: 1,
-                          borderColor: theme.mintBorder,
-                          backgroundColor: theme.mintBg,
-                          paddingHorizontal: 9,
-                          paddingVertical: 2.5,
-                        }}
-                      >
-                        <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: '#10B981' }} />
-                        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11, color: theme.mint }}>
-                          {activeCat}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.line,
+                        paddingBottom: 6,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={theme.isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                          <Line x1="4" x2="4" y1="21" y2="14" />
+                          <Line x1="4" x2="4" y1="10" y2="3" />
+                          <Line x1="12" x2="12" y1="21" y2="12" />
+                          <Line x1="12" x2="12" y1="8" y2="3" />
+                          <Line x1="20" x2="20" y1="21" y2="16" />
+                          <Line x1="20" x2="20" y1="12" y2="3" />
+                          <Line x1="2" x2="6" y1="14" y2="14" />
+                          <Line x1="10" x2="14" y1="8" y2="8" />
+                          <Line x1="18" x2="22" y1="16" y2="16" />
+                        </Svg>
+                        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.contentMuted }}>
+                          Filter by Category
                         </Text>
                       </View>
-                    ) : null}
+                      {activeCat ? (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: theme.mintBorder,
+                            backgroundColor: theme.mintBg,
+                            paddingHorizontal: 9,
+                            paddingVertical: 2.5,
+                          }}
+                        >
+                          <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: '#10B981' }} />
+                          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11, color: theme.mint }}>
+                            Active: {activeCat}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    {barCategoryGroups.map((categories, index) =>
+                      categories.length > 0 ? (
+                        <View key={index} style={{ gap: 5 }}>
+                          <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 10.5, letterSpacing: 0.7, color: theme.contentMuted }}>
+                            {index ? `IMPORTED (${categories.length})` : `DOMESTIC (${categories.length})`}
+                          </Text>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                            {categories.map((category) => renderCategoryButton(category, false))}
+                          </View>
+                        </View>
+                      ) : null
+                    )}
                   </View>
+                );
+              }
+
+              return (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {orderedCats.length > 1 ? (
+                    <Pressable
+                      unstable_pressDelay={0}
+                      onPress={() => setCatSheetOpen(true)}
+                      accessibilityLabel="Open all categories"
+                      style={({ pressed }) => ({
+                        height: 34,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: theme.isDark ? 'rgba(129,140,248,0.35)' : 'rgba(165,180,252,0.8)',
+                        backgroundColor: theme.isDark ? 'rgba(99,102,241,0.2)' : '#EEF2FF',
+                        paddingHorizontal: 10,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        transform: [{ scale: pressed ? 0.95 : 1 }],
+                      })}
+                    >
+                      <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={theme.isDark ? '#C7D2FE' : '#3730A3'} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round">
+                        <Rect width={7} height={7} x={3} y={3} rx={1} />
+                        <Rect width={7} height={7} x={14} y={3} rx={1} />
+                        <Rect width={7} height={7} x={14} y={14} rx={1} />
+                        <Rect width={7} height={7} x={3} y={14} rx={1} />
+                      </Svg>
+                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.isDark ? '#C7D2FE' : '#3730A3' }}>
+                        All ({orderedCats.length})
+                      </Text>
+                    </Pressable>
+                  ) : null}
 
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={{ paddingRight: 8 }}
+                    style={{ flex: 1 }}
+                    contentContainerStyle={{ alignItems: 'center', gap: 6, paddingRight: 8 }}
                   >
-                    <View style={{ gap: 5 }}>
-                      {rows.map((rowCats, rIdx) => (
-                        <View key={rIdx} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                          {rowCats.map(renderCategoryButton)}
-                        </View>
-                      ))}
-                    </View>
+                    {orderedCats.map((category) => renderCategoryButton(category, false))}
                   </ScrollView>
                 </View>
               );
             })()}
-
-            <View
-              onLayout={(e) => {
-                searchRowBottomOffsetRef.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
-                syncFloatingOrderBar(scrollYRef.current);
-              }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
-            >
-              <Pressable
-                unstable_pressDelay={0}
-                onPress={() => setSearchOpen(true)}
-                accessibilityLabel="Search all menu items"
-                style={({ pressed }) => ({
-                  flex: 1,
-                  minWidth: 0,
-                  height: 42,
-                  borderRadius: 13,
-                  borderWidth: 1.5,
-                  borderColor: theme.inputBorder,
-                  backgroundColor: theme.inputBg,
-                  paddingHorizontal: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 7,
-                  opacity: pressed ? 0.85 : 1,
-                })}
-              >
-                <Ionicons name="search-outline" size={17} color={theme.accentSolid} />
-                <Text
-                  numberOfLines={1}
-                  style={{ flex: 1, fontFamily: FONTS.sansMedium, fontSize: 13.5, color: theme.placeholder }}
-                >
-                  Search menu…
-                </Text>
-              </Pressable>
-
-              <Pressable
-                unstable_pressDelay={0}
-                onPress={openOrderTab}
-                style={({ pressed }) => ({
-                  height: 42,
-                  borderRadius: 13,
-                  overflow: 'hidden',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  paddingHorizontal: 13,
-                  elevation: 4,
-                  shadowColor: '#15803D',
-                  shadowOpacity: 0.24,
-                  shadowRadius: 8,
-                  shadowOffset: { width: 0, height: 4 },
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                })}
-              >
-                <LinearGradient
-                  colors={['#16A34A', '#15803D']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                />
-                <Ionicons name="cart-outline" size={17} color="#FFFFFF" />
-                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14, color: '#FFFFFF' }}>
-                  {r.isTablet ? (draftCount > 0 ? `Place Order · ${rupees(draftTotal)}` : 'Place Order') : 'Place Order'}
-                </Text>
-                <View
-                  style={{
-                    width: 23,
-                    height: 23,
-                    borderRadius: 999,
-                    backgroundColor: '#FFFFFF',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 12, color: '#15803D' }}>{draftCount}</Text>
-                </View>
-                <Ionicons name="chevron-forward-outline" size={15} color="#FFFFFF" />
-              </Pressable>
-            </View>
 
             {/* Menu Products */}
             <PanelMotionView motionKey={activeCat} order={menuType === 'BAR' ? barCategoryGroups.flat() : cats} style={{ gap: 8 }}>
@@ -3062,6 +3083,119 @@ export default function BookingOrderScreen({ navigation, route }) {
         draftTotal={draftTotal}
         onQuantityChange={changeQuantity}
       />
+
+      <Sheet
+        open={catSheetOpen}
+        onClose={() => setCatSheetOpen(false)}
+        title={`${menuType === 'BAR' ? 'Bar' : menuType === 'BEVERAGES' ? 'Soft Drinks' : menuType === 'FOOD' ? 'Food' : 'Tobacco'} Categories`}
+      >
+        {menuType === 'BAR' ? (
+          <View style={{ gap: 14 }}>
+            {barCategoryGroups.map((categories, index) =>
+              categories.length > 0 ? (
+                <View key={index} style={{ gap: 8 }}>
+                  <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 11, letterSpacing: 0.7, color: theme.contentMuted }}>
+                    {index ? `IMPORTED (${categories.length})` : `DOMESTIC (${categories.length})`}
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {categories.map((c) => {
+                      const active = c === activeCat;
+                      const textColor = active ? '#FFFFFF' : theme.isDark ? theme.content : '#25213A';
+                      return (
+                        <Pressable
+                          key={c}
+                          unstable_pressDelay={0}
+                          onPress={() => {
+                            setCat(c);
+                            setCatSheetOpen(false);
+                          }}
+                          style={{
+                            width: '48.5%',
+                            borderRadius: 999,
+                            overflow: 'hidden',
+                            borderWidth: 1.5,
+                            borderColor: active ? 'transparent' : theme.isDark ? 'rgba(167,139,250,0.4)' : '#DDD6F5',
+                            backgroundColor: active ? 'transparent' : theme.isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                          }}
+                        >
+                          {active ? (
+                            <LinearGradient
+                              colors={theme.selectedGradient}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              style={{ paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                            >
+                              <Text style={{ fontSize: 14 }}>{subCategoryEmoji(c, menuType)}</Text>
+                              <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 12.5, color: '#FFFFFF' }}>{c}</Text>
+                              <View style={{ width: 17, height: 17, borderRadius: 999, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                                <Svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="#5B21B6" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                                  <Path d="M20 6 9 17l-5-5" />
+                                </Svg>
+                              </View>
+                            </LinearGradient>
+                          ) : (
+                            <View style={{ paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Text style={{ fontSize: 14 }}>{subCategoryEmoji(c, menuType)}</Text>
+                              <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONTS.sansSemi, fontSize: 12.5, color: textColor }}>{c}</Text>
+                            </View>
+                          )}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null
+            )}
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {cats.map((c) => {
+              const active = c === activeCat;
+              const textColor = active ? '#FFFFFF' : theme.isDark ? theme.content : '#25213A';
+              return (
+                <Pressable
+                  key={c}
+                  unstable_pressDelay={0}
+                  onPress={() => {
+                    setCat(c);
+                    setCatSheetOpen(false);
+                  }}
+                  style={{
+                    width: '48.5%',
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                    borderWidth: 1.5,
+                    borderColor: active ? 'transparent' : theme.isDark ? 'rgba(167,139,250,0.4)' : '#DDD6F5',
+                    backgroundColor: active ? 'transparent' : theme.isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+                  }}
+                >
+                  {active ? (
+                    <LinearGradient
+                      colors={theme.selectedGradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={{ paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                    >
+                      <Text style={{ fontSize: 14 }}>{subCategoryEmoji(c, menuType)}</Text>
+                      <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 12.5, color: '#FFFFFF' }}>{c}</Text>
+                      <View style={{ width: 17, height: 17, borderRadius: 999, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                        <Svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="#5B21B6" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                          <Path d="M20 6 9 17l-5-5" />
+                        </Svg>
+                      </View>
+                    </LinearGradient>
+                  ) : (
+                    <View style={{ paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontSize: 14 }}>{subCategoryEmoji(c, menuType)}</Text>
+                      <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONTS.sansSemi, fontSize: 12.5, color: textColor }}>{c}</Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </Sheet>
 
       <ErrorToast message={err} onDone={() => setErr('')} />
     </AuroraBg>

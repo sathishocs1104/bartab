@@ -3,21 +3,23 @@ import { HttpError } from '../errors.js';
 
 const ESC = 0x1b;
 const GS = 0x1d;
-const INIT = Buffer.from([ESC, 0x40]);
+const INIT = Buffer.from([ESC, 0x40, ESC, 0x4d, 0x00]);
 const ALIGN_LEFT = Buffer.from([ESC, 0x61, 0x00]);
 const ALIGN_CENTER = Buffer.from([ESC, 0x61, 0x01]);
 const BOLD_ON = Buffer.from([ESC, 0x45, 0x01]);
 const BOLD_OFF = Buffer.from([ESC, 0x45, 0x00]);
-const DOUBLE_ON = Buffer.from([GS, 0x21, 0x11]);
-const DOUBLE_OFF = Buffer.from([GS, 0x21, 0x00]);
-const CUT = Buffer.from([GS, 0x56, 0x42, 0x03]); // partial cut with feed
+const CUT = Buffer.from([GS, 0x56, 0x42, 0x00]); // partial cut with minimal feed
 
 const padLeft = (str, len) => String(str).slice(0, len).padStart(len, ' ');
 const padRight = (str, len) => String(str).slice(0, len).padEnd(len, ' ');
 const lr = (left, right, cols) => {
-  const r = String(right);
+  const r = String(right).slice(0, Math.max(1, cols - 2));
   const maxL = Math.max(1, cols - r.length - 1);
-  return `${padRight(left, maxL)} ${r}`;
+  return `${padRight(left, maxL)} ${r}`.slice(0, cols);
+};
+const rightAlignedPair = (label, value, cols) => {
+  const line = `${label} ${value}`.trim();
+  return line.length >= cols ? line.slice(0, cols) : line.padStart(cols, ' ');
 };
 const money = (paise) => (Number(paise || 0) / 100).toFixed(2);
 const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: '2-digit' });
@@ -38,7 +40,8 @@ function wrapWords(text, maxWidth) {
 }
 
 export function buildEscPosReceipt(bill, width = 80) {
-  const cols = width === 58 ? 32 : 48;
+  const is58 = Number(width) === 58;
+  const cols = is58 ? 30 : 40;
   const rule = '-'.repeat(cols);
   const s = bill.session || {};
   const date = s.billingGeneratedAt || s.closedAt || s.createdAt || new Date();
@@ -69,34 +72,54 @@ export function buildEscPosReceipt(bill, width = 80) {
   const displayQty = displayLines.reduce((sum, l) => sum + l.qty, 0);
   const displaySubtotal = Math.max(0, (bill.subtotal ?? bill.total) - bogoFreeValue);
   const remainingOfferDiscount = Math.max(0, (bill.offerDiscount || 0) - bogoFreeValue);
+  const headerName = String(bill.business?.name || 'Bar Easy').trim() || 'Bar Easy';
+  const cashier = bill.cashier || bill.waiters?.join(', ') || headerName;
 
-  const chunks = [INIT, ALIGN_CENTER, BOLD_ON, DOUBLE_ON];
-  const pushText = (t) => chunks.push(Buffer.from(`${t}\n`, 'utf8'));
+  const areaDots = is58 ? 360 : 480;
+  const gsMargin = Buffer.from([GS, 0x4c, 12, 0, GS, 0x57, areaDots & 0xff, (areaDots >> 8) & 0xff]);
+  const chunks = [INIT, gsMargin, ALIGN_CENTER, BOLD_ON];
+  const pushText = (t) => chunks.push(Buffer.from(`${String(t).slice(0, cols)}\n`, 'utf8'));
 
-  pushText(bill.business?.name || 'BarTab');
-  chunks.push(DOUBLE_OFF, BOLD_OFF);
-  if (bill.business?.address) pushText(bill.business.address);
+  for (const line of wrapWords(headerName, cols)) pushText(line);
+  chunks.push(BOLD_OFF);
+  if (bill.business?.address) {
+    for (const line of wrapWords(bill.business.address, cols)) pushText(line);
+  }
   if (bill.business?.phone) pushText(`Ph: ${bill.business.phone}`);
   if (bill.business?.gstin) pushText(`GSTIN: ${bill.business.gstin}`);
 
   chunks.push(ALIGN_LEFT);
   pushText(rule);
-  pushText(`Name: ${s.customerName || '—'}`);
+  pushText(`Name: ${s.customerName || '-'}`);
   pushText(rule);
-  const tableLabel = s.layout?.map((t) => t.name || t.table).join(', ') || s.table || '—';
-  pushText(lr(`Date: ${fmtDate(date)} ${fmtTime(date)}`, `Dine In: ${tableLabel}`, cols));
-  const rounds = (bill.rounds || []).map((r) => r.n).filter(Boolean).join(', ') || '—';
-  pushText(lr(`Bill: ${bill.billNo || '—'}`, `Round: ${rounds}`, cols));
-  pushText(`Cashier: ${bill.cashier || bill.waiters?.join(', ') || '—'}`);
+  const tableLabel = s.layout?.map((t) => t.name || t.table).join(', ') || s.table || '-';
+  pushText(lr(`Date: ${fmtDate(date)}`, `Dine In: ${tableLabel}`, cols));
+  pushText(fmtTime(date));
+  const rounds = (bill.rounds || []).map((r) => r.n).filter(Boolean).join(', ') || '-';
+  const cashierText = `Cashier: ${cashier}`;
+  const billNoText = `Bill No.: ${bill.billNo || '-'}`;
+  if (cashierText.length + 1 + billNoText.length <= cols) {
+    pushText(lr(cashierText, billNoText, cols));
+  } else {
+    pushText(cashierText);
+    pushText(billNoText);
+  }
+  chunks.push(BOLD_ON);
+  for (const line of wrapWords(`Round No.: ${rounds}`, cols)) pushText(line);
+  chunks.push(BOLD_OFF);
   pushText(rule);
 
-  const qtyW = 4;
-  const priceW = width === 58 ? 7 : 9;
-  const amtW = width === 58 ? 8 : 10;
-  const nameW = cols - qtyW - priceW - amtW - 3;
+  const isCompact = cols <= 30;
+  const qtyW = isCompact ? 3 : 4;
+  const priceW = isCompact ? 6 : 7;
+  const amtW = isCompact ? 7 : 8;
+  const nameW = Math.max(8, cols - qtyW - priceW - amtW - 3);
+  const qtyHeader = isCompact ? 'Qty' : 'Qty.';
+  const priceHeader = isCompact ? 'Rate' : 'Price';
+  const amtHeader = isCompact ? 'Amt' : 'Amount';
 
   chunks.push(BOLD_ON);
-  pushText(`${padRight('Item', nameW)} ${padLeft('Qty', qtyW)} ${padLeft('Price', priceW)} ${padLeft('Amt', amtW)}`);
+  pushText(`${padRight('Item', nameW)} ${padLeft(qtyHeader, qtyW)} ${padLeft(priceHeader, priceW)} ${padLeft(amtHeader, amtW)}`);
   chunks.push(BOLD_OFF);
   pushText(rule);
 
@@ -107,44 +130,46 @@ export function buildEscPosReceipt(bill, width = 80) {
   }
 
   pushText(rule);
-  pushText(lr(`Total Qty: ${displayQty}`, `Sub Total: ${money(displaySubtotal)}`, cols));
+  pushText(`Total Qty: ${displayQty}`);
+  pushText(lr('Sub Total', money(displaySubtotal), cols));
   if (remainingOfferDiscount > 0) pushText(lr('Offer Discount', `-${money(remainingOfferDiscount)}`, cols));
-  if (bill.discountPercent > 0) pushText(lr(`Discount ${bill.discountPercent}%`, `-${money(bill.discountAmount)}`, cols));
+  if (bill.discountPercent > 0) pushText(lr(`Discount ${bill.discountPercent}%`, `(${money(bill.discountAmount)})`, cols));
   if (bill.gstRate > 0) {
-    pushText(lr(`CGST ${bill.gstRate / 2}%`, money(bill.cgst), cols));
-    pushText(lr(`SGST ${bill.gstRate / 2}%`, money(bill.sgst), cols));
+    const halfGst = bill.gstRate / 2;
+    pushText(lr(`CGST  ${halfGst}%`, money(bill.cgst), cols));
+    pushText(lr(`SGST  ${halfGst}%`, money(bill.sgst), cols));
   }
   if (bill.vatRate > 0) pushText(lr(`VAT ${bill.vatRate}%`, money(bill.vat), cols));
   pushText(rule);
   pushText(lr('Round off', `${(bill.roundOff || 0) >= 0 ? '+' : ''}${money(bill.roundOff)}`, cols));
 
   chunks.push(BOLD_ON);
-  pushText(lr('Grand Total', `Rs. ${money(bill.total)}`, cols));
-  chunks.push(BOLD_OFF);
-
+  pushText(lr('Grand Total', `Rs.${money(bill.total)}`, cols));
+  chunks.push(BOLD_OFF, ALIGN_CENTER);
   pushText(paid ? `Paid via ${s.paymentMethod.replaceAll('_', ' ')}` : s.paymentMethod === 'ESCAPED' ? 'UNPAID' : s.status === 'OPEN' ? 'PROVISIONAL' : 'TO PAY');
+  chunks.push(ALIGN_LEFT);
   pushText(rule);
-  chunks.push(ALIGN_CENTER);
+  chunks.push(ALIGN_CENTER, BOLD_ON);
   pushText('Thank you! Visit again.');
-  pushText('\n');
+  chunks.push(BOLD_OFF);
   chunks.push(CUT);
 
   return Buffer.concat(chunks);
 }
 
-export function buildEscPosTestPage(width = 80) {
-  const cols = width === 58 ? 32 : 48;
+export function buildEscPosTestPage(width = 80, barName = 'Bar Easy') {
+  const cols = Number(width) === 58 ? 32 : 48;
   const rule = '='.repeat(cols);
+  const title = String(barName || 'Bar Easy').trim() || 'Bar Easy';
   const chunks = [
     INIT,
     ALIGN_CENTER,
     BOLD_ON,
-    DOUBLE_ON,
-    Buffer.from('PRINTER CONNECTED\n', 'utf8'),
-    DOUBLE_OFF,
+    ...wrapWords(title, cols).map((line) => Buffer.from(`${line}\n`, 'utf8')),
     BOLD_OFF,
+    Buffer.from('PRINTER CONNECTED\n', 'utf8'),
     Buffer.from(`${rule}\n`, 'utf8'),
-    Buffer.from(`Paper width: ${width} mm (${cols} cols)\n`, 'utf8'),
+    Buffer.from(`Paper width: ${cols === 32 ? 58 : 80} mm (${cols} cols)\n`, 'utf8'),
     Buffer.from(`Time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}\n`, 'utf8'),
     Buffer.from(`${rule}\n\n\n`, 'utf8'),
     CUT,
