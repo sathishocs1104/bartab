@@ -52,33 +52,39 @@ export function Receipt({ bill, format }) {
   return (
     <div className={`receipt ${FORMATS[format].cls}`}>
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: '1.35em', fontWeight: 700 }}>{bill.business.name}</div>
-        {bill.business.address && <div>{bill.business.address}</div>}
-        {bill.business.phone && <div>Ph: {bill.business.phone}</div>}
-        {bill.business.gstin && <div>GSTIN: {bill.business.gstin}</div>}
+        <div className="receipt-shop-name">{bill.business.name}</div>
+        {bill.business.address && <div className="receipt-shop-meta">{bill.business.address}</div>}
+        {bill.business.phone && <div className="receipt-shop-meta">Ph: {bill.business.phone}</div>}
+        {bill.business.gstin && <div className="receipt-shop-meta">GSTIN: {bill.business.gstin}</div>}
       </div>
       <div className="rule" />
-      <div className="row"><span>Name: {s.customerName || '—'}</span></div>
+      <div className="row receipt-customer"><span>Name: {s.customerName || '—'}</span></div>
       <div className="rule" />
-      <div className="row"><span>Date: {fmtDate(date)} {fmtTime(date)}</span><b>Dine In: {s.layout?.map(t => t.name || t.table).join(', ') || s.table}</b></div>
-      <div className="row"><span>Bill: <b>{bill.billNo}</b></span><b>Round: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</b></div>
-      <div>Cashier: {bill.cashier || bill.waiters.join(', ') || '—'}</div>
+      <div className="row">
+        <span className="receipt-meta">Date: {fmtDate(date)} {fmtTime(date)}</span>
+        <span className="receipt-dine-in">Dine In: {s.layout?.map(t => t.name || t.table).join(', ') || s.table}</span>
+      </div>
+      <div className="row">
+        <span className="receipt-meta">Bill: {bill.billNo}</span>
+        <span className="receipt-round">Round: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</span>
+      </div>
+      <div className="receipt-meta">Cashier: {bill.cashier || bill.waiters.join(', ') || '—'}</div>
       <div className="rule" />
       <table className="receipt-items"><thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>
         <tbody>{displayLines.map((line, i) => <tr key={i}><td>{line.label}</td><td>{line.qty}</td><td>{(line.price/100).toFixed(2)}</td><td>{(line.amount/100).toFixed(2)}</td></tr>)}</tbody>
       </table>
       <div className="rule" />
-      <div className="row"><span>Total Qty: {displayQty}</span><span>Sub Total <b>{(displaySubtotal/100).toFixed(2)}</b></span></div>
-      {remainingOfferDiscount > 0 && <div className="row"><span>Offer Discount</span><span>-{(remainingOfferDiscount/100).toFixed(2)}</span></div>}
-      {bill.discountPercent > 0 && <div className="row"><span>Discount</span><span>{bill.discountPercent}% ({(bill.discountAmount/100).toFixed(2)})</span></div>}
-      {bill.gstRate > 0 && <><div className="row"><span>CGST {bill.gstRate/2}%</span><span>{(bill.cgst/100).toFixed(2)}</span></div><div className="row"><span>SGST {bill.gstRate/2}%</span><span>{(bill.sgst/100).toFixed(2)}</span></div></>}
-      {bill.vatRate > 0 && <div className="row"><span>VAT {bill.vatRate}%</span><span>{(bill.vat/100).toFixed(2)}</span></div>}
+      <div className="row receipt-summary"><span>Total Qty: {displayQty}</span><span>Sub Total {(displaySubtotal/100).toFixed(2)}</span></div>
+      {remainingOfferDiscount > 0 && <div className="row receipt-summary"><span>Offer Discount</span><span>-{(remainingOfferDiscount/100).toFixed(2)}</span></div>}
+      {bill.discountPercent > 0 && <div className="row receipt-summary"><span>Discount {bill.discountPercent}%</span><span>({(bill.discountAmount/100).toFixed(2)})</span></div>}
+      {bill.gstRate > 0 && <><div className="row receipt-summary"><span>CGST {bill.gstRate/2}%</span><span>{(bill.cgst/100).toFixed(2)}</span></div><div className="row receipt-summary"><span>SGST {bill.gstRate/2}%</span><span>{(bill.sgst/100).toFixed(2)}</span></div></>}
+      {bill.vatRate > 0 && <div className="row receipt-summary"><span>VAT {bill.vatRate}%</span><span>{(bill.vat/100).toFixed(2)}</span></div>}
       <div className="rule" />
-      <div className="row"><span>Round off</span><span>{bill.roundOff >= 0 ? '+' : ''}{((bill.roundOff || 0)/100).toFixed(2)}</span></div>
-      <div className="row" style={{fontSize:'1.25em',fontWeight:800}}><span>Grand Total</span><span>₹ {(bill.total/100).toFixed(2)}</span></div>
-      <div>{paid ? `Paid via ${s.paymentMethod.replaceAll('_', ' ')}` : s.paymentMethod === 'ESCAPED' ? 'UNPAID' : s.status === 'OPEN' ? 'PROVISIONAL' : 'TO PAY'}</div>
+      <div className="row receipt-round-off"><span>Round off</span><span>{bill.roundOff >= 0 ? '+' : ''}{((bill.roundOff || 0)/100).toFixed(2)}</span></div>
+      <div className="row receipt-grand-total"><span>Grand Total</span><span>₹ {(bill.total/100).toFixed(2)}</span></div>
+      <div className="receipt-payment">{paid ? `Paid via ${s.paymentMethod.replaceAll('_', ' ')}` : s.paymentMethod === 'ESCAPED' ? 'UNPAID' : s.status === 'OPEN' ? 'PROVISIONAL' : 'TO PAY'}</div>
       <div className="rule" />
-      <div style={{ textAlign: 'center' }}>Thank you! Visit again.</div>
+      <div className="receipt-thankyou">Thank you! Visit again.</div>
     </div>
   );
 }
@@ -113,7 +119,9 @@ export default function PrintBill({ sessionId, open, onClose, title = 'Print bil
     const height = document.querySelector('.sheet-content .receipt')?.getBoundingClientRect().height || 800;
     const page = format === 'a4' ? 'A4' : `${format}mm ${Math.ceil(height * 25.4 / 96 + parseFloat(f.margin) * 2 + 4)}mm`;
     tag.textContent = `@page { size: ${page}; margin: ${f.margin}; }`;
-    setTimeout(() => window.print(), 50);
+    (document.fonts?.ready || Promise.resolve()).then(() => {
+      setTimeout(() => window.print(), 50);
+    });
   };
 
   return (

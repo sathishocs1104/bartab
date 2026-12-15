@@ -110,11 +110,13 @@ export function buildEscPosReceipt(bill, width = 80) {
   pushText(rule);
 
   const isCompact = cols <= 30;
-  const qtyW = isCompact ? 3 : 4;
-  const priceW = isCompact ? 6 : 7;
-  const amtW = isCompact ? 7 : 8;
+  const maxPriceLen = Math.max(isCompact ? 6 : 8, ...displayLines.map((l) => money(l.price).length));
+  const maxAmtLen = Math.max(isCompact ? 7 : 8, ...displayLines.map((l) => money(l.amount).length));
+  const qtyW = 3;
+  const priceW = maxPriceLen;
+  const amtW = maxAmtLen;
   const nameW = Math.max(8, cols - qtyW - priceW - amtW - 3);
-  const qtyHeader = isCompact ? 'Qty' : 'Qty.';
+  const qtyHeader = 'Qty';
   const priceHeader = isCompact ? 'Rate' : 'Price';
   const amtHeader = isCompact ? 'Amt' : 'Amount';
 

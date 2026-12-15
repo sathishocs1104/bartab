@@ -297,12 +297,15 @@ function SegmentedMenuTabs({ view, onSelect, theme, isCompact = false, isTablet 
         showsHorizontalScrollIndicator={false}
         bounces
         keyboardShouldPersistTaps="always"
+        style={{ overflow: 'visible' }}
         contentContainerStyle={{
           position: 'relative',
           flexDirection: 'row',
           alignItems: 'center',
           minWidth: '100%',
           gap: 8,
+          paddingVertical: 4,
+          paddingHorizontal: 2,
         }}
       >
         {view !== 'order' && activeLayout ? (
@@ -310,17 +313,18 @@ function SegmentedMenuTabs({ view, onSelect, theme, isCompact = false, isTablet 
             pointerEvents="none"
             style={{
               position: 'absolute',
-              top: 0,
-              height: activeLayout.height || 40,
+              top: 4,
+              height: activeLayout.height || 38,
               left: slideX,
               width: slideW,
-              borderRadius: 14,
+              borderRadius: isTablet ? 14 : 999,
+              backgroundColor: '#6D28D9',
               overflow: 'hidden',
-              elevation: 4,
-              shadowColor: '#702CF5',
-              shadowOpacity: 0.25,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 3 },
+              elevation: 6,
+              shadowColor: '#7C3AED',
+              shadowOpacity: 0.35,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 4 },
             }}
           >
             <LinearGradient colors={theme.selectedGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
@@ -351,15 +355,16 @@ function SegmentedMenuTabs({ view, onSelect, theme, isCompact = false, isTablet 
                 });
               }}
               style={({ pressed }) => ({
+                flex: isTablet ? undefined : 1,
                 flexGrow: 1,
                 flexShrink: 0,
-                minHeight: 40,
+                minHeight: isTablet ? 40 : 38,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: isCompact ? 5 : 7,
-                paddingHorizontal: isCompact ? 11 : isTablet ? 18 : 13,
-                borderRadius: 14,
+                paddingHorizontal: isTablet ? 18 : 10,
+                borderRadius: isTablet ? 14 : 999,
                 borderWidth: 1,
                 borderColor: active
                   ? 'transparent'
@@ -371,16 +376,38 @@ function SegmentedMenuTabs({ view, onSelect, theme, isCompact = false, isTablet 
                   : theme.isDark
                     ? 'rgba(255,255,255,0.06)'
                     : '#FFFFFF',
+                elevation: active ? 0 : theme.isDark ? 0 : 2,
+                shadowColor: '#6D28D9',
+                shadowOpacity: active || theme.isDark ? 0 : 0.08,
+                shadowRadius: 6,
+                shadowOffset: { width: 0, height: 2 },
                 transform: [{ scale: pressed ? 0.96 : 1 }],
               })}
             >
-              <MenuTypeSvg type={type} size={isCompact ? 16 : isTablet ? 20 : 18} color={tabColor} />
-              <Text
-                numberOfLines={1}
-                style={{ fontFamily: FONTS.sansBold, fontSize: isCompact ? 12.5 : isTablet ? 14.5 : 13.5, color: tabColor }}
-              >
-                {label}
-              </Text>
+              <MenuTypeSvg type={type} size={isTablet ? 20 : 21} color={tabColor} />
+              {isTablet ? (
+                <Text
+                  numberOfLines={1}
+                  style={{ fontFamily: FONTS.sansBold, fontSize: 14.5, color: tabColor }}
+                >
+                  {label}
+                </Text>
+              ) : active ? (
+                <View
+                  style={{
+                    width: 17,
+                    height: 17,
+                    borderRadius: 999,
+                    backgroundColor: '#FFFFFF',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="#5B21B6" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                    <Path d="M20 6 9 17l-5-5" />
+                  </Svg>
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -400,7 +427,7 @@ function splitIntoHorizontalRows(items = [], maxRows = 4) {
 }
 
 export default function BookingOrderScreen({ navigation, route }) {
-  const { bookingId } = route.params;
+  const { bookingId, collectPaymentSessionId, collectTrigger } = route.params;
   const { theme } = useTheme();
   const r = useResponsive();
   const { online, dismissBillAlert } = useStaff();
@@ -600,6 +627,39 @@ export default function BookingOrderScreen({ navigation, route }) {
       setVerifying(next);
     }
   }, [readyToVerify, bookingEnded, online, verifying, paying, qrToken, addSeatsOpen, cancelOpen, actionsOpen, recoveryOpen, escaping, voiding, noting, repeating]);
+
+  useEffect(() => {
+    if (!collectPaymentSessionId) return undefined;
+    let active = true;
+    setPaying(false);
+    staffApi
+      .get(`/staff/bookings/${bookingId}`)
+      .then((fresh) => {
+        if (!active) return;
+        setData(fresh);
+        const session = fresh.tab?.session;
+        if (session?.id !== collectPaymentSessionId || session?.status !== 'BILLING') {
+          setErr('This session is no longer awaiting payment.');
+        } else if (
+          fresh.sent?.length ||
+          fresh.tab.rounds.some((round) => !round.ackedAt) ||
+          fresh.tab.items.some((item) => ['DISPUTED', 'VOID_REQUESTED'].includes(item.status))
+        ) {
+          setErr('Complete verification and resolve disputed items before collecting payment.');
+        } else {
+          setVerifying(null);
+          setQrToken(null);
+          setPaying(true);
+        }
+        navigation.setParams({ collectPaymentSessionId: undefined, collectTrigger: undefined });
+      })
+      .catch((e) => {
+        if (active) setErr(e.message || 'Could not load session for payment.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [bookingId, collectPaymentSessionId, collectTrigger, navigation]);
   const needsVerification = !!data?.sent?.length || !!tab?.rounds.some((r) => !r.ackedAt);
   const canAdd = online && !billing && !bookingEnded;
   const repeatServing = repeating ? menu.find((item) => item.id === repeating.menuItemId && item.active !== false) : null;
@@ -918,198 +978,332 @@ export default function BookingOrderScreen({ navigation, route }) {
 
             return (
               <>
-                {/* Top bar: Back + Table art + Table/Seats + optional Actions */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {/* Top row: Circular Back + Table/Seats + Status Pill */}
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                   <Pressable
                     unstable_pressDelay={0}
                     onPress={goBack}
                     style={({ pressed }) => ({
-                      width: 34,
-                      height: 34,
-                      borderRadius: 10,
+                      width: 40,
+                      height: 40,
+                      borderRadius: 999,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: theme.surfaceSoft,
+                      backgroundColor: theme.isDark ? 'rgba(139, 92, 246, 0.14)' : '#F5F3FF',
                       borderWidth: 1,
-                      borderColor: theme.line,
+                      borderColor: theme.isDark ? 'rgba(167, 139, 250, 0.25)' : '#EDE9FE',
                       transform: [{ scale: pressed ? 0.95 : 1 }],
                     })}
                   >
-                    <Ionicons name="arrow-back-outline" size={18} color={theme.content} />
+                    <Ionicons name="arrow-back-outline" size={19} color={theme.isDark ? '#C4B5FD' : '#4C1D95'} />
                   </Pressable>
 
-                  {r.width >= 340 && data?.booking.layout?.[0]?.table ? (
-                    <TableIllustration
-                      number={data.booking.layout[0].table}
-                      seats={4}
-                      round
-                      ring="mint"
-                      width={r.isTablet ? 52 : 42}
-                      height={r.isTablet ? 44 : 36}
-                    />
-                  ) : null}
+                  <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                        {data?.booking.layout?.length === 1 && data.booking.layout[0].seats?.length ? (
+                          <>
+                            <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 19, lineHeight: 23, color: theme.content }}>
+                              Table {data.booking.layout[0].table}
+                            </Text>
+                            <View
+                              style={{
+                                borderRadius: 999,
+                                backgroundColor: theme.isDark ? 'rgba(129, 140, 248, 0.18)' : '#EDE9FE',
+                                paddingHorizontal: 9,
+                                paddingVertical: 3,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontFamily: FONTS.sansBold,
+                                  fontSize: 11.5,
+                                  color: theme.isDark ? '#C7D2FE' : '#4338CA',
+                                }}
+                              >
+                                {data.booking.layout[0].seats.length > 1 ? 'Seats' : 'Seat'}{' '}
+                                {data.booking.layout[0].seats.join(', ')}
+                              </Text>
+                            </View>
+                          </>
+                        ) : (
+                          <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 19, lineHeight: 23, color: theme.content }}>
+                            {data ? layoutLabel(data.booking.layout) : 'Loading…'}
+                          </Text>
+                        )}
+                      </View>
 
-                  <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                    {data?.booking.layout?.length === 1 && data.booking.layout[0].seats?.length ? (
-                      <>
-                        <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 17, lineHeight: 21, color: theme.content }}>
-                          Table {data.booking.layout[0].table}
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          borderRadius: 999,
+                          backgroundColor: statusChip.bg,
+                          paddingHorizontal: 10,
+                          paddingVertical: 4,
+                        }}
+                      >
+                        <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: statusChip.dot }} />
+                        <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: statusChip.fg }}>
+                          {statusChip.label}
                         </Text>
+                      </View>
+                    </View>
+
+                    {data?.booking.partySize ? (
+                      <View style={{ flexDirection: 'row' }}>
                         <View
                           style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
                             borderRadius: 999,
-                            backgroundColor: theme.isDark ? 'rgba(129, 140, 248, 0.18)' : 'rgba(99, 102, 241, 0.12)',
-                            paddingHorizontal: 8,
-                            paddingVertical: 2,
+                            backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                            paddingHorizontal: 9,
+                            paddingVertical: 3,
                           }}
                         >
-                          <Text
-                            style={{
-                              fontFamily: FONTS.sansBold,
-                              fontSize: 11,
-                              color: theme.isDark ? '#C7D2FE' : '#4338CA',
-                            }}
-                          >
-                            {data.booking.layout[0].seats.length > 1 ? 'Seats' : 'Seat'}{' '}
-                            {data.booking.layout[0].seats.join(', ')}
+                          <Ionicons name="people" size={13} color={theme.isDark ? '#93C5FD' : '#3B82F6'} />
+                          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.content }}>
+                            {data.booking.partySize} {data.booking.partySize === 1 ? 'guest' : 'guests'}
+                            {data.booking.sponsorPays ? ' · One pays' : ''}
                           </Text>
                         </View>
-                      </>
-                    ) : (
-                      <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 17, lineHeight: 21, color: theme.content }}>
-                        {data ? layoutLabel(data.booking.layout) : 'Loading…'}
-                      </Text>
-                    )}
-                  </View>
+                      </View>
+                    ) : null}
 
-                  {showActionsBtn ? (
-                    <Pressable
-                      unstable_pressDelay={0}
-                      onPress={openActions}
-                      accessibilityLabel="More booking actions"
-                      style={({ pressed }) => ({
-                        width: 34,
-                        height: 34,
-                        borderRadius: 10,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: theme.surfaceSoft,
-                        borderWidth: 1,
-                        borderColor: theme.line,
-                        transform: [{ scale: pressed ? 0.95 : 1 }],
-                      })}
-                    >
-                      <Ionicons name="ellipsis-horizontal" size={18} color={theme.contentMuted} />
-                    </Pressable>
-                  ) : null}
+                    {(tab || data?.sent?.length || draftCount > 0) ? (
+                      <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12.5, color: theme.contentMuted }}>
+                        {statusChip.text}
+                      </Text>
+                    ) : null}
+
+                    {hasGuestMeta && (data?.booking.customerName || data?.booking.customerPhone) ? (
+                      <View style={{ gap: 3 }}>
+                        {data.booking.customerName ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Ionicons name="person-outline" size={14} color={theme.isDark ? '#A5B4FC' : '#4F46E5'} />
+                            <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 13.5, color: theme.isDark ? '#A5B4FC' : '#4338CA' }}>
+                              {data.booking.customerName}
+                            </Text>
+                          </View>
+                        ) : null}
+                        {data.booking.customerPhone ? (
+                          <Pressable
+                            onPress={() => Linking.openURL(`tel:${data.booking.customerPhone}`)}
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                          >
+                            <Ionicons name="call-outline" size={14} color={theme.isDark ? '#5EEAD4' : '#0F766E'} />
+                            <Text
+                              style={{
+                                fontFamily: FONTS.sansBold,
+                                fontSize: 13.5,
+                                color: theme.isDark ? '#5EEAD4' : '#0F766E',
+                                fontVariant: ['tabular-nums'],
+                              }}
+                            >
+                              {data.booking.customerPhone}
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
 
-                {/* Full-width status & summary row */}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, flex: 1, minWidth: 180 }}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        borderRadius: 999,
-                        backgroundColor: statusChip.bg,
-                        paddingHorizontal: 9,
-                        paddingVertical: 3,
-                      }}
-                    >
-                      <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: statusChip.dot }} />
-                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: statusChip.fg }}>
-                        {statusChip.label}
-                      </Text>
-                    </View>
-                    <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12.5, color: theme.contentMuted, flexShrink: 1 }}>
-                      {statusChip.text}
-                    </Text>
-                  </View>
-                  {showTimer ? <BookingTimer startedAt={data.booking.createdAt} /> : null}
-                </View>
-
-                {/* Full-width guest details row (clean wrap without dangling pipes) */}
-                {hasGuestMeta ? (
+                {/* Divider + Client-matched Action Row */}
+                {(showAddSeats || showCancel || showTimer || showActionsBtn) ? (
                   <View
                     style={{
                       flexDirection: 'row',
-                      flexWrap: 'wrap',
                       alignItems: 'center',
-                      columnGap: 12,
-                      rowGap: 2,
-                      paddingTop: 5,
+                      gap: 8,
+                      paddingTop: 10,
                       borderTopWidth: 1,
                       borderTopColor: theme.line,
                     }}
                   >
-                    {data.booking.customerName ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <Ionicons name="person-outline" size={13.5} color={theme.isDark ? '#A5B4FC' : '#4F46E5'} />
-                        <Text numberOfLines={1} style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.content }}>
-                          {data.booking.customerName}
-                        </Text>
-                      </View>
-                    ) : null}
-                    {data.booking.customerPhone ? (
+                    {showAddSeats ? (
                       <Pressable
-                        onPress={() => Linking.openURL(`tel:${data.booking.customerPhone}`)}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                        disabled={!online || busy}
+                        unstable_pressDelay={0}
+                        onPress={() => setAddSeatsOpen(true)}
+                        style={({ pressed }) => ({
+                          flex: 1,
+                          minHeight: 40,
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          borderColor: theme.isDark ? 'rgba(96, 165, 250, 0.35)' : '#93C5FD',
+                          backgroundColor: theme.isDark ? 'rgba(59, 130, 246, 0.14)' : '#EFF6FF',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          paddingHorizontal: 10,
+                          opacity: !online || busy ? 0.5 : pressed ? 0.88 : 1,
+                        })}
                       >
-                        <Ionicons name="call-outline" size={13.5} color={theme.contentMuted} />
-                        <Text
-                          style={{
-                            fontFamily: FONTS.sansSemi,
-                            fontSize: 12.5,
-                            color: theme.contentMuted,
-                            fontVariant: ['tabular-nums'],
-                          }}
-                        >
-                          {data.booking.customerPhone}
+                        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={theme.isDark ? '#93C5FD' : '#1E40AF'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                          <Rect x={6} y={3} width={12} height={10} rx={2} />
+                          <Path d="M5 10H3v8h18v-8h-2M5 18v4m14-4v4M6 13h12v5" />
+                        </Svg>
+                        <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: theme.isDark ? '#93C5FD' : '#1E3A8A' }}>
+                          Add Table
                         </Text>
                       </Pressable>
                     ) : null}
-                    {data.booking.partySize ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <Ionicons name="people-outline" size={13.5} color={theme.contentMuted} />
-                        <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 12.5, color: theme.contentMuted }}>
-                          {data.booking.partySize} {data.booking.partySize === 1 ? 'guest' : 'guests'}
-                          {data.booking.sponsorPays ? ' · One pays' : ''}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                ) : null}
 
-                {/* Balanced action buttons */}
-                {showAddSeats || showCancel ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    {showAddSeats ? (
-                      <GhostButton
-                        small
-                        numberOfLines={1}
-                        title="Add table / seats"
-                        icon="add-circle-outline"
-                        disabled={!online || busy}
-                        onPress={() => setAddSeatsOpen(true)}
-                        style={{ flex: 1, minHeight: 36, paddingVertical: 5, borderRadius: 12 }}
-                      />
-                    ) : null}
                     {showCancel ? (
-                      <GhostButton
-                        small
-                        danger
-                        numberOfLines={1}
-                        title="Cancel booking"
+                      <Pressable
                         disabled={busy || !online}
+                        unstable_pressDelay={0}
                         onPress={() => {
                           setCancelError('');
                           setCancelOpen(true);
                         }}
-                        style={{ flex: 1, minHeight: 36, paddingVertical: 5, borderRadius: 12 }}
-                      />
+                        style={({ pressed }) => ({
+                          flex: 1,
+                          minHeight: 40,
+                          borderRadius: 12,
+                          borderWidth: 1.5,
+                          borderColor: theme.isDark ? 'rgba(251, 113, 133, 0.35)' : '#FCA5A5',
+                          backgroundColor: theme.isDark ? 'rgba(244, 63, 94, 0.14)' : '#FEF2F2',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          paddingHorizontal: 10,
+                          opacity: busy || !online ? 0.5 : pressed ? 0.88 : 1,
+                        })}
+                      >
+                        <Ionicons name="close-circle-outline" size={16} color={theme.isDark ? '#FDA4AF' : '#BE123C'} />
+                        <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: theme.isDark ? '#FDA4AF' : '#BE123C' }}>
+                          Cancel
+                        </Text>
+                      </Pressable>
                     ) : null}
+
+                    {showTimer ? <BookingTimer startedAt={data.booking.createdAt} /> : null}
+
+                    {showActionsBtn ? (
+                      <Pressable
+                        unstable_pressDelay={0}
+                        onPress={openActions}
+                        accessibilityLabel="More booking actions"
+                        style={({ pressed }) => ({
+                          width: 40,
+                          height: 40,
+                          borderRadius: 12,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: theme.surfaceSoft,
+                          borderWidth: 1,
+                          borderColor: theme.line,
+                          transform: [{ scale: pressed ? 0.95 : 1 }],
+                        })}
+                      >
+                        <Ionicons name="ellipsis-horizontal" size={18} color={theme.contentMuted} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {!bookingEnded && tab && tab.session.status !== 'CLOSED' ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingTop: 10,
+                      borderTopWidth: 1,
+                      borderTopColor: theme.line,
+                    }}
+                  >
+                    {tab.session.status === 'OPEN' ? (
+                      <Pressable
+                        disabled={busy || !online || needsVerification}
+                        unstable_pressDelay={0}
+                        onPress={guardedRequestBill}
+                        style={({ pressed }) => {
+                          const dis = busy || !online || needsVerification;
+                          return {
+                            flex: 1,
+                            minHeight: 42,
+                            borderRadius: 12,
+                            borderWidth: 1.5,
+                            borderColor: dis
+                              ? theme.isDark ? 'transparent' : '#E2E8F0'
+                              : theme.isDark ? 'rgba(52, 211, 153, 0.35)' : 'rgba(52, 211, 153, 0.75)',
+                            backgroundColor: dis
+                              ? theme.isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9'
+                              : theme.isDark ? 'rgba(16, 185, 129, 0.15)' : 'rgba(236, 253, 245, 0.95)',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            paddingHorizontal: 14,
+                            elevation: dis ? 0 : 1,
+                            shadowColor: '#059669',
+                            shadowOpacity: dis ? 0 : 0.1,
+                            shadowRadius: 4,
+                            shadowOffset: { width: 0, height: 2 },
+                            transform: [{ scale: pressed && !dis ? 0.98 : 1 }],
+                          };
+                        }}
+                      >
+                        <Ionicons
+                          name="receipt-outline"
+                          size={16}
+                          color={
+                            busy || !online || needsVerification
+                              ? theme.isDark ? 'rgba(255,255,255,0.4)' : '#94A3B8'
+                              : theme.isDark ? '#A7F3D0' : '#065F46'
+                          }
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontFamily: FONTS.sansBold,
+                            fontSize: 14,
+                            color:
+                              busy || !online || needsVerification
+                                ? theme.isDark ? 'rgba(255,255,255,0.4)' : '#94A3B8'
+                                : theme.isDark ? '#A7F3D0' : '#065F46',
+                          }}
+                        >
+                          Close & Bill
+                        </Text>
+                        <Ionicons
+                          name="chevron-forward-outline"
+                          size={16}
+                          color={
+                            busy || !online || needsVerification
+                              ? theme.isDark ? 'rgba(255,255,255,0.4)' : '#94A3B8'
+                              : theme.isDark ? '#A7F3D0' : '#065F46'
+                          }
+                        />
+                      </Pressable>
+                    ) : null}
+
+                    <Pressable
+                      accessibilityLabel="Print Bill"
+                      unstable_pressDelay={0}
+                      onPress={openPrint}
+                      style={({ pressed }) => ({
+                        width: 42,
+                        height: 42,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderWidth: 1.5,
+                        borderColor: theme.isDark ? 'rgba(255,255,255,0.2)' : 'rgba(203, 213, 225, 0.85)',
+                        backgroundColor: theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(248, 250, 252, 0.95)',
+                        transform: [{ scale: pressed ? 0.95 : 1 }],
+                      })}
+                    >
+                      <Ionicons name="print-outline" size={20} color={theme.isDark ? '#FFFFFF' : '#334155'} />
+                    </Pressable>
                   </View>
                 ) : null}
               </>
@@ -1176,122 +1370,6 @@ export default function BookingOrderScreen({ navigation, route }) {
           </View>
         ) : null}
 
-        {/* Billing actions */}
-        {tab && (tab.session.status === 'OPEN' || tab.session.status !== 'CLOSED') ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-            {tab.session.status === 'OPEN' ? (
-              <Pressable
-                disabled={busy || !online || needsVerification}
-                unstable_pressDelay={0} onPress={guardedRequestBill}
-                style={({ pressed }) => {
-                  const dis = busy || !online || needsVerification;
-                  const bg = dis
-                    ? theme.isDark
-                      ? theme.surfaceSoft
-                      : '#F1F5F9'
-                    : theme.isDark
-                      ? 'rgba(16, 185, 129, 0.16)'
-                      : 'rgba(255, 255, 255, 0.96)';
-                  const bdr = dis
-                    ? theme.isDark
-                      ? 'transparent'
-                      : '#E2E8F0'
-                    : theme.isDark
-                      ? 'rgba(52, 211, 153, 0.35)'
-                      : 'rgba(167, 243, 208, 0.9)';
-                  return {
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 10,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: bdr,
-                    backgroundColor: bg,
-                    paddingHorizontal: 16,
-                    paddingVertical: 8,
-                    transform: [{ scale: pressed && !dis ? 0.98 : 1 }],
-                  };
-                }}
-              >
-                <View
-                  style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 999,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: theme.isDark ? 'rgba(52, 211, 153, 0.2)' : 'rgba(20, 83, 45, 0.1)',
-                  }}
-                >
-                  <Ionicons
-                    name="receipt-outline"
-                    size={16}
-                    color={
-                      busy || !online || needsVerification
-                        ? theme.isDark
-                          ? theme.contentSubtle
-                          : '#94A3B8'
-                        : theme.isDark
-                          ? '#A7F3D0'
-                          : '#14532D'
-                    }
-                  />
-                </View>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: FONTS.sansSemi,
-                    fontSize: 13.5,
-                    color:
-                      busy || !online || needsVerification
-                        ? theme.isDark
-                          ? theme.contentSubtle
-                          : '#94A3B8'
-                        : theme.isDark
-                          ? '#A7F3D0'
-                          : '#14532D',
-                  }}
-                >
-                  Generate Bill
-                </Text>
-                <Ionicons
-                  name="chevron-forward-outline"
-                  size={15}
-                  color={
-                    busy || !online || needsVerification
-                      ? theme.isDark
-                        ? theme.contentSubtle
-                        : '#94A3B8'
-                      : theme.isDark
-                        ? '#A7F3D0'
-                        : '#14532D'
-                  }
-                />
-              </Pressable>
-            ) : null}
-
-            {tab.session.status !== 'CLOSED' ? (
-              <Pressable
-                accessibilityLabel="Print Bill"
-                unstable_pressDelay={0} onPress={openPrint}
-                style={({ pressed }) => ({
-                  width: 48,
-                  height: 48,
-                  borderRadius: 999,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: theme.isDark ? 'rgba(255,255,255,0.16)' : '#CBD5E1',
-                  backgroundColor: theme.isDark ? theme.surfaceSoft : 'rgba(255, 255, 255, 0.85)',
-                  transform: [{ scale: pressed ? 0.95 : 1 }],
-                })}
-              >
-                <Ionicons name="print-outline" size={20} color={theme.isDark ? '#FFFFFF' : '#475569'} />
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-
         {billing ? (
           <View style={{ gap: 6 }}>
             <ForestPillButton
@@ -1336,7 +1414,7 @@ export default function BookingOrderScreen({ navigation, route }) {
                   flex: 1,
                   minWidth: 0,
                   height: r.isTablet ? 48 : 42,
-                  borderRadius: 16,
+                  borderRadius: 999,
                   borderWidth: 1.5,
                   borderColor: theme.isDark ? 'rgba(167,139,250,0.35)' : '#C4B5FD',
                   backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
@@ -1390,9 +1468,9 @@ export default function BookingOrderScreen({ navigation, route }) {
                     borderWidth: draftCount > 0 ? 0 : 1,
                     borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : '#DDD6F5',
                     backgroundColor: draftCount > 0 ? 'transparent' : theme.isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
-                    elevation: draftCount > 0 ? 4 : 0,
-                    shadowColor: '#15803D',
-                    shadowOpacity: draftCount > 0 ? 0.28 : 0,
+                    elevation: draftCount > 0 ? 5 : theme.isDark ? 0 : 2,
+                    shadowColor: draftCount > 0 ? '#15803D' : '#6D28D9',
+                    shadowOpacity: draftCount > 0 ? 0.28 : theme.isDark ? 0 : 0.08,
                     shadowRadius: 8,
                     shadowOffset: { width: 0, height: 3 },
                     transform: [{ scale: pressed ? 0.96 : 1 }],
@@ -1480,13 +1558,13 @@ export default function BookingOrderScreen({ navigation, route }) {
                           ? 'rgba(167, 139, 250, 0.4)'
                           : '#DDD6F5',
                       backgroundColor: active
-                        ? 'transparent'
+                        ? '#6D28D9'
                         : theme.isDark
                           ? 'rgba(255, 255, 255, 0.06)'
                           : '#FFFFFF',
-                      elevation: active ? 4 : 0,
-                      shadowColor: '#702CF5',
-                      shadowOpacity: active ? 0.25 : 0,
+                      elevation: active ? 5 : theme.isDark ? 0 : 2,
+                      shadowColor: active ? '#7C3AED' : '#6D28D9',
+                      shadowOpacity: active ? 0.3 : theme.isDark ? 0 : 0.08,
                       shadowRadius: 8,
                       shadowOffset: { width: 0, height: 3 },
                       transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -1638,6 +1716,11 @@ export default function BookingOrderScreen({ navigation, route }) {
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: 5,
+                        elevation: theme.isDark ? 0 : 2,
+                        shadowColor: '#6D28D9',
+                        shadowOpacity: theme.isDark ? 0 : 0.08,
+                        shadowRadius: 5,
+                        shadowOffset: { width: 0, height: 2 },
                         transform: [{ scale: pressed ? 0.95 : 1 }],
                       })}
                     >
@@ -1657,8 +1740,8 @@ export default function BookingOrderScreen({ navigation, route }) {
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
-                    style={{ flex: 1 }}
-                    contentContainerStyle={{ alignItems: 'center', gap: 6, paddingRight: 8 }}
+                    style={{ flex: 1, overflow: 'visible' }}
+                    contentContainerStyle={{ alignItems: 'center', gap: 6, paddingVertical: 4, paddingRight: 8 }}
                   >
                     {orderedCats.map((category) => renderCategoryButton(category, false))}
                   </ScrollView>
@@ -1739,69 +1822,128 @@ export default function BookingOrderScreen({ navigation, route }) {
             </Pressable>
 
             <View style={{ gap: 8 }}>
-              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: theme.contentMuted }}>
-                New order (not sent)
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: '#6366F1' }} />
+                <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 12, letterSpacing: 0.9, textTransform: 'uppercase', color: theme.contentMuted }}>
+                  New order (not sent)
+                </Text>
+              </View>
               {!draft ? (
-                <GlassCard style={{ paddingVertical: 22, alignItems: 'center' }}>
-                  <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted }}>Pick items from the menu</Text>
-                </GlassCard>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    borderRadius: 24,
+                    borderWidth: 1,
+                    borderStyle: 'dashed',
+                    borderColor: theme.isDark ? 'rgba(129, 140, 248, 0.25)' : 'rgba(165, 180, 252, 0.6)',
+                    backgroundColor: theme.isDark ? 'rgba(99, 102, 241, 0.05)' : 'rgba(238, 242, 255, 0.45)',
+                    paddingVertical: 18,
+                    paddingHorizontal: 16,
+                  }}
+                >
+                  <Text style={{ fontSize: 18 }}>🍹</Text>
+                  <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 13.5, color: theme.contentMuted }}>
+                    Pick items from the menu to start a new order
+                  </Text>
+                </View>
               ) : (
-                <GlassCard borderColor={theme.accentBorder} style={{ gap: 10 }}>
-                  {draft.items.map((i) => {
+                <GlassCard borderColor={theme.accentBorder} style={{ gap: 12, borderRadius: 24 }}>
+                  {draft.items.map((i, idx) => {
                     const lineTotal = i.amount ?? i.price * i.qty;
                     return (
-                      <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <Text style={{ fontSize: 24, lineHeight: 28, color: theme.content }}>{iconFor(i.name, i.type)}</Text>
-                        <View style={{ flex: 1, minWidth: 0 }}>
+                      <View
+                        key={i.id}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 12,
+                          paddingBottom: idx < draft.items.length - 1 ? 10 : 0,
+                          borderBottomWidth: idx < draft.items.length - 1 ? 1 : 0,
+                          borderBottomColor: theme.line,
+                        }}
+                      >
+                        <Text style={{ fontSize: 26, lineHeight: 30, color: theme.content }}>{iconFor(i.name, i.type)}</Text>
+                        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                            <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
-                              {i.qty} × {i.name}
-                            </Text>
-                            {i.offer ? <Chip label={i.offer.label} tone="mint" /> : null}
-                          </View>
-                          {i.waiterNote ? (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                              <Ionicons name="create-outline" size={13} color={theme.contentMuted} />
-                              <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
-                                {i.waiterNote}
+                            <View
+                              style={{
+                                borderRadius: 999,
+                                borderWidth: 1,
+                                borderColor: theme.isDark ? 'rgba(251, 113, 133, 0.3)' : 'rgba(136, 19, 55, 0.2)',
+                                backgroundColor: theme.isDark ? 'rgba(244, 63, 94, 0.2)' : 'rgba(136, 19, 55, 0.1)',
+                                paddingHorizontal: 10,
+                                paddingVertical: 2,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontFamily: FONTS.displayExtra,
+                                  fontSize: 16,
+                                  color: theme.isDark ? '#FECDD3' : '#881337',
+                                  fontVariant: ['tabular-nums'],
+                                }}
+                              >
+                                {i.qty} ×
                               </Text>
                             </View>
-                          ) : null}
-                        </View>
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 14.5, color: theme.content, fontVariant: ['tabular-nums'] }}>
-                            {rupees(lineTotal)}
+                            {i.offer ? <Chip label={i.offer.label} tone="mint" /> : null}
+                          </View>
+                          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
+                            {i.name}
                           </Text>
-                          {i.discount > 0 ? (
+                          {i.waiterNote ? (
+                            <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12.5, color: theme.isDark ? '#FCD34D' : '#B45309' }}>
+                              📝 {i.waiterNote}
+                            </Text>
+                          ) : null}
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                             <Text
                               style={{
-                                fontFamily: FONTS.sans,
-                                fontSize: 12,
-                                color: theme.contentSubtle,
-                                textDecorationLine: 'line-through',
+                                fontFamily: FONTS.displayExtra,
+                                fontSize: 16.5,
+                                color: theme.isDark ? '#7DD3FC' : '#1D4ED8',
                                 fontVariant: ['tabular-nums'],
                               }}
                             >
-                              {rupees(i.price * i.qty)}
+                              {rupees(lineTotal)}
                             </Text>
-                          ) : null}
+                            {i.discount > 0 ? (
+                              <Text
+                                style={{
+                                  fontFamily: FONTS.sans,
+                                  fontSize: 12,
+                                  color: theme.contentSubtle,
+                                  textDecorationLine: 'line-through',
+                                  fontVariant: ['tabular-nums'],
+                                }}
+                              >
+                                {rupees(i.price * i.qty)}
+                              </Text>
+                            ) : null}
+                          </View>
                         </View>
                         <Pressable
                           onPress={() => {
                             setNoting(i);
                             setText(i.waiterNote || '');
                           }}
-                          style={{
-                            width: 40,
-                            height: 40,
+                          accessibilityLabel="Note"
+                          style={({ pressed }) => ({
+                            width: 42,
+                            height: 42,
                             borderRadius: 12,
+                            borderWidth: 1,
+                            borderColor: theme.isDark ? 'rgba(251, 191, 36, 0.25)' : 'rgba(252, 211, 77, 0.65)',
+                            backgroundColor: theme.isDark ? 'rgba(245, 158, 11, 0.12)' : 'rgba(255, 251, 235, 0.9)',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            backgroundColor: theme.surfaceSoft,
-                          }}
+                            transform: [{ scale: pressed ? 0.95 : 1 }],
+                          })}
                         >
-                          <Ionicons name="create-outline" size={18} color={theme.content} />
+                          <Text style={{ fontSize: 16 }}>📝</Text>
                         </Pressable>
                       </View>
                     );
@@ -1826,13 +1968,26 @@ export default function BookingOrderScreen({ navigation, route }) {
 
                   <View
                     style={{
-                      ...(draft.offerDiscount > 0 ? { paddingTop: 2 } : { borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 10 }),
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
+                      ...(draft.offerDiscount > 0 ? { paddingTop: 2 } : { borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 12 }),
+                      gap: 2,
                     }}
                   >
-                    <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>Total</Text>
-                    <Text style={{ fontFamily: FONTS.displayBold, fontSize: 17, color: theme.content }}>{rupees(draftTotal)}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 18, color: theme.content }}>Total</Text>
+                      <Text
+                        style={{
+                          fontFamily: FONTS.displayExtra,
+                          fontSize: 19,
+                          color: theme.isDark ? '#7DD3FC' : '#1D4ED8',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {rupees(draftTotal)}
+                      </Text>
+                    </View>
+                    <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 11.5, color: theme.contentMuted }}>
+                      Excludes GST & VAT · applied on final bill
+                    </Text>
                   </View>
 
                   <ForestPillButton
@@ -1933,20 +2088,45 @@ export default function BookingOrderScreen({ navigation, route }) {
                       </View>
 
                       {list.map((i) => (
-                        <GlassCard key={i.id} style={{ gap: 8 }}>
+                        <GlassCard key={i.id} style={{ gap: 10, borderRadius: 24 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                             <Text style={{ fontSize: 25, lineHeight: 30, marginTop: 1, color: theme.content }}>{iconFor(i.name, i.type)}</Text>
-                            <View style={{ flex: 1 }}>
-                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-                                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
-                                  {i.qty} × {i.name}
-                                </Text>
-                                {i.offer ? <Chip label={i.offer.label} tone="mint" /> : null}
+                            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                                  <View
+                                    style={{
+                                      borderRadius: 999,
+                                      borderWidth: 1,
+                                      borderColor: theme.isDark ? 'rgba(251, 113, 133, 0.3)' : 'rgba(136, 19, 55, 0.2)',
+                                      backgroundColor: theme.isDark ? 'rgba(244, 63, 94, 0.2)' : 'rgba(136, 19, 55, 0.1)',
+                                      paddingHorizontal: 9,
+                                      paddingVertical: 2,
+                                    }}
+                                  >
+                                    <Text
+                                      style={{
+                                        fontFamily: FONTS.displayExtra,
+                                        fontSize: 15.5,
+                                        color: theme.isDark ? '#FECDD3' : '#881337',
+                                        fontVariant: ['tabular-nums'],
+                                      }}
+                                    >
+                                      {i.qty} ×
+                                    </Text>
+                                  </View>
+                                  <Text style={{ flexShrink: 1, fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
+                                    {i.name}
+                                  </Text>
+                                  {i.offer ? <Chip label={i.offer.label} tone="mint" /> : null}
+                                </View>
+                                <StatusBadge status={i.status} />
                               </View>
-                              <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted }}>
+                              <Text style={{ fontFamily: FONTS.sans, fontSize: 13, color: theme.contentMuted }}>
                                 <Text
                                   style={{
-                                    fontFamily: FONTS.sansBold,
+                                    fontFamily: FONTS.displayExtra,
+                                    fontSize: 15.5,
                                     color: theme.isDark ? '#7DD3FC' : '#1D4ED8',
                                     fontVariant: ['tabular-nums'],
                                     ...(i.status === 'VOIDED' ? { textDecorationLine: 'line-through', opacity: 0.6 } : null),
@@ -1971,7 +2151,6 @@ export default function BookingOrderScreen({ navigation, route }) {
                                 · {timeOf(i.createdAt)} · {i.waiter}
                               </Text>
                             </View>
-                            <StatusBadge status={i.status} />
                           </View>
 
                           {i.waiterNote ? (
@@ -1990,46 +2169,91 @@ export default function BookingOrderScreen({ navigation, route }) {
 
                           <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
                             {r.ackedAt ? (
-                              <PrimaryButton
-                                small
-                                numberOfLines={1}
-                                icon="repeat-outline"
-                                title="Repeat"
-                                style={{ flex: 1, borderRadius: 12, paddingHorizontal: 8 }}
+                              <Pressable
                                 disabled={!canAdd || busy}
+                                unstable_pressDelay={0}
                                 onPress={() => {
                                   setRepeating(i);
                                   setRepeatQty(i.qty);
                                 }}
-                              />
+                                style={({ pressed }) => ({
+                                  flex: 1,
+                                  minHeight: 38,
+                                  borderRadius: 12,
+                                  borderWidth: 1.5,
+                                  borderColor: theme.isDark ? 'rgba(56, 189, 248, 0.35)' : '#7DD3FC',
+                                  backgroundColor: theme.isDark ? 'rgba(14, 165, 233, 0.12)' : '#F0F9FF',
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 5,
+                                  paddingHorizontal: 8,
+                                  opacity: !canAdd || busy ? 0.5 : pressed ? 0.88 : 1,
+                                })}
+                              >
+                                <Ionicons name="repeat-outline" size={15} color={theme.isDark ? '#7DD3FC' : '#0369A1'} />
+                                <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: theme.isDark ? '#7DD3FC' : '#0369A1' }}>
+                                  Repeat
+                                </Text>
+                              </Pressable>
                             ) : null}
                             {i.status === 'PENDING' || i.status === 'CONFIRMED' ? (
-                              <GhostButton
-                                small
-                                danger
-                                numberOfLines={1}
-                                style={{ flex: 1.25, borderRadius: 12, paddingHorizontal: 8 }}
-                                title="Request Void"
+                              <Pressable
+                                unstable_pressDelay={0}
                                 onPress={() => {
                                   setVoiding(i);
                                   setVoidReason('');
                                   setVoidDropdownOpen(false);
                                   setText('');
                                 }}
-                              />
+                                style={({ pressed }) => ({
+                                  flex: 1,
+                                  minHeight: 38,
+                                  borderRadius: 12,
+                                  borderWidth: 1.5,
+                                  borderColor: theme.isDark ? 'rgba(251, 113, 133, 0.35)' : '#FDA4AF',
+                                  backgroundColor: theme.isDark ? 'rgba(244, 63, 94, 0.12)' : '#FFF1F2',
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 5,
+                                  paddingHorizontal: 8,
+                                  opacity: pressed ? 0.88 : 1,
+                                })}
+                              >
+                                <Ionicons name="trash-outline" size={15} color={theme.isDark ? '#FDA4AF' : '#BE123C'} />
+                                <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: theme.isDark ? '#FDA4AF' : '#BE123C' }}>
+                                  Void
+                                </Text>
+                              </Pressable>
                             ) : null}
                             {i.status !== 'VOIDED' ? (
-                              <GhostButton
-                                small
-                                numberOfLines={1}
-                                style={{ flex: 1, borderRadius: 12, paddingHorizontal: 8 }}
-                                title="Note"
-                                icon="create-outline"
+                              <Pressable
+                                unstable_pressDelay={0}
                                 onPress={() => {
                                   setNoting(i);
                                   setText(i.waiterNote || '');
                                 }}
-                              />
+                                style={({ pressed }) => ({
+                                  flex: 1,
+                                  minHeight: 38,
+                                  borderRadius: 12,
+                                  borderWidth: 1.5,
+                                  borderColor: theme.isDark ? 'rgba(251, 191, 36, 0.35)' : '#FCD34D',
+                                  backgroundColor: theme.isDark ? 'rgba(245, 158, 11, 0.12)' : '#FEFCE8',
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: 5,
+                                  paddingHorizontal: 8,
+                                  opacity: pressed ? 0.88 : 1,
+                                })}
+                              >
+                                <Ionicons name="create-outline" size={15} color={theme.isDark ? '#FCD34D' : '#92400E'} />
+                                <Text numberOfLines={1} style={{ fontFamily: FONTS.sansBold, fontSize: 13, color: theme.isDark ? '#FCD34D' : '#92400E' }}>
+                                  Note
+                                </Text>
+                              </Pressable>
                             ) : null}
                           </View>
                         </GlassCard>

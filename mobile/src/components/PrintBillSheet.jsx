@@ -75,6 +75,7 @@ function buildReceiptDisplay(bill) {
 
 function buildReceiptHtml(bill, formatKey) {
   const fmt = FORMATS.find((f) => f.value === formatKey) || FORMATS[0];
+  const is58 = formatKey === '58';
   const s = bill.session;
   const date = s.billingGeneratedAt || s.closedAt || s.createdAt;
   const paid = s.paymentMethod && s.paymentMethod !== 'ESCAPED';
@@ -94,33 +95,48 @@ function buildReceiptHtml(bill, formatKey) {
   <head>
     <meta charset="utf-8" />
     <style>
-      body { font-family: ui-monospace, Menlo, Courier, monospace; color: #000; background: #fff; margin: 12px; }
-      .receipt { width: ${fmt.width}; font-size: ${fmt.fontSize}; line-height: 1.35; margin: 0 auto; }
-      .rule { border-top: 1px solid #000; margin: 6px 0; }
-      .row { display: flex; justify-content: space-between; gap: 6px; }
+      @page { margin: ${is58 ? '2mm' : '3mm'}; }
+      body { font-family: Verdana, Arial, sans-serif; color: #000000; background: #ffffff; margin: 0; padding: 4px; font-variant-numeric: tabular-nums; }
+      * { box-sizing: border-box; color: #000000; text-shadow: none; }
+      .receipt { width: ${fmt.width}; font-size: ${is58 ? '11px' : '14px'}; line-height: 1.2; letter-spacing: normal; font-weight: 500; margin: 0 auto; }
+      .rule { border-top: 1.5px solid #000000; margin: 5px 0; }
+      .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+      .shop-name { font-size: ${is58 ? '14px' : '17px'}; font-weight: 800; text-align: center; }
+      .shop-meta { font-size: ${is58 ? '10px' : '12px'}; font-weight: 500; text-align: center; }
+      .customer { font-size: ${is58 ? '12px' : '15px'}; font-weight: 500; }
+      .meta { font-size: ${is58 ? '11px' : '14px'}; font-weight: 500; }
+      .dine-in { font-size: ${is58 ? '12px' : '15px'}; font-weight: 700; }
+      .round { font-size: ${is58 ? '12px' : '15px'}; font-weight: 800; }
+      .summary { font-size: ${is58 ? '11px' : '14px'}; font-weight: 500; }
+      .round-off { font-size: ${is58 ? '10px' : '12px'}; font-weight: 500; }
+      .grand-total { font-size: ${is58 ? '14.5px' : '18px'}; font-weight: 800; margin-top: 2px; }
+      .payment { font-size: ${is58 ? '10px' : '12px'}; font-weight: 500; text-align: center; margin-top: 2px; }
+      .thankyou { font-size: ${is58 ? '11px' : '13px'}; font-weight: 700; text-align: center; }
       table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-      th { border-bottom: 1px solid #000; padding: 4px 0; text-align: right; }
-      td { padding: 6px 0 6px 2px; text-align: right; vertical-align: top; overflow-wrap: anywhere; }
-      th:first-child, td:first-child { width: 41%; text-align: left; }
-      th:nth-child(2) { width: 12%; white-space: nowrap; }
+      th { border-bottom: 1.5px solid #000000; padding: 3px 0; font-size: ${is58 ? '10.5px' : '14px'}; font-weight: 600; text-align: right; }
+      td { padding: 3.5px 0 3.5px 2px; font-size: ${is58 ? '10.5px' : '14px'}; font-weight: 500; text-align: right; vertical-align: top; overflow-wrap: anywhere; line-height: 1.2; }
+      th:nth-child(1), td:nth-child(1) { width: 44%; text-align: left; padding-right: 4px; padding-left: 0; }
+      th:nth-child(2), td:nth-child(2) { width: 10%; text-align: center; white-space: nowrap; }
+      th:nth-child(3), td:nth-child(3) { width: 22%; text-align: right; white-space: nowrap; }
+      th:nth-child(4), td:nth-child(4) { width: 24%; text-align: right; white-space: nowrap; }
     </style>
   </head>
   <body>
     <div class="receipt">
-      <div style="text-align:center;">
-        <div style="font-size:1.35em;font-weight:700;">${esc(bill.business.name)}</div>
-        ${bill.business.address ? `<div>${esc(bill.business.address)}</div>` : ''}
-        ${bill.business.phone ? `<div>Ph: ${esc(bill.business.phone)}</div>` : ''}
-        ${bill.business.gstin ? `<div>GSTIN: ${esc(bill.business.gstin)}</div>` : ''}
+      <div>
+        <div class="shop-name">${esc(bill.business.name)}</div>
+        ${bill.business.address ? `<div class="shop-meta">${esc(bill.business.address)}</div>` : ''}
+        ${bill.business.phone ? `<div class="shop-meta">Ph: ${esc(bill.business.phone)}</div>` : ''}
+        ${bill.business.gstin ? `<div class="shop-meta">GSTIN: ${esc(bill.business.gstin)}</div>` : ''}
       </div>
       <div class="rule"></div>
-      <div>Name: ${esc(s.customerName || '')}</div>
+      <div class="customer">Name: ${esc(s.customerName || '')}</div>
       <div class="rule"></div>
-      <div class="row"><span>Date: ${esc(fmtDate(date))}</span><b>Dine In: ${esc(dineIn)}</b></div>
-      <div>${esc(fmtTime(date))}</div>
-      <div>Cashier: ${esc(bill.cashier || bill.waiters.join(', ') || '—')}</div>
-      <div>Bill No.: <b>${esc(bill.billNo)}</b></div>
-      <div><b>Round No.: ${esc(roundNos)}</b></div>
+      <div class="row"><span class="meta">Date: ${esc(fmtDate(date))}</span><span class="dine-in">Dine In: ${esc(dineIn)}</span></div>
+      <div class="meta">${esc(fmtTime(date))}</div>
+      <div class="meta">Cashier: ${esc(bill.cashier || bill.waiters.join(', ') || '—')}</div>
+      <div class="meta">Bill No.: ${esc(bill.billNo)}</div>
+      <div class="round">Round No.: ${esc(roundNos)}</div>
       <div class="rule"></div>
       <table>
         <thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>
@@ -134,17 +150,17 @@ function buildReceiptHtml(bill, formatKey) {
         </tbody>
       </table>
       <div class="rule"></div>
-      <div class="row"><span>Total Qty: ${displayQty}</span><span>Sub Total <b>${(displaySubtotal / 100).toFixed(2)}</b></span></div>
-      ${remainingOfferDiscount > 0 ? `<div class="row"><span>Offer Discount</span><span>-${(remainingOfferDiscount / 100).toFixed(2)}</span></div>` : ''}
-      ${bill.discountPercent > 0 ? `<div class="row"><span>Discount</span><span>${bill.discountPercent}% (${(bill.discountAmount / 100).toFixed(2)})</span></div>` : ''}
-      ${bill.gstRate > 0 ? `<div class="row"><span>CGST ${bill.gstRate / 2}%</span><span>${(bill.cgst / 100).toFixed(2)}</span></div><div class="row"><span>SGST ${bill.gstRate / 2}%</span><span>${(bill.sgst / 100).toFixed(2)}</span></div>` : ''}
-      ${bill.vatRate > 0 ? `<div class="row"><span>VAT ${bill.vatRate}%</span><span>${(bill.vat / 100).toFixed(2)}</span></div>` : ''}
+      <div class="row summary"><span>Total Qty: ${displayQty}</span><span>Sub Total ${(displaySubtotal / 100).toFixed(2)}</span></div>
+      ${remainingOfferDiscount > 0 ? `<div class="row summary"><span>Offer Discount</span><span>-${(remainingOfferDiscount / 100).toFixed(2)}</span></div>` : ''}
+      ${bill.discountPercent > 0 ? `<div class="row summary"><span>Discount ${bill.discountPercent}%</span><span>(${(bill.discountAmount / 100).toFixed(2)})</span></div>` : ''}
+      ${bill.gstRate > 0 ? `<div class="row summary"><span>CGST ${bill.gstRate / 2}%</span><span>${(bill.cgst / 100).toFixed(2)}</span></div><div class="row summary"><span>SGST ${bill.gstRate / 2}%</span><span>${(bill.sgst / 100).toFixed(2)}</span></div>` : ''}
+      ${bill.vatRate > 0 ? `<div class="row summary"><span>VAT ${bill.vatRate}%</span><span>${(bill.vat / 100).toFixed(2)}</span></div>` : ''}
       <div class="rule"></div>
-      <div class="row"><span>Round off</span><span>${bill.roundOff >= 0 ? '+' : ''}${((bill.roundOff || 0) / 100).toFixed(2)}</span></div>
-      <div class="row" style="font-size:1.25em;font-weight:800;"><span>Grand Total</span><span>₹ ${(bill.total / 100).toFixed(2)}</span></div>
-      <div>${esc(statusLine)}</div>
+      <div class="row round-off"><span>Round off</span><span>${bill.roundOff >= 0 ? '+' : ''}${((bill.roundOff || 0) / 100).toFixed(2)}</span></div>
+      <div class="row grand-total"><span>Grand Total</span><span>₹ ${(bill.total / 100).toFixed(2)}</span></div>
+      <div class="payment">${esc(statusLine)}</div>
       <div class="rule"></div>
-      <div style="text-align:center;">Thank you! Visit again.</div>
+      <div class="thankyou">Thank you! Visit again.</div>
     </div>
   </body>
 </html>`;

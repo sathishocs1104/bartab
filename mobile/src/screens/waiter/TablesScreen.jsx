@@ -286,15 +286,16 @@ export default function TablesScreen({ navigation }) {
           <ImageBackground
             source={LOUNGE_BG}
             resizeMode="cover"
-            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: '28%' }}
-            imageStyle={{ opacity: theme.isDark ? 0.22 : 0.65 }}
+            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: '18%' }}
+            imageStyle={{ opacity: theme.isDark ? 0.45 : 0.88 }}
           >
             <LinearGradient
               colors={
                 theme.isDark
-                  ? ['#131026', 'rgba(19, 16, 38, 0.45)', 'rgba(19, 16, 38, 0.05)']
-                  : ['#F4F2FC', 'rgba(244, 242, 252, 0.45)', 'rgba(244, 242, 252, 0.05)']
+                  ? ['#131026', 'rgba(19, 16, 38, 0.35)', 'rgba(19, 16, 38, 0)']
+                  : ['#F4F2FC', 'rgba(244, 242, 252, 0.35)', 'rgba(244, 242, 252, 0)']
               }
+              locations={[0, 0.4, 1]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={{ flex: 1 }}
@@ -522,6 +523,40 @@ export default function TablesScreen({ navigation }) {
                 <SessionPages tableName={t.name} count={sortedBookings.length} stepWidth={sessionCardW + 10}>
                   {sortedBookings.map((b) => {
                     const isBilling = b.session?.status === 'BILLING';
+                    const isOpenSession = !!b.session && !isBilling;
+                    const cardBg = isBilling
+                      ? theme.isDark
+                        ? 'rgba(245, 158, 11, 0.15)'
+                        : '#FFFBEB'
+                      : isOpenSession
+                        ? theme.isDark
+                          ? 'rgba(14, 165, 233, 0.12)'
+                          : '#EFF6FF'
+                        : theme.isDark
+                          ? 'rgba(245, 158, 11, 0.10)'
+                          : '#FEFCE8';
+                    const cardBorder = isBilling
+                      ? theme.isDark
+                        ? 'rgba(251, 191, 36, 0.5)'
+                        : 'rgba(251, 191, 36, 0.85)'
+                      : isOpenSession
+                        ? theme.isDark
+                          ? 'rgba(56, 189, 248, 0.35)'
+                          : '#93C5FD'
+                        : theme.isDark
+                          ? 'rgba(251, 191, 36, 0.35)'
+                          : '#FDE047';
+                    const dotColor = isBilling ? '#F59E0B' : isOpenSession ? '#2563EB' : '#CA8A04';
+                    const dotRing = isBilling
+                      ? 'rgba(253, 230, 138, 0.8)'
+                      : isOpenSession
+                        ? theme.isDark
+                          ? 'rgba(14, 165, 233, 0.3)'
+                          : 'rgba(191, 219, 254, 0.8)'
+                        : theme.isDark
+                          ? 'rgba(245, 158, 11, 0.3)'
+                          : 'rgba(254, 240, 138, 0.8)';
+                    const pillColor = isBilling ? '#F59E0B' : isOpenSession ? '#2563EB' : '#CA8A04';
                     return (
                       <PulseGlowView
                         key={b.id}
@@ -538,18 +573,51 @@ export default function TablesScreen({ navigation }) {
                             borderRadius: 18,
                             padding: 12,
                             gap: 8,
-                            backgroundColor: isBilling ? theme.amberBg : theme.surfaceSoft,
-                            borderWidth: 1,
-                            borderColor: isBilling ? theme.amberBorder : theme.line,
+                            backgroundColor: cardBg,
+                            borderWidth: 1.5,
+                            borderColor: cardBorder,
                             transform: [{ scale: pressed && isWaiter ? 0.98 : 1 }],
                           })}
                         >
-                          <Text
-                            style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}
-                          >
-                            Seat {b.seats.join(', ')}
-                            {b.customerName ? ` · ${b.customerName}` : ''}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <View
+                                style={{
+                                  width: 14,
+                                  height: 14,
+                                  borderRadius: 999,
+                                  backgroundColor: dotRing,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: dotColor }} />
+                              </View>
+                              <Text
+                                numberOfLines={1}
+                                style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 14, color: theme.content }}
+                              >
+                                Seat {b.seats.join(', ')}
+                                {b.customerName ? ` · ${b.customerName}` : ''}
+                              </Text>
+                            </View>
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 2,
+                                borderRadius: 999,
+                                backgroundColor: pillColor,
+                                paddingHorizontal: 10,
+                                paddingVertical: 3,
+                              }}
+                            >
+                              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: '#FFFFFF' }}>
+                                {isBilling ? 'Bill' : 'Order'}
+                              </Text>
+                              <Ionicons name="chevron-forward-outline" size={13} color="#FFFFFF" />
+                            </View>
+                          </View>
 
                           {b.layout?.length > 1 ? (
                             <Chip
@@ -560,11 +628,41 @@ export default function TablesScreen({ navigation }) {
                           ) : null}
 
                           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                            <Chip
-                              label={b.session ? (isBilling ? 'Bill req' : 'Open') : 'Not scanned'}
-                              icon={b.session ? (isBilling ? 'receipt-outline' : 'ellipse-outline') : undefined}
-                              tone={isBilling ? 'amber' : b.session ? 'mint' : 'neutral'}
-                            />
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 4,
+                                borderRadius: 999,
+                                borderWidth: 1,
+                                borderColor: isBilling
+                                  ? 'rgba(251, 191, 36, 0.6)'
+                                  : isOpenSession
+                                    ? 'rgba(16, 185, 129, 0.35)'
+                                    : 'rgba(251, 191, 36, 0.6)',
+                                backgroundColor: theme.isDark
+                                  ? isOpenSession
+                                    ? 'rgba(16, 185, 129, 0.2)'
+                                    : 'rgba(245, 158, 11, 0.2)'
+                                  : '#FFFFFF',
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontFamily: FONTS.sansBold,
+                                  fontSize: 11.5,
+                                  color: isBilling
+                                    ? theme.isDark ? '#FDE68A' : '#92400E'
+                                    : isOpenSession
+                                      ? theme.isDark ? '#6EE7B7' : '#047857'
+                                      : theme.isDark ? '#FCD34D' : '#92400E',
+                                }}
+                              >
+                                {b.session ? (isBilling ? '🧾 Bill requested' : '● Open') : '● Seated'}
+                              </Text>
+                            </View>
                             <BookingTimer startedAt={b.createdAt} />
                           </View>
 

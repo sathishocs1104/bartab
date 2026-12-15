@@ -27,7 +27,11 @@ export default function StaffShellHeader({ navigation }) {
     if (staff?.role === 'MANAGER') {
       navigation.navigate('Sessions', { sessionId: ev.sessionId });
     } else {
-      navigation.navigate('BookingOrder', { bookingId: ev.bookingId });
+      navigation.navigate('BookingOrder', {
+        bookingId: ev.bookingId,
+        collectPaymentSessionId: ev.sessionId,
+        collectTrigger: Date.now(),
+      });
     }
   }, false, 500);
 
