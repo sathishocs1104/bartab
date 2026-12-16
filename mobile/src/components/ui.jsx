@@ -849,7 +849,7 @@ export function PageHeader({ title, subtitle, right }) {
   );
 }
 
-export function BookingTimer({ startedAt }) {
+export function BookingTimer({ startedAt, style }) {
   const { theme } = useTheme();
   const [now, setNow] = useState(Date.now());
 
@@ -862,18 +862,21 @@ export function BookingTimer({ startedAt }) {
   if (!label) return null;
   return (
     <View
-      style={{
-        alignSelf: 'flex-start',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: theme.accentBorder,
-        backgroundColor: theme.accentBg,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-      }}
+      style={[
+        {
+          alignSelf: 'center',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 5,
+          borderRadius: 999,
+          borderWidth: 1,
+          borderColor: theme.accentBorder,
+          backgroundColor: theme.accentBg,
+          paddingHorizontal: 10,
+          paddingVertical: 4,
+        },
+        style,
+      ]}
     >
       <Ionicons name="time-outline" size={13} color={theme.accent} />
       <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: theme.accent, fontVariant: ['tabular-nums'] }}>

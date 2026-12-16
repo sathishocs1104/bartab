@@ -25,10 +25,10 @@ const FORMATS = [
   { value: 'a4', label: 'A4 paper', width: '170mm', fontSize: '14px' },
 ];
 
-const fmtDate = (d) =>
-  new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: '2-digit' });
-const fmtTime = (d) =>
-  new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+const fmtDateFull = (d) =>
+  new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtTime12 = (d) =>
+  new Date(d).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
 
 const esc = (s = '') =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -100,12 +100,13 @@ function buildReceiptHtml(bill, formatKey) {
       .receipt { width: ${fmt.width}; font-size: ${is58 ? '11px' : '14px'}; line-height: 1.2; letter-spacing: normal; font-weight: 500; margin: 0 auto; }
       .rule { border-top: 1.5px solid #000000; margin: 5px 0; }
       .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 2px; }
-      .shop-name { font-size: ${is58 ? '14px' : '17px'}; font-weight: 800; text-align: center; }
+      .shop-name { font-size: ${is58 ? '18px' : '24px'}; font-weight: 900; letter-spacing: 0.5px; text-align: center; line-height: 1.15; }
+      .date-time { font-size: ${is58 ? '10.5px' : '13px'}; font-weight: 500; text-align: center; margin-top: 3px; }
       .shop-meta { font-size: ${is58 ? '10px' : '12px'}; font-weight: 500; text-align: center; }
       .customer { font-size: ${is58 ? '12px' : '15px'}; font-weight: 500; }
       .meta { font-size: ${is58 ? '11px' : '14px'}; font-weight: 500; }
       .dine-in { font-size: ${is58 ? '12px' : '15px'}; font-weight: 700; }
-      .round { font-size: ${is58 ? '12px' : '15px'}; font-weight: 800; }
+      .round { font-size: ${is58 ? '12px' : '15px'}; font-weight: 700; }
       .summary { font-size: ${is58 ? '11px' : '14px'}; font-weight: 500; }
       .round-off { font-size: ${is58 ? '10px' : '12px'}; font-weight: 500; }
       .grand-total { font-size: ${is58 ? '14.5px' : '18px'}; font-weight: 800; margin-top: 2px; }
@@ -124,18 +125,15 @@ function buildReceiptHtml(bill, formatKey) {
     <div class="receipt">
       <div>
         <div class="shop-name">${esc(bill.business.name)}</div>
+        <div class="date-time">${esc(fmtDateFull(date))} | ${esc(fmtTime12(date))}</div>
         ${bill.business.address ? `<div class="shop-meta">${esc(bill.business.address)}</div>` : ''}
         ${bill.business.phone ? `<div class="shop-meta">Ph: ${esc(bill.business.phone)}</div>` : ''}
         ${bill.business.gstin ? `<div class="shop-meta">GSTIN: ${esc(bill.business.gstin)}</div>` : ''}
       </div>
       <div class="rule"></div>
-      <div class="customer">Name: ${esc(s.customerName || '')}</div>
-      <div class="rule"></div>
-      <div class="row"><span class="meta">Date: ${esc(fmtDate(date))}</span><span class="dine-in">Dine In: ${esc(dineIn)}</span></div>
-      <div class="meta">${esc(fmtTime(date))}</div>
-      <div class="meta">Cashier: ${esc(bill.cashier || bill.waiters.join(', ') || '—')}</div>
-      <div class="meta">Bill No.: ${esc(bill.billNo)}</div>
-      <div class="round">Round No.: ${esc(roundNos)}</div>
+      <div class="row"><span class="customer">Name: ${esc(s.customerName || '—')}</span><span class="dine-in">Dine In: ${esc(dineIn)}</span></div>
+      <div class="row"><span class="meta">Cashier: ${esc(bill.cashier || bill.waiters.join(', ') || '—')}</span><span class="round">Round No: ${esc(roundNos)}</span></div>
+      <div class="meta">Bill No: ${esc(bill.billNo)}</div>
       <div class="rule"></div>
       <table>
         <thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>

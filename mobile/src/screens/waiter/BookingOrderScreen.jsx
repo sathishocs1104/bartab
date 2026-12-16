@@ -1184,7 +1184,12 @@ export default function BookingOrderScreen({ navigation, route }) {
                       </Pressable>
                     ) : null}
 
-                    {showTimer ? <BookingTimer startedAt={data.booking.createdAt} /> : null}
+                    {showTimer ? (
+                      <BookingTimer
+                        startedAt={data.booking.createdAt}
+                        style={{ minHeight: 38, paddingHorizontal: 12, justifyContent: 'center' }}
+                      />
+                    ) : null}
 
                     {showActionsBtn ? (
                       <Pressable

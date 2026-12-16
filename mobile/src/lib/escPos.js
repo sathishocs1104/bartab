@@ -57,8 +57,12 @@ function rightAlignedPair(label, value, cols) {
 const money = (paise) => (Number(paise || 0) / 100).toFixed(2);
 const fmtDate = (d) =>
   new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: '2-digit' });
+const fmtDateFull = (d) =>
+  new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' });
 const fmtTime = (d) =>
   new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+const fmtTime12 = (d) =>
+  new Date(d).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
 
 function wrapWords(text, maxWidth) {
   const words = String(text || '').split(/\s+/).filter(Boolean);
@@ -332,6 +336,7 @@ export function buildRasterReceiptPayload(bill, width = 80, barName = '') {
     customerName: s.customerName || '-',
     dateStr: fmtDate(date),
     timeStr: fmtTime(date),
+    dateTimeStr: `${fmtDateFull(date)} | ${fmtTime12(date)}`,
     dineIn,
     cashier,
     billNo: bill.billNo || '-',

@@ -10,8 +10,8 @@ const FORMATS = {
   '58': { label: '58 mm thermal receipt', page: '58mm auto', margin: '2mm', cls: 'receipt-58' },
   a4: { label: 'A4 paper', page: 'A4', margin: '15mm', cls: 'receipt-a4' },
 };
-const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: '2-digit' });
-const fmtTime = (d) => new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+const fmtDateFull = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtTime12 = (d) => new Date(d).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
 
 // The bill itself. Same markup on screen (preview) and on paper.
 export function Receipt({ bill, format }) {
@@ -53,22 +53,21 @@ export function Receipt({ bill, format }) {
     <div className={`receipt ${FORMATS[format].cls}`}>
       <div style={{ textAlign: 'center' }}>
         <div className="receipt-shop-name">{bill.business.name}</div>
+        <div className="receipt-date-time">{fmtDateFull(date)} | {fmtTime12(date)}</div>
         {bill.business.address && <div className="receipt-shop-meta">{bill.business.address}</div>}
         {bill.business.phone && <div className="receipt-shop-meta">Ph: {bill.business.phone}</div>}
         {bill.business.gstin && <div className="receipt-shop-meta">GSTIN: {bill.business.gstin}</div>}
       </div>
       <div className="rule" />
-      <div className="row receipt-customer"><span>Name: {s.customerName || '—'}</span></div>
-      <div className="rule" />
       <div className="row">
-        <span className="receipt-meta">Date: {fmtDate(date)} {fmtTime(date)}</span>
+        <span className="receipt-customer">Name: {s.customerName || '—'}</span>
         <span className="receipt-dine-in">Dine In: {s.layout?.map(t => t.name || t.table).join(', ') || s.table}</span>
       </div>
       <div className="row">
-        <span className="receipt-meta">Bill: {bill.billNo}</span>
-        <span className="receipt-round">Round: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</span>
+        <span className="receipt-meta">Cashier: {bill.cashier || bill.waiters.join(', ') || '—'}</span>
+        <span className="receipt-round">Round No: {(bill.rounds || []).map(r => r.n).filter(Boolean).join(', ') || '—'}</span>
       </div>
-      <div className="receipt-meta">Cashier: {bill.cashier || bill.waiters.join(', ') || '—'}</div>
+      <div className="receipt-meta">Bill No: {bill.billNo}</div>
       <div className="rule" />
       <table className="receipt-items"><thead><tr><th>Item</th><th>Qty.</th><th>Price</th><th>Amount</th></tr></thead>
         <tbody>{displayLines.map((line, i) => <tr key={i}><td>{line.label}</td><td>{line.qty}</td><td>{(line.price/100).toFixed(2)}</td><td>{(line.amount/100).toFixed(2)}</td></tr>)}</tbody>
