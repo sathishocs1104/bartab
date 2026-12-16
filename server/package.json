@@ -6,6 +6,7 @@
     "dev": "node --env-file=.env --watch src/index.js",
     "start": "node --env-file=.env src/index.js",
     "db:push": "prisma db push --skip-generate && prisma generate",
+    "db:migrate:printers": "node --env-file=.env scripts/migrate-printers.js",
     "db:seed": "node --env-file=.env prisma/seed.js",
     "test": "vitest run",
     "db:fresh": "node --env-file=.env scripts/fresh.js",

@@ -369,6 +369,75 @@ export async function sendDirectWifiReceipt(ip, port, bill, width = 80, barName 
   return sendDirectWifiPrint(host, portNum, buildEscPosReceipt(bill, width, barName));
 }
 
+export async function sendDirectWifiReceiptWithTimeout(ip, port, bill, width = 80, barName = '', timeoutMs = 6000) {
+  let timer;
+  try {
+    return await Promise.race([
+      sendDirectWifiReceipt(ip, port, bill, width, barName),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const err = new Error(`Connection timed out (${ip}:${port}). Delivery uncertain — check printer before reprinting.`);
+          err.isTimeout = true;
+          err.uncertain = true;
+          reject(err);
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function printBillToSelectedPrinters({ printers, bill, barName = '', sessionId, staffApi }) {
+  if (!printers.length) return [];
+  if (canDirectWifiPrint()) {
+    const settled = await Promise.allSettled(
+      printers.map(async (printer) => {
+        await sendDirectWifiReceiptWithTimeout(
+          printer.ipAddress,
+          printer.port,
+          bill,
+          Number(printer.paperWidth) === 58 ? 58 : 80,
+          barName,
+          6000
+        );
+        return printer;
+      })
+    );
+    return settled.map((res, idx) => {
+      const p = printers[idx];
+      if (res.status === 'fulfilled') {
+        return {
+          printerId: p.id,
+          name: p.name,
+          ipAddress: p.ipAddress,
+          port: p.port,
+          paperWidth: p.paperWidth,
+          ok: true,
+          status: 'sent',
+        };
+      }
+      const err = res.reason;
+      const uncertain = !!(err?.isTimeout || err?.uncertain || /timeout|timed out/i.test(err?.message || ''));
+      return {
+        printerId: p.id,
+        name: p.name,
+        ipAddress: p.ipAddress,
+        port: p.port,
+        paperWidth: p.paperWidth,
+        ok: false,
+        status: uncertain ? 'uncertain' : 'failed',
+        error: err?.message || 'Connection failed',
+      };
+    });
+  }
+
+  const res = await staffApi.post(`/staff/sessions/${sessionId}/print`, {
+    printerIds: printers.map((p) => p.id),
+  });
+  return Array.isArray(res?.results) ? res.results : [];
+}
+
 export async function sendDirectWifiTestReceipt(ip, port, width = 80, barName = 'Bar Easy') {
   const sampleBill = {
     billNo: 'SAMPLE-001',

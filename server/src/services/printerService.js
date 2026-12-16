@@ -1,5 +1,112 @@
 import net from 'node:net';
+import { prisma } from '../db.js';
 import { HttpError } from '../errors.js';
+
+export function isValidIpv4(value) {
+  const s = String(value || '').trim();
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+  if (!match) return false;
+  return match.slice(1).every((octet) => {
+    const n = Number(octet);
+    return n >= 0 && n <= 255 && String(n) === octet;
+  });
+}
+
+export function isLocalPrinterIp(value) {
+  if (!isValidIpv4(value)) return false;
+  const [a, b] = String(value).trim().split('.').map(Number);
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  return false;
+}
+
+export async function migrateLegacyPrinterIfNeeded(db = prisma) {
+  const count = await db.printer.count();
+  if (count > 0) return false;
+  const settings = await db.billingSettings.findUnique({ where: { id: 'default' } });
+  const ipAddress = String(settings?.printerIp || '').trim();
+  if (!ipAddress) return false;
+  const port = Number(settings?.printerPort) || 9100;
+  const paperWidth = Number(settings?.printerWidth) === 58 ? 58 : 80;
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('printer-migration'))`;
+    if ((await tx.printer.count()) > 0) return false;
+    await tx.printer.upsert({
+      where: { ipAddress_port: { ipAddress, port } },
+      create: {
+        name: 'Billing Printer',
+        ipAddress,
+        port,
+        paperWidth,
+        isActive: true,
+      },
+      update: {},
+    });
+    return true;
+  });
+}
+
+export async function syncBillingSettingsPrinter(tx) {
+  const firstActive = await tx.printer.findFirst({
+    where: { isActive: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  const updateData = firstActive
+    ? { printerIp: firstActive.ipAddress, printerPort: firstActive.port, printerWidth: firstActive.paperWidth }
+    : { printerIp: '', printerPort: 9100, printerWidth: 80 };
+  await tx.billingSettings.upsert({
+    where: { id: 'default' },
+    create: { id: 'default', ...updateData },
+    update: updateData,
+  });
+}
+
+export async function listPrinters(db = prisma, { activeOnly = false } = {}) {
+  await migrateLegacyPrinterIfNeeded(db);
+  return db.printer.findMany({
+    where: activeOnly ? { isActive: true } : undefined,
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+export async function printBillToPrinters({ bill, printers }) {
+  const results = await Promise.allSettled(
+    printers.map(async (printer) => {
+      const payload = buildEscPosReceipt(bill, printer.paperWidth);
+      await sendToWifiPrinter({ ip: printer.ipAddress, port: printer.port, payload });
+      return printer;
+    })
+  );
+  return results.map((res, idx) => {
+    const p = printers[idx];
+    if (res.status === 'fulfilled') {
+      return {
+        printerId: p.id,
+        name: p.name,
+        ipAddress: p.ipAddress,
+        port: p.port,
+        paperWidth: p.paperWidth,
+        ok: true,
+        status: 'sent',
+      };
+    }
+    const err = res.reason;
+    const isTimeout = err?.status === 504;
+    return {
+      printerId: p.id,
+      name: p.name,
+      ipAddress: p.ipAddress,
+      port: p.port,
+      paperWidth: p.paperWidth,
+      ok: false,
+      status: isTimeout ? 'uncertain' : 'failed',
+      error: err?.message || 'Print failed',
+    };
+  });
+}
 
 const ESC = 0x1b;
 const GS = 0x1d;

@@ -120,8 +120,25 @@ CREATE TABLE "BillingSettings" (
     "vatEnabled" BOOLEAN NOT NULL DEFAULT false,
     "vatRate" DOUBLE PRECISION NOT NULL DEFAULT 0,
     "showPricesInCustomerApp" BOOLEAN NOT NULL DEFAULT true,
+    "printerIp" TEXT NOT NULL DEFAULT '',
+    "printerPort" INTEGER NOT NULL DEFAULT 9100,
+    "printerWidth" INTEGER NOT NULL DEFAULT 80,
 
     CONSTRAINT "BillingSettings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Printer" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "ipAddress" TEXT NOT NULL,
+    "port" INTEGER NOT NULL DEFAULT 9100,
+    "paperWidth" INTEGER NOT NULL DEFAULT 80,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Printer_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -219,6 +236,12 @@ CREATE UNIQUE INDEX "MenuCategory_name_key" ON "MenuCategory"("name");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Staff_name_key" ON "Staff"("name");
+
+-- CreateIndex
+CREATE INDEX "Printer_isActive_idx" ON "Printer"("isActive");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Printer_ipAddress_port_key" ON "Printer"("ipAddress", "port");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Session_bookingId_key" ON "Session"("bookingId");

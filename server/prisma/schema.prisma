@@ -127,6 +127,20 @@ model BillingSettings {
   printerWidth Int @default(80)
 }
 
+model Printer {
+  id         String   @id @default(cuid())
+  name       String
+  ipAddress  String
+  port       Int      @default(9100)
+  paperWidth Int      @default(80)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([ipAddress, port])
+  @@index([isActive])
+}
+
 model Session {
   billingGeneratedAt DateTime?
   discountPercent Float @default(0)

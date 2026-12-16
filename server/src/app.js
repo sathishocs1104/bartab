@@ -13,6 +13,7 @@ import { errorHandler } from './errors.js';
 import customer from './routes/customer.js';
 import staff from './routes/staff.js';
 import manager from './routes/manager.js';
+import printers from './routes/printers.js';
 
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
@@ -37,7 +38,7 @@ export function createApp() {
     res.set('Cache-Control', 'no-store').json({ platform: !!context?.platform, ...(context?.platform && { barBaseDomain: baseHost() }), passwordLogin: false, name: context?.bar?.name || 'Unwind', logo: branding?.logo || '' });
   }));
   app.use('/api/platform', platform);
-  app.use('/api', barOnly, customer, staff, manager);
+  app.use('/api', barOnly, customer, staff, manager, printers);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
   // One host: serve the built React app (same origin => cookies, sockets and https just work).
   if (fs.existsSync(path.join(dist, 'index.html'))) {

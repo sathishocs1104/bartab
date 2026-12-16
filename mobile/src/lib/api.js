@@ -188,6 +188,7 @@ export const staffApi = {
   get: (path) => request('GET', path),
   post: (path, body) => request('POST', path, body),
   postBinary: (path, contentType, body, options) => request('POST', path, body, contentType, options),
+  put: (path, body) => request('PUT', path, body),
   patch: (path, body) => request('PATCH', path, body),
   del: (path) => request('DELETE', path),
 };

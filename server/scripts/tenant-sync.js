@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { platformDb } from '../src/db.js';
+import { platformDb, tenantDb } from '../src/db.js';
+import { migrateLegacyPrinterIfNeeded } from '../src/services/printerService.js';
 const run = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'bareasy-sync-'));
@@ -17,6 +18,7 @@ try {
     const url = new URL(process.env.DATABASE_URL);
     url.searchParams.set('schema', bar.schemaName);
     await run(process.execPath, [path.join(root, '../node_modules/prisma/build/index.js'), 'db', 'push', '--schema', target, '--skip-generate'], { env: { ...process.env, DATABASE_URL: url.toString() }, maxBuffer: 1024 * 1024 });
+    await migrateLegacyPrinterIfNeeded(tenantDb(bar.schemaName));
     console.log(`Schema updated: ${bar.slug}`);
   }
 } catch (error) { console.error('Tenant schema update failed. Deployment must stop.', error.stderr || error.message); process.exitCode = 1; }

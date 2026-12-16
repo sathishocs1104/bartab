@@ -11,7 +11,7 @@ import { requireStaff, requireWaiter, signStaffToken } from '../middleware/requi
 import { audit } from '../services/audit.js';
 import { buildPrintableBill } from '../services/billService.js';
 import { getBillingSettings } from '../services/billingSettings.js';
-import { buildEscPosReceipt, sendToWifiPrinter } from '../services/printerService.js';
+import { buildEscPosReceipt, isLocalPrinterIp, listPrinters, printBillToPrinters, sendToWifiPrinter } from '../services/printerService.js';
 import { config } from '../config.js';
 import * as items from '../services/itemService.js';
 import * as rounds from '../services/roundService.js';
@@ -191,10 +191,47 @@ router.get('/staff/sessions/:id/bill', requireStaff, asyncHandler(async (req, re
   res.json(await buildPrintableBill(req.params.id));
 }));
 router.post('/staff/sessions/:id/print', requireStaff, asyncHandler(async (req, res) => {
-  const [bill, settings] = await Promise.all([buildPrintableBill(req.params.id), getBillingSettings()]);
-  const width = req.body?.width === 58 || req.body?.width === 80 ? req.body.width : (settings.printerWidth || 80);
-  await sendToWifiPrinter({ ip: settings.printerIp, port: settings.printerPort || 9100, payload: buildEscPosReceipt(bill, width) });
-  res.json({ ok: true });
+  const body = z.object({
+    printerIds: z.array(z.string().min(1)).min(1).optional(),
+    printerId: z.string().min(1).optional(),
+    width: z.union([z.literal(58), z.literal(80)]).optional(),
+  }).strict().parse(req.body ?? {});
+
+  const requestedIds = body.printerIds ?? (body.printerId ? [body.printerId] : null);
+  const bill = await buildPrintableBill(req.params.id);
+
+  if (requestedIds) {
+    const uniqueIds = [...new Set(requestedIds)];
+    const printers = await prisma.printer.findMany({
+      where: { id: { in: uniqueIds }, isActive: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (printers.length !== uniqueIds.length) {
+      throw new HttpError(400, 'One or more selected printers are inactive or do not exist.');
+    }
+    for (const p of printers) {
+      if (!isLocalPrinterIp(p.ipAddress)) {
+        throw new HttpError(400, `Printer "${p.name}" has an invalid local network address.`);
+      }
+    }
+    const results = await printBillToPrinters({ bill, printers });
+    return res.json({
+      success: true,
+      ok: results.some((r) => r.ok),
+      results,
+    });
+  }
+
+  const [settings, activePrinters] = await Promise.all([
+    getBillingSettings(),
+    listPrinters(prisma, { activeOnly: true }),
+  ]);
+  const primary = activePrinters[0];
+  const ip = primary?.ipAddress || settings.printerIp;
+  const port = primary?.port || settings.printerPort || 9100;
+  const width = body.width ?? primary?.paperWidth ?? settings.printerWidth ?? 80;
+  await sendToWifiPrinter({ ip, port, payload: buildEscPosReceipt(bill, width) });
+  res.json({ ok: true, success: true });
 }));
 
 router.post('/staff/sessions/:id/close', ...requireWaiter, asyncHandler(async (req, res) => {
