@@ -1889,11 +1889,11 @@ export default function BookingOrderScreen({ navigation, route }) {
                                 {i.qty} ×
                               </Text>
                             </View>
+                            <Text style={{ flexShrink: 1, fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
+                              {i.name}
+                            </Text>
                             {i.offer ? <Chip label={i.offer.label} tone="mint" /> : null}
                           </View>
-                          <Text style={{ fontFamily: FONTS.sansBold, fontSize: 15, color: theme.content }}>
-                            {i.name}
-                          </Text>
                           {i.waiterNote ? (
                             <Text style={{ fontFamily: FONTS.sansMedium, fontSize: 12.5, color: theme.isDark ? '#FCD34D' : '#B45309' }}>
                               📝 {i.waiterNote}
@@ -2005,39 +2005,145 @@ export default function BookingOrderScreen({ navigation, route }) {
 
             {data?.sent?.length > 0 ? (
               <View style={{ gap: 8 }}>
-                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: theme.contentMuted }}>
-                  Waiting for customer to scan
-                </Text>
-                {data.sent.map((r) => (
-                  <Pressable
-                    key={r.id}
-                    onPress={() => {
-                      setQrJoin(false);
-                      setQrToken(r.token);
-                    }}
-                  >
-                    <GlassCard borderColor={theme.accentBorder} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Ionicons name="qr-code-outline" size={24} color={theme.accent} />
-                      <Text style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 14, color: theme.content }}>
-                        {r.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
-                      </Text>
-                      <Chip label="Show QR" tone="accent" />
-                    </GlassCard>
-                  </Pressable>
-                ))}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: '#F59E0B' }} />
+                  <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 12, letterSpacing: 0.9, textTransform: 'uppercase', color: theme.isDark ? '#FCD34D' : '#B45309' }}>
+                    Waiting for customer to scan
+                  </Text>
+                </View>
+                {data.sent.map((sentRound) => {
+                  const scanCount = sentRound.items.reduce((n, item) => n + item.qty, 0);
+                  return (
+                    <Pressable
+                      key={sentRound.id}
+                      unstable_pressDelay={0}
+                      onPress={() => {
+                        setQrJoin(false);
+                        setQrToken(sentRound.token);
+                      }}
+                      style={({ pressed }) => ({
+                        transform: [{ scale: pressed ? 0.985 : 1 }],
+                      })}
+                    >
+                      <GlassCard
+                        borderColor={theme.isDark ? 'rgba(251, 191, 36, 0.35)' : 'rgba(251, 191, 36, 0.7)'}
+                        style={{
+                          gap: 10,
+                          borderRadius: 24,
+                          backgroundColor: theme.isDark ? 'rgba(245, 158, 11, 0.08)' : '#FFFFFF',
+                        }}
+                      >
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            paddingBottom: 10,
+                            borderBottomWidth: 1,
+                            borderBottomColor: theme.line,
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                            <View
+                              style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: 10,
+                                backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Text style={{ fontSize: 14 }}>📲</Text>
+                            </View>
+                            <Text numberOfLines={1} style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 13, color: theme.isDark ? '#FCD34D' : '#B45309' }}>
+                              {scanCount} {scanCount === 1 ? 'item' : 'items'} · Scan pending
+                            </Text>
+                          </View>
+                          <View style={{ borderRadius: 999, overflow: 'hidden', elevation: 2, shadowColor: '#7C3AED', shadowOpacity: 0.25, shadowRadius: 6 }}>
+                            <LinearGradient
+                              colors={['#7C3AED', '#5B21B6']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 0 }}
+                              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 5 }}
+                            >
+                              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, color: '#FFFFFF' }}>Show QR</Text>
+                              <Ionicons name="chevron-forward-outline" size={13} color="#FFFFFF" />
+                            </LinearGradient>
+                          </View>
+                        </View>
+                        <View style={{ gap: 6 }}>
+                          {sentRound.items.map((item, idx) => (
+                            <View key={item.id || idx} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <View
+                                style={{
+                                  borderRadius: 999,
+                                  borderWidth: 1,
+                                  borderColor: theme.isDark ? 'rgba(251, 113, 133, 0.3)' : 'rgba(136, 19, 55, 0.2)',
+                                  backgroundColor: theme.isDark ? 'rgba(244, 63, 94, 0.2)' : 'rgba(136, 19, 55, 0.1)',
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 2,
+                                }}
+                              >
+                                <Text
+                                  style={{
+                                    fontFamily: FONTS.displayExtra,
+                                    fontSize: 15.5,
+                                    color: theme.isDark ? '#FECDD3' : '#881337',
+                                    fontVariant: ['tabular-nums'],
+                                  }}
+                                >
+                                  {item.qty} ×
+                                </Text>
+                              </View>
+                              <Text style={{ flex: 1, fontFamily: FONTS.sansBold, fontSize: 14.5, color: theme.content }}>
+                                {item.name}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      </GlassCard>
+                    </Pressable>
+                  );
+                })}
               </View>
             ) : null}
 
             <View style={{ gap: 10 }}>
-              <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: theme.contentMuted }}>
-                Live tab {tab ? `· ${rupees(tab.totals.confirmedTotal)} confirmed` : ''}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: tab ? '#10B981' : '#94A3B8' }} />
+                <Text style={{ fontFamily: FONTS.displayExtra, fontSize: 12, letterSpacing: 0.9, textTransform: 'uppercase', color: theme.contentMuted }}>
+                  Live tab{' '}
+                  {tab ? (
+                    <Text style={{ color: theme.isDark ? '#7DD3FC' : '#1D4ED8' }}>
+                      · {rupees(tab.totals.confirmedTotal)} confirmed
+                    </Text>
+                  ) : null}
+                </Text>
+              </View>
               {!tab ? (
-                <GlassCard style={{ paddingVertical: 22, alignItems: 'center' }}>
-                  <Text style={{ fontFamily: FONTS.sans, fontSize: 14, color: theme.contentMuted, textAlign: 'center' }}>
-                    No tab yet — it opens when the customer scans the first QR.
+                <View
+                  style={{
+                    borderRadius: 24,
+                    borderWidth: 1,
+                    borderStyle: 'dashed',
+                    borderColor: theme.line,
+                    backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.75)',
+                    paddingVertical: 20,
+                    paddingHorizontal: 16,
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ fontSize: 20 }}>🧾</Text>
+                  <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 14, color: theme.content }}>
+                    No tab yet
                   </Text>
-                </GlassCard>
+                  <Text style={{ fontFamily: FONTS.sans, fontSize: 12.5, color: theme.contentMuted, textAlign: 'center' }}>
+                    It opens when the customer scans the first QR.
+                  </Text>
+                </View>
               ) : (
                 [...tab.rounds].reverse().map((r, idx) => {
                   const list = tab.items.filter((i) => i.roundId === r.id);

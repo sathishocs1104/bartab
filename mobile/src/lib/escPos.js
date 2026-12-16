@@ -256,13 +256,144 @@ export function buildEscPosReceipt(bill, width = 80, barName = '') {
   return encodeBase64(buf);
 }
 
-export const canDirectWifiPrint = () => typeof WifiPrinter?.sendBase64 === 'function';
+export const canDirectWifiPrint = () =>
+  typeof WifiPrinter?.sendReceiptRaster === 'function' || typeof WifiPrinter?.sendBase64 === 'function';
 
 export async function sendDirectWifiPrint(ip, port, base64Payload) {
-  if (!canDirectWifiPrint()) {
+  if (typeof WifiPrinter?.sendBase64 !== 'function') {
     throw new Error('Direct WiFi printing is available on Android devices.');
   }
   return WifiPrinter.sendBase64(String(ip).trim(), Number(port) || 9100, base64Payload);
+}
+
+export function buildRasterReceiptPayload(bill, width = 80, barName = '') {
+  const s = bill.session || {};
+  const date = s.billingGeneratedAt || s.closedAt || s.createdAt || Date.now();
+  const paid = s.paymentMethod && s.paymentMethod !== 'ESCAPED';
+  const dineIn = s.layout?.map((t) => t.name || t.table).join(', ') || s.table || '-';
+  const roundNos = (bill.rounds || []).map((r) => r.n).filter(Boolean).join(', ') || '-';
+  const headerName = String(bill.business?.name || barName || 'Bar Easy').trim() || 'Bar Easy';
+  const cashier = bill.cashier || bill.waiters?.join(', ') || headerName;
+  const statusLine = paid
+    ? `Paid via ${s.paymentMethod.replaceAll('_', ' ')}`
+    : s.paymentMethod === 'ESCAPED'
+      ? 'UNPAID'
+      : s.status === 'OPEN'
+        ? 'PROVISIONAL'
+        : 'TO PAY';
+
+  const rawLines = bill.receiptLines || (bill.rounds?.length ? bill.rounds.flatMap((r) => r.lines) : bill.lines) || [];
+  let bogoFreeValue = 0;
+  const items = rawLines.flatMap((line) => {
+    const isBogo = line.offer?.kind === 'BOGO' && line.price > 0 && (line.discount || 0) > 0;
+    const freeQty = isBogo ? Math.min(line.qty, Math.floor(line.discount / line.price)) : 0;
+    if (freeQty <= 0) {
+      return [
+        {
+          name: `${line.name}${line.offer?.kind !== 'BOGO' && line.offer?.label ? ` (${line.offer.label})` : ''}`,
+          qty: String(line.qty),
+          price: money(line.price),
+          amount: money(line.amount),
+        },
+      ];
+    }
+    const freeAmount = freeQty * line.price;
+    bogoFreeValue += freeAmount;
+    const paidQty = line.qty - freeQty;
+    const rows = [];
+    if (paidQty > 0) {
+      rows.push({
+        name: line.name,
+        qty: String(paidQty),
+        price: money(line.price),
+        amount: money(line.amount - (line.discount - freeAmount)),
+      });
+    }
+    rows.push({
+      name: `${line.name} (${line.offer.label || 'BUY X GET Y'})`,
+      qty: String(freeQty),
+      price: '0.00',
+      amount: '0.00',
+    });
+    return rows;
+  });
+
+  const displayQty = items.reduce((sum, l) => sum + Number(l.qty || 0), 0);
+  const displaySubtotal = Math.max(0, (bill.subtotal ?? bill.total) - bogoFreeValue);
+  const remainingOfferDiscount = Math.max(0, (bill.offerDiscount || 0) - bogoFreeValue);
+  const halfGst = bill.gstRate > 0 ? bill.gstRate / 2 : 0;
+
+  return JSON.stringify({
+    width: Number(width) === 58 ? 58 : 80,
+    shopName: headerName,
+    address: bill.business?.address || '',
+    phone: bill.business?.phone || '',
+    gstin: bill.business?.gstin || '',
+    customerName: s.customerName || '-',
+    dateStr: fmtDate(date),
+    timeStr: fmtTime(date),
+    dineIn,
+    cashier,
+    billNo: bill.billNo || '-',
+    roundNos,
+    items,
+    totalQty: String(displayQty),
+    subTotal: money(displaySubtotal),
+    offerDiscount: remainingOfferDiscount > 0 ? `-${money(remainingOfferDiscount)}` : '',
+    discountLabel: bill.discountPercent > 0 ? `Discount ${bill.discountPercent}%` : '',
+    discountVal: bill.discountPercent > 0 ? `(${money(bill.discountAmount)})` : '',
+    cgstLabel: bill.gstRate > 0 ? `CGST ${halfGst}%` : '',
+    cgstVal: bill.gstRate > 0 ? money(bill.cgst) : '',
+    sgstLabel: bill.gstRate > 0 ? `SGST ${halfGst}%` : '',
+    sgstVal: bill.gstRate > 0 ? money(bill.sgst) : '',
+    vatLabel: bill.vatRate > 0 ? `VAT ${bill.vatRate}%` : '',
+    vatVal: bill.vatRate > 0 ? money(bill.vat) : '',
+    roundOff: `${(bill.roundOff || 0) >= 0 ? '+' : ''}${money(bill.roundOff || 0)}`,
+    grandTotal: `₹ ${money(bill.total)}`,
+    statusLine,
+    thankYou: 'Thank you! Visit again.',
+  });
+}
+
+export async function sendDirectWifiReceipt(ip, port, bill, width = 80, barName = '') {
+  const host = String(ip).trim();
+  const portNum = Number(port) || 9100;
+  if (typeof WifiPrinter?.sendReceiptRaster === 'function') {
+    return WifiPrinter.sendReceiptRaster(host, portNum, buildRasterReceiptPayload(bill, width, barName));
+  }
+  return sendDirectWifiPrint(host, portNum, buildEscPosReceipt(bill, width, barName));
+}
+
+export async function sendDirectWifiTestReceipt(ip, port, width = 80, barName = 'Bar Easy') {
+  const sampleBill = {
+    billNo: 'SAMPLE-001',
+    cashier: 'Cashier',
+    subtotal: 287600,
+    discountPercent: 10,
+    discountAmount: 28760,
+    gstRate: 18,
+    cgst: 11648,
+    sgst: 11648,
+    vatRate: 14.5,
+    vat: 21290,
+    roundOff: -26,
+    total: 303400,
+    business: { name: String(barName || 'Bar Easy').trim() || 'Bar Easy' },
+    session: {
+      customerName: 'Sample Guest',
+      table: 'T1',
+      paymentMethod: 'CASH',
+      createdAt: Date.now(),
+    },
+    rounds: [{ n: 1 }],
+    receiptLines: [
+      { name: 'KF Draught 330ml - Serving', qty: 1, price: 29900, amount: 29900 },
+      { name: 'KF Draught 3l - Serving', qty: 1, price: 199900, amount: 199900 },
+      { name: 'Chicken 90 - Plate', qty: 1, price: 48900, amount: 48900 },
+      { name: 'Soda - Serving', qty: 1, price: 8900, amount: 8900 },
+    ],
+  };
+  return sendDirectWifiReceipt(ip, port, sampleBill, width, barName);
 }
 
 export async function getSavedPrinters() {

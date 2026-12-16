@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { staffApi } from '../../lib/api';
-import { buildEscPosTestPage, canDirectWifiPrint, saveWifiPrinter, sendDirectWifiPrint } from '../../lib/escPos';
+import { canDirectWifiPrint, saveWifiPrinter, sendDirectWifiTestReceipt } from '../../lib/escPos';
 import { useStaff } from '../../context/StaffContext';
 import { useTheme } from '../../context/ThemeContext';
 import { FONTS } from '../../theme/tokens';
@@ -82,7 +82,7 @@ export default function BillingSettingsScreen({ navigation }) {
     const width = Number(form?.printerWidth) === 58 ? 58 : 80;
     try {
       if (canDirectWifiPrint()) {
-        await sendDirectWifiPrint(printerIpTrimmed, printerPortNum, buildEscPosTestPage(width, site?.name));
+        await sendDirectWifiTestReceipt(printerIpTrimmed, printerPortNum, width, site?.name);
         await saveWifiPrinter({ ip: printerIpTrimmed, port: printerPortNum, width });
         setMessage(`✓ Test print sent directly to ${printerIpTrimmed}:${printerPortNum} (${width}mm).`);
       } else {

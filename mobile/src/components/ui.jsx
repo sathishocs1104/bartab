@@ -1174,24 +1174,33 @@ export function ForestPillButton({ title, icon = 'checkmark-outline', onPress, d
           maxWidth: r.isTablet ? 360 : undefined,
           minHeight: 50,
           borderRadius: 999,
-          backgroundColor: '#14532D',
+          overflow: 'hidden',
+          backgroundColor: isDisabled ? '#D1D5DB' : '#16A34A',
           paddingHorizontal: r.isTablet ? 28 : 20,
           paddingVertical: 10,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: 10,
-          opacity: isDisabled ? 0.45 : pressed ? 0.9 : 1,
+          opacity: pressed && !isDisabled ? 0.92 : 1,
           transform: [{ scale: pressed && !isDisabled ? 0.97 : 1 }],
-          elevation: 4,
-          shadowColor: '#14532D',
-          shadowOpacity: 0.28,
+          elevation: isDisabled ? 0 : 4,
+          shadowColor: '#15803D',
+          shadowOpacity: isDisabled ? 0 : 0.28,
           shadowRadius: 10,
           shadowOffset: { width: 0, height: 4 },
         },
         style,
       ]}
     >
+      {!isDisabled ? (
+        <LinearGradient
+          colors={['#16A34A', '#15803D']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        />
+      ) : null}
       {loading ? (
         <ActivityIndicator color="#FFFFFF" />
       ) : (

@@ -6,12 +6,11 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { staffApi } from '../lib/api';
 import {
-  buildEscPosReceipt,
   canDirectWifiPrint,
   getSavedPrinters,
   removeWifiPrinter,
   saveWifiPrinter,
-  sendDirectWifiPrint,
+  sendDirectWifiReceipt,
 } from '../lib/escPos';
 import { rupees } from '../lib/format';
 import { useStaff } from '../context/StaffContext';
@@ -244,7 +243,7 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
     setWifiMsg('');
     try {
       if (canDirectWifiPrint() && activePrinter) {
-        await sendDirectWifiPrint(activePrinter.ip, activePrinter.port, buildEscPosReceipt(bill, width, site?.name));
+        await sendDirectWifiReceipt(activePrinter.ip, activePrinter.port, bill, width, site?.name);
         setWifiMsg(`✓ Printed to ${activePrinter.ip}:${activePrinter.port} (${width}mm)`);
       } else {
         await staffApi.post(`/staff/sessions/${sessionId}/print`, { width });
@@ -278,7 +277,7 @@ export default function PrintBillSheet({ sessionId, open, onClose, title = 'Prin
     setErr('');
     setWifiMsg('');
     try {
-      await sendDirectWifiPrint(ip, port, buildEscPosReceipt(bill, width, site?.name));
+      await sendDirectWifiReceipt(ip, port, bill, width, site?.name);
       setWifiMsg(`✓ Printed to ${ip}:${port} (${width}mm)`);
     } catch (e) {
       setErr(e.message);
