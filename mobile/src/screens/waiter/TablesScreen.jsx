@@ -302,21 +302,32 @@ export default function TablesScreen({ navigation }) {
             />
           </ImageBackground>
 
-          <View style={{ maxWidth: '82%' }}>
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              maxWidth: '74%',
+              borderRadius: 16,
+              paddingHorizontal: 12,
+              paddingVertical: 9,
+              backgroundColor: theme.isDark ? 'rgba(19, 16, 38, 0.30)' : 'rgba(248, 246, 255, 0.30)',
+              borderWidth: 1,
+              borderColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.28)',
+            }}
+          >
             <Text style={{ fontFamily: FONTS.displayExtra, fontSize: r.isTablet ? 36 : 30, letterSpacing: -0.8, color: theme.content }}>
               Tables
             </Text>
-            <Text style={{ marginTop: 4, fontFamily: FONTS.sansMedium, fontSize: 14, color: theme.contentMuted }}>
+            <Text style={{ marginTop: 3, fontFamily: FONTS.sansSemi, fontSize: 13.5, color: theme.isDark ? '#E2E8F0' : '#334155' }}>
               {isWaiter ? 'Seat guests and take their order.' : 'Live floor view.'}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 9 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: '#059669' }} />
-                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.contentSubtle }}>Free</Text>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: theme.isDark ? '#CBD5E1' : '#334155' }}>Free</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: '#7C3AED' }} />
-                <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.contentSubtle }}>Occupied</Text>
+                <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: theme.isDark ? '#CBD5E1' : '#334155' }}>Occupied</Text>
               </View>
             </View>
           </View>

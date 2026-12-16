@@ -202,8 +202,8 @@ export default function DashboardScreen({ navigation }) {
             ))}
           </View>
 
-          <View style={{ flexDirection: r.isTablet ? 'row' : 'column', gap: 6 }}>
-            <View style={r.isTablet ? { flex: 1 } : undefined}>
+          <View style={{ flexDirection: r.isTablet ? 'row' : 'column', alignItems: r.isTablet ? 'flex-end' : 'stretch', gap: 8 }}>
+            <View style={r.isTablet ? { flex: 1, minWidth: 160 } : undefined}>
               <SelectSheet
                 compact
                 label="Waiter"
@@ -217,8 +217,8 @@ export default function DashboardScreen({ navigation }) {
             </View>
 
             {period === 'custom' ? (
-              <View style={{ flexDirection: 'row', gap: 6, flex: r.isTablet ? 2 : undefined }}>
-                <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={r.isTablet ? { width: 152, gap: 2 } : { flex: 1, gap: 2 }}>
                   <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.contentMuted }}>From</Text>
                   <DatePickerField
                     label="From date"
@@ -230,7 +230,7 @@ export default function DashboardScreen({ navigation }) {
                     }}
                   />
                 </View>
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={r.isTablet ? { width: 152, gap: 2 } : { flex: 1, gap: 2 }}>
                   <Text style={{ fontFamily: FONTS.sansSemi, fontSize: 11.5, color: theme.contentMuted }}>To</Text>
                   <DatePickerField
                     label="To date"
@@ -308,13 +308,14 @@ export default function DashboardScreen({ navigation }) {
               <View
                 style={{
                   flexDirection: r.isTablet ? 'row' : 'column',
+                  flexWrap: r.isTablet ? 'wrap' : 'nowrap',
                   justifyContent: 'space-between',
                   alignItems: r.isTablet ? 'flex-start' : 'stretch',
-                  gap: 4,
+                  gap: 8,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, ...(r.isTablet ? { flex: 1, minWidth: 220 } : null) }}>
+                  <View style={{ flexShrink: 1 }}>
                     <Text style={{ fontFamily: FONTS.displayBold, fontSize: 16.5, color: theme.content }}>Collected sales trend</Text>
                     <Text style={{ fontFamily: FONTS.sans, fontSize: 12, color: theme.contentMuted }}>
                       Tap a bar for amount and bill count.
@@ -337,7 +338,7 @@ export default function DashboardScreen({ navigation }) {
                     </View>
                   ) : null}
                 </View>
-                <View style={r.isTablet ? { alignItems: 'flex-end' } : undefined}>
+                <View style={r.isTablet ? { alignItems: 'flex-end', flexShrink: 1 } : undefined}>
                   <Text style={{ fontFamily: FONTS.sansBold, fontSize: 12.5, color: theme.content }}>
                     {s.changePercent === null
                       ? 'No comparison baseline'

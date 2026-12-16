@@ -421,19 +421,12 @@ export default function LoginScreen() {
                     </LinearGradient>
                   </Pressable>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <Text
-                      numberOfLines={1}
-                      style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentSubtle, textAlign: 'center', flexShrink: 1 }}
-                    >
-                      {apiOrigin}
-                    </Text>
-                    <Pressable unstable_pressDelay={0} onPress={openBarSetup} hitSlop={8}>
-                      <Text style={{ fontFamily: FONTS.sansBold, fontSize: 11.5, color: theme.accent, textDecorationLine: 'underline' }}>
-                        Bar Setup
-                      </Text>
-                    </Pressable>
-                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontFamily: FONTS.sans, fontSize: 11.5, color: theme.contentSubtle, textAlign: 'center' }}
+                  >
+                    {apiOrigin}
+                  </Text>
                 </>
               )}
             </LinearGradient>

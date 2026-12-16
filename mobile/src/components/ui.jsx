@@ -1987,9 +1987,14 @@ export function DatePickerField({
             fontFamily: FONTS.sansMedium,
             fontSize: compact ? 13 : 14,
             color: value ? theme.content : theme.placeholder,
+            fontVariant: ['tabular-nums'],
           }}
         >
-          {value || placeholder}
+          {(() => {
+            if (!value) return placeholder;
+            const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return m ? `${m[3]}/${m[2]}/${m[1]}` : value;
+          })()}
         </Text>
         {allowClear && value ? (
           <Pressable
