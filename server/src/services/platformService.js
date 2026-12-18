@@ -10,7 +10,7 @@ export const hashToken = token => crypto.createHash('sha256').update(token).dige
 export const publicBar = ({ schemaName, accessVersion, managerId, ...bar }) => bar;
 export const publicAdmin = ({ passwordHash, tokenVersion, ...admin }) => admin;
 
-export async function onboardBar({ name, slug, logo, adminName, password, ownerPhone = '', ownerEmail = '', city = '' }) {
+export async function onboardBar({ name, slug, logo, adminName, password, ownerPhone = '', ownerEmail = '', city = '', paymentEnabled = true, freeUntil = null, planNote = '' }) {
   const schemaName = `bar_${crypto.randomBytes(12).toString('hex')}`;
   const hostname = `${slug}.${baseHost()}`;
   const managerId = crypto.randomUUID();
@@ -22,7 +22,7 @@ export async function onboardBar({ name, slug, logo, adminName, password, ownerP
     await tx.$executeRawUnsafe(`SET LOCAL search_path TO "${schemaName}"`);
     for (const statement of ddl.split(';').map(s => s.trim()).filter(Boolean)) await tx.$executeRawUnsafe(statement);
     await tx.$executeRawUnsafe(`INSERT INTO "${schemaName}"."Staff" (id, name, role, "pinHash", active, "tokenVersion") VALUES ($1,$2,'MANAGER',$3,true,0)`, managerId, adminName, pinHash);
-    return tx.bar.create({ data: { name, slug, hostname, schemaName, logo, adminName, managerId, ownerPhone, ownerEmail, city } });
+    return tx.bar.create({ data: { name, slug, hostname, schemaName, logo, adminName, managerId, ownerPhone, ownerEmail, city, paymentEnabled, freeUntil, planNote } });
   }, { timeout: 30000 }).catch(error => {
     if (error.code === 'P2002') throw new HttpError(409, 'This bar address is already in use');
     throw error;

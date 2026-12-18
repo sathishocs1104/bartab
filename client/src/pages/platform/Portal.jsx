@@ -1,4 +1,5 @@
 import BarQrSheet from '../../components/BarQrSheet.jsx';
+import { QRCodeSVG } from 'qrcode.react';
 import { useSite } from '../../components/SiteContext.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../../components/ui.jsx';
@@ -20,7 +21,13 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 
-const empty = { name: '', slug: '', logo: '', adminName: '', password: '', ownerPhone: '', ownerEmail: '', city: '' };
+const empty = { name: '', slug: '', logo: '', adminName: '', password: '', ownerPhone: '', ownerEmail: '', city: '', paymentEnabled: true, freeUntil: '', nextDueDate: '', planNote: '' };
+const addMonthsIsoDate = (months) => {
+  const d = new Date();
+  d.setMonth(d.getMonth() + months);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const toDateInput = (iso) => (iso ? String(iso).slice(0, 10) : '');
 const greenBtn = 'btn bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white shadow-[0_4px_12px_rgba(21,128,61,0.24)] transition-all duration-[180ms] ease-out hover:from-[#15803D] hover:to-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1';
 
 function PlatformBrandMark({ className = 'h-10 w-10' }) {
@@ -84,16 +91,41 @@ export default function Portal() {
   const [query, setQuery] = useState('');
   const [toggle, setToggle] = useState(null);
   const [copiedKey, setCopiedKey] = useState('');
+  const [bankAccounts, setBankAccounts] = useState([]);
+  const [upiIds, setUpiIds] = useState([]);
+  const [bankSheet, setBankSheet] = useState(null);
+  const [upiSheet, setUpiSheet] = useState(null);
+  const [paymentSheet, setPaymentSheet] = useState(null); // { bar, billingStatus, payments, amountRupees, method, paidAt, nextDueDate, reference, note }
   const inFlight = useRef(false);
 
   const load = async () => setBars((await api('/bars')).bars);
   const loadAdmins = async () => setAdmins((await api('/admins')).admins);
+  const loadPaymentSettings = async () => {
+    const r = await api('/payment-settings');
+    setBankAccounts(r.bankAccounts || []);
+    setUpiIds(r.upiIds || []);
+  };
+  const openBarPayments = async (bar) => {
+    setError('');
+    const r = await api(`/bars/${bar.id}/payments`);
+    setPaymentSheet({
+      bar: r.bar,
+      billingStatus: r.billingStatus,
+      payments: r.payments || [],
+      amountRupees: '',
+      method: 'GPAY',
+      paidAt: addMonthsIsoDate(0),
+      nextDueDate: toDateInput(r.bar.nextDueDate) || addMonthsIsoDate(1),
+      reference: '',
+      note: '',
+    });
+  };
 
   useEffect(() => {
     api('/me')
       .then(async (me) => {
         setUser(me);
-        await Promise.all([load(), loadAdmins()]);
+        await Promise.all([load(), loadAdmins(), loadPaymentSettings()]);
       })
       .catch((e) => {
         if (e.status !== 401) setError(e.message);
@@ -396,6 +428,15 @@ export default function Portal() {
               <button
                 type="button"
                 role="tab"
+                aria-selected={tab === 'payments'}
+                onClick={() => { setTab('payments'); setError(''); }}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${tab === 'payments' ? 'theme-selected' : 'text-content/70 hover:text-content'}`}
+              >
+                Payment Settings
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={tab === 'team'}
                 onClick={() => { setTab('team'); setError(''); }}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${tab === 'team' ? 'theme-selected' : 'text-content/70 hover:text-content'}`}
@@ -559,6 +600,19 @@ export default function Portal() {
                               <span className={`h-1.5 w-1.5 rounded-full ${bar.enabled ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
                               {bar.enabled ? 'Active' : 'Disabled'}
                             </span>
+                            {(() => {
+                              const bs = bar.billingStatus;
+                              if (bs?.status === 'OVERDUE') {
+                                return <span className="inline-flex items-center gap-1 rounded-full bg-rose-glow/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-glow">Overdue · {bs.daysOverdue}d</span>;
+                              }
+                              if (bs?.status === 'GRACE_PERIOD') {
+                                return <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">Grace · {bs.graceDaysLeft}d left</span>;
+                              }
+                              if (bar.paymentEnabled === false) {
+                                return <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">{`Free Trial${bar.freeUntil ? ` · till ${new Date(bar.freeUntil).toLocaleDateString('en-GB')}` : ''}`}</span>;
+                              }
+                              return <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-bold text-accent">{bar.nextDueDate ? `Due ${new Date(bar.nextDueDate).toLocaleDateString('en-GB')}` : 'Payment Enabled'}</span>;
+                            })()}
                             {bar.city && (
                               <span className="rounded-full border border-line/15 bg-tint/[0.05] px-2.5 py-0.5 text-[11px] font-semibold text-content/70">
                                 {bar.city}
@@ -623,13 +677,19 @@ export default function Portal() {
                     </div>
 
                     <div className="mt-4 grid grid-cols-3 gap-2">
-                      <button type="button" className="btn-ghost col-span-3 !min-h-[44px] !rounded-xl !text-sm"
-                        aria-label={`Show QR code for ${bar.name}`} onClick={() => setQrBar(bar)}>
-                        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                          <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6M3 12h6M12 3v6M12 15v6" />
-                        </svg>
-                        QR Code
-                      </button>
+                      <div className="col-span-3 grid grid-cols-2 gap-2">
+                        <button type="button" className="btn-ghost !min-h-[44px] !rounded-xl !text-sm"
+                          aria-label={`Show QR code for ${bar.name}`} onClick={() => setQrBar(bar)}>
+                          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                            <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6M3 12h6M12 3v6M12 15v6" />
+                          </svg>
+                          QR Code
+                        </button>
+                        <button type="button" className="btn-ghost !min-h-[44px] !rounded-xl !text-sm"
+                          disabled={busy} onClick={() => run(() => openBarPayments(bar))}>
+                          💳 Payments
+                        </button>
+                      </div>
                       <button
                         disabled={busy || !bar.enabled}
                         className="btn-primary col-span-3 !min-h-[44px] !rounded-xl !text-sm"
@@ -646,7 +706,14 @@ export default function Portal() {
                         disabled={busy}
                         onClick={() => {
                           setEdit(bar.id);
-                          setForm({ ...empty, ...bar });
+                          setForm({
+                            ...empty,
+                            ...bar,
+                            paymentEnabled: bar.paymentEnabled !== false,
+                            freeUntil: toDateInput(bar.freeUntil),
+                            nextDueDate: toDateInput(bar.nextDueDate),
+                            planNote: bar.planNote || '',
+                          });
                           setError('');
                         }}
                       >
@@ -712,6 +779,178 @@ export default function Portal() {
               </div>
             )}
           </>
+        ) : tab === 'payments' ? (
+          <section className="space-y-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">SaaS Payment Settings</h2>
+                <p className="mt-1 text-sm text-content/65">
+                  Manage common bank accounts and UPI IDs shown to Bar Admins for subscription payments.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  className={`${greenBtn} !min-h-[44px] !w-auto !px-4 !text-sm`}
+                  onClick={() => {
+                    setError('');
+                    setBankSheet({ mode: 'create', accountHolder: '', bankName: '', accountNumber: '', ifsc: '', branch: '', accountType: 'Current', active: true });
+                  }}
+                >
+                  + Add Bank Account
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary !min-h-[44px] !w-auto !px-4 !text-sm"
+                  onClick={() => {
+                    setError('');
+                    setUpiSheet({ mode: 'create', label: '', upiId: '', payeeName: '', active: true });
+                  }}
+                >
+                  + Add UPI ID
+                </button>
+              </div>
+            </div>
+
+            {/* Bank Accounts */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
+                Bank Accounts ({bankAccounts.length})
+              </h3>
+              {bankAccounts.length === 0 ? (
+                <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
+                  No bank accounts added yet. Click <span className="font-semibold text-mint">+ Add Bank Account</span> to add one.
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {bankAccounts.map((b) => (
+                    <article key={b.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h4 className="font-display text-base font-bold">{b.bankName}</h4>
+                            <p className="text-xs text-content/65">{b.accountHolder} · {b.accountType}</p>
+                          </div>
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${b.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${b.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                            {b.active ? 'Active' : 'Inactive'}
+                          </span>
+                        </div>
+                        <div className="mt-3 space-y-1 rounded-2xl border border-line/10 bg-tint/[0.03] p-3 text-xs">
+                          <div><span className="text-content/55">Account No:</span> <strong className="font-mono">{b.accountNumber}</strong></div>
+                          <div><span className="text-content/55">IFSC:</span> <strong className="font-mono">{b.ifsc}</strong></div>
+                          {b.branch && <div><span className="text-content/55">Branch:</span> {b.branch}</div>}
+                        </div>
+                      </div>
+                      <div className="mt-4 grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
+                          onClick={() => run(async () => {
+                            await api(`/payment-settings/banks/${b.id}`, 'PATCH', { active: !b.active });
+                            await loadPaymentSettings();
+                            flashNotice(`${b.bankName} marked ${b.active ? 'inactive' : 'active'}.`);
+                          })}
+                        >
+                          {b.active ? 'Set Inactive' : 'Set Active'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
+                          onClick={() => { setError(''); setBankSheet({ mode: 'edit', ...b }); }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow"
+                          onClick={() => run(async () => {
+                            await api(`/payment-settings/banks/${b.id}`, 'DELETE');
+                            await loadPaymentSettings();
+                            flashNotice('Bank account removed.');
+                          })}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* UPI IDs */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
+                UPI IDs &amp; Scanner Codes ({upiIds.length})
+              </h3>
+              {upiIds.length === 0 ? (
+                <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
+                  No UPI IDs added yet. Click <span className="font-semibold text-accent">+ Add UPI ID</span> to add one.
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {upiIds.map((u) => (
+                    <article key={u.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="truncate font-display text-base font-bold">{u.label || 'Platform UPI'}</h4>
+                            <p className="truncate font-mono text-xs font-semibold text-accent">{u.upiId}</p>
+                            {u.payeeName && <p className="truncate text-xs text-content/65">{u.payeeName}</p>}
+                          </div>
+                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${u.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${u.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                            {u.active ? 'Active' : 'Inactive'}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex justify-center rounded-2xl bg-white p-3">
+                          <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'BarEasy')}&cu=INR`} size={110} />
+                        </div>
+                      </div>
+                      <div className="mt-4 grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
+                          onClick={() => run(async () => {
+                            await api(`/payment-settings/upis/${u.id}`, 'PATCH', { active: !u.active });
+                            await loadPaymentSettings();
+                            flashNotice(`${u.upiId} marked ${u.active ? 'inactive' : 'active'}.`);
+                          })}
+                        >
+                          {u.active ? 'Set Inactive' : 'Set Active'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
+                          onClick={() => { setError(''); setUpiSheet({ mode: 'edit', ...u }); }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow"
+                          onClick={() => run(async () => {
+                            await api(`/payment-settings/upis/${u.id}`, 'DELETE');
+                            await loadPaymentSettings();
+                            flashNotice('UPI ID removed.');
+                          })}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         ) : (
           /* Superadmin Team Tab */
           <section className="space-y-6">
@@ -828,8 +1067,18 @@ export default function Portal() {
                         ownerPhone: form.ownerPhone || '',
                         ownerEmail: form.ownerEmail || '',
                         city: form.city || '',
+                        paymentEnabled: form.paymentEnabled !== false,
+                        freeUntil: form.paymentEnabled !== false ? null : (form.freeUntil || null),
+                        nextDueDate: form.paymentEnabled !== false ? (form.nextDueDate || null) : null,
+                        planNote: form.planNote || '',
                       }
-                    : form;
+                    : {
+                        ...form,
+                        paymentEnabled: form.paymentEnabled !== false,
+                        freeUntil: form.paymentEnabled !== false ? null : (form.freeUntil || null),
+                        nextDueDate: form.paymentEnabled !== false ? (form.nextDueDate || null) : null,
+                        planNote: form.planNote || '',
+                      };
                   await api(edit ? `/bars/${edit}` : '/bars', edit ? 'PATCH' : 'POST', payload);
                   setForm(null);
                   await load();
@@ -919,6 +1168,72 @@ export default function Portal() {
                     className="input mt-1.5 !min-h-[46px] !text-sm"
                     value={form.ownerEmail}
                     onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })}
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-3 rounded-2xl border border-line/15 bg-tint/[0.03] p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-content/60">Billing &amp; Free Trial</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, paymentEnabled: true, freeUntil: '' })}
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${form.paymentEnabled !== false ? 'border-accent bg-accent/15 text-accent' : 'border-line/15 text-content/70'}`}
+                  >
+                    Payment Enabled
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, paymentEnabled: false, freeUntil: form.freeUntil || addMonthsIsoDate(1) })}
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${form.paymentEnabled === false ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'border-line/15 text-content/70'}`}
+                  >
+                    Free Trial
+                  </button>
+                </div>
+                {form.paymentEnabled !== false && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => setForm({ ...form, nextDueDate: addMonthsIsoDate(1) })} className="rounded-lg border border-line/15 bg-tint/[0.05] px-2.5 py-1.5 text-xs font-semibold hover:bg-tint/10">Due in 1 Month</button>
+                      <button type="button" onClick={() => setForm({ ...form, nextDueDate: addMonthsIsoDate(3) })} className="rounded-lg border border-line/15 bg-tint/[0.05] px-2.5 py-1.5 text-xs font-semibold hover:bg-tint/10">Due in 3 Months</button>
+                      <button type="button" onClick={() => setForm({ ...form, nextDueDate: '' })} className="rounded-lg border border-line/15 bg-tint/[0.05] px-2.5 py-1.5 text-xs font-semibold hover:bg-tint/10">Clear Due Date</button>
+                    </div>
+                    <label className="block text-sm font-semibold">
+                      Next Due Date (7-day grace after this date)
+                      <input
+                        type="date"
+                        className="input mt-1.5 !min-h-[44px] !text-sm"
+                        value={form.nextDueDate || ''}
+                        onChange={(e) => setForm({ ...form, nextDueDate: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                )}
+                {form.paymentEnabled === false && (
+                  <div className="space-y-3 pt-1">
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => setForm({ ...form, freeUntil: addMonthsIsoDate(1), planNote: form.planNote || '1 month free trial' })} className="rounded-lg border border-line/15 bg-tint/[0.05] px-2.5 py-1.5 text-xs font-semibold hover:bg-tint/10">+1 Month Free</button>
+                      <button type="button" onClick={() => setForm({ ...form, freeUntil: addMonthsIsoDate(2), planNote: form.planNote || '2 months free trial' })} className="rounded-lg border border-line/15 bg-tint/[0.05] px-2.5 py-1.5 text-xs font-semibold hover:bg-tint/10">+2 Months Free</button>
+                      <button type="button" onClick={() => setForm({ ...form, freeUntil: '' })} className="rounded-lg border border-line/15 bg-tint/[0.05] px-2.5 py-1.5 text-xs font-semibold hover:bg-tint/10">No Expiry</button>
+                    </div>
+                    <label className="block text-sm font-semibold">
+                      Free Until (Optional)
+                      <input
+                        type="date"
+                        className="input mt-1.5 !min-h-[44px] !text-sm"
+                        value={form.freeUntil || ''}
+                        onChange={(e) => setForm({ ...form, freeUntil: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                )}
+                <label className="block text-sm font-semibold">
+                  Plan Note (Optional)
+                  <input
+                    maxLength={160}
+                    placeholder="e.g. 2 months free testing"
+                    className="input mt-1.5 !min-h-[44px] !text-sm"
+                    value={form.planNote || ''}
+                    onChange={(e) => setForm({ ...form, planNote: e.target.value })}
                   />
                 </label>
               </div>
@@ -1189,6 +1504,292 @@ export default function Portal() {
                 </p>
               )}
             </form>
+          )}
+        </Sheet>
+
+        {/* Bank Account Modal */}
+        <Sheet
+          open={!!bankSheet}
+          onClose={() => { if (!busy) setBankSheet(null); }}
+          title={bankSheet?.mode === 'edit' ? 'Edit Bank Account' : 'Add Bank Account'}
+          footer={
+            <button type="submit" form="bank-form" className="btn-primary !min-h-[48px]" disabled={busy}>
+              {busy ? 'Saving…' : 'Save Bank Account'}
+            </button>
+          }
+        >
+          {bankSheet && (
+            <form
+              id="bank-form"
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  const payload = {
+                    accountHolder: bankSheet.accountHolder,
+                    bankName: bankSheet.bankName,
+                    accountNumber: bankSheet.accountNumber,
+                    ifsc: bankSheet.ifsc,
+                    branch: bankSheet.branch || '',
+                    accountType: bankSheet.accountType || 'Current',
+                    active: bankSheet.active !== false,
+                  };
+                  await api(
+                    bankSheet.mode === 'edit' ? `/payment-settings/banks/${bankSheet.id}` : '/payment-settings/banks',
+                    bankSheet.mode === 'edit' ? 'PATCH' : 'POST',
+                    payload
+                  );
+                  setBankSheet(null);
+                  await loadPaymentSettings();
+                  flashNotice('Bank account saved.');
+                });
+              }}
+            >
+              <label className="block text-sm font-semibold">Account Holder Name
+                <input required className="input mt-1.5 !min-h-[46px]" value={bankSheet.accountHolder} onChange={(e) => setBankSheet({ ...bankSheet, accountHolder: e.target.value })} />
+              </label>
+              <label className="block text-sm font-semibold">Bank Name
+                <input required className="input mt-1.5 !min-h-[46px]" placeholder="e.g. HDFC Bank" value={bankSheet.bankName} onChange={(e) => setBankSheet({ ...bankSheet, bankName: e.target.value })} />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-semibold">Account Number
+                  <input required className="input mt-1.5 !min-h-[46px]" value={bankSheet.accountNumber} onChange={(e) => setBankSheet({ ...bankSheet, accountNumber: e.target.value })} />
+                </label>
+                <label className="block text-sm font-semibold">IFSC Code
+                  <input required className="input mt-1.5 !min-h-[46px] uppercase" value={bankSheet.ifsc} onChange={(e) => setBankSheet({ ...bankSheet, ifsc: e.target.value.toUpperCase() })} />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-semibold">Branch (Optional)
+                  <input className="input mt-1.5 !min-h-[46px]" value={bankSheet.branch || ''} onChange={(e) => setBankSheet({ ...bankSheet, branch: e.target.value })} />
+                </label>
+                <label className="block text-sm font-semibold">Account Type
+                  <select className="input mt-1.5 !min-h-[46px]" value={bankSheet.accountType || 'Current'} onChange={(e) => setBankSheet({ ...bankSheet, accountType: e.target.value })}>
+                    <option value="Current">Current</option>
+                    <option value="Savings">Savings</option>
+                  </select>
+                </label>
+              </div>
+              <label className="flex items-center gap-2.5 text-sm font-semibold">
+                <input type="checkbox" checked={bankSheet.active !== false} onChange={(e) => setBankSheet({ ...bankSheet, active: e.target.checked })} />
+                Active (visible to Bar Admins)
+              </label>
+              {error && <p role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 p-3 text-sm font-semibold text-rose-glow">{error}</p>}
+            </form>
+          )}
+        </Sheet>
+
+        {/* UPI ID Modal */}
+        <Sheet
+          open={!!upiSheet}
+          onClose={() => { if (!busy) setUpiSheet(null); }}
+          title={upiSheet?.mode === 'edit' ? 'Edit UPI ID' : 'Add UPI ID'}
+          footer={
+            <button type="submit" form="upi-form" className="btn-primary !min-h-[48px]" disabled={busy}>
+              {busy ? 'Saving…' : 'Save UPI ID'}
+            </button>
+          }
+        >
+          {upiSheet && (
+            <form
+              id="upi-form"
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  const payload = {
+                    label: upiSheet.label || '',
+                    upiId: upiSheet.upiId,
+                    payeeName: upiSheet.payeeName || '',
+                    active: upiSheet.active !== false,
+                  };
+                  await api(
+                    upiSheet.mode === 'edit' ? `/payment-settings/upis/${upiSheet.id}` : '/payment-settings/upis',
+                    upiSheet.mode === 'edit' ? 'PATCH' : 'POST',
+                    payload
+                  );
+                  setUpiSheet(null);
+                  await loadPaymentSettings();
+                  flashNotice('UPI ID saved.');
+                });
+              }}
+            >
+              <label className="block text-sm font-semibold">Label (Optional)
+                <input className="input mt-1.5 !min-h-[46px]" placeholder="e.g. Primary Business UPI" value={upiSheet.label || ''} onChange={(e) => setUpiSheet({ ...upiSheet, label: e.target.value })} />
+              </label>
+              <label className="block text-sm font-semibold">UPI ID
+                <input required className="input mt-1.5 !min-h-[46px]" placeholder="e.g. oclock@okicici" value={upiSheet.upiId} onChange={(e) => setUpiSheet({ ...upiSheet, upiId: e.target.value })} />
+              </label>
+              <label className="block text-sm font-semibold">Payee / Company Name (Optional)
+                <input className="input mt-1.5 !min-h-[46px]" placeholder="e.g. O Clock Software" value={upiSheet.payeeName || ''} onChange={(e) => setUpiSheet({ ...upiSheet, payeeName: e.target.value })} />
+              </label>
+              <label className="flex items-center gap-2.5 text-sm font-semibold">
+                <input type="checkbox" checked={upiSheet.active !== false} onChange={(e) => setUpiSheet({ ...upiSheet, active: e.target.checked })} />
+                Active (visible to Bar Admins)
+              </label>
+              {error && <p role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 p-3 text-sm font-semibold text-rose-glow">{error}</p>}
+            </form>
+          )}
+        </Sheet>
+
+        {/* Manual Bar Payment & Billing History Sheet */}
+        <Sheet
+          open={!!paymentSheet}
+          onClose={() => { if (!busy) setPaymentSheet(null); }}
+          title={paymentSheet ? `Payments · ${paymentSheet.bar.name}` : 'Payments'}
+        >
+          {paymentSheet && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-line/15 bg-tint/[0.04] p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold uppercase tracking-wider text-content/70">Status: {paymentSheet.billingStatus?.status}</span>
+                  {paymentSheet.billingStatus?.dueDate && (
+                    <span>Due: <strong>{new Date(paymentSheet.billingStatus.dueDate).toLocaleDateString('en-GB')}</strong></span>
+                  )}
+                </div>
+                {paymentSheet.billingStatus?.status === 'GRACE_PERIOD' && (
+                  <p className="mt-1 font-semibold text-amber-600 dark:text-amber-300">
+                    7-day grace period active ({paymentSheet.billingStatus.graceDaysLeft} day(s) left).
+                  </p>
+                )}
+              </div>
+
+              <form
+                className="space-y-3 rounded-2xl border border-line/15 bg-tint/[0.03] p-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(async () => {
+                    const rupeesVal = Number(paymentSheet.amountRupees);
+                    if (!Number.isFinite(rupeesVal) || rupeesVal <= 0) {
+                      throw new Error('Enter a valid amount in ₹');
+                    }
+                    await api(`/bars/${paymentSheet.bar.id}/payments`, 'POST', {
+                      amount: Math.round(rupeesVal * 100),
+                      method: paymentSheet.method,
+                      paidAt: paymentSheet.paidAt,
+                      nextDueDate: paymentSheet.nextDueDate || null,
+                      reference: paymentSheet.reference || '',
+                      note: paymentSheet.note || '',
+                    });
+                    await Promise.all([load(), openBarPayments(paymentSheet.bar)]);
+                    flashNotice('Manual payment recorded.');
+                  });
+                }}
+              >
+                <h4 className="text-xs font-bold uppercase tracking-wider text-content/60">Record Manual Payment</h4>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-semibold">Amount (₹)
+                    <input
+                      required
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      placeholder="e.g. 2999"
+                      className="input mt-1 !min-h-[42px] !text-sm"
+                      value={paymentSheet.amountRupees}
+                      onChange={(e) => setPaymentSheet({ ...paymentSheet, amountRupees: e.target.value })}
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold">Payment Method
+                    <select
+                      className="input mt-1 !min-h-[42px] !text-sm"
+                      value={paymentSheet.method}
+                      onChange={(e) => setPaymentSheet({ ...paymentSheet, method: e.target.value })}
+                    >
+                      <option value="GPAY">GPay / UPI</option>
+                      <option value="BANK_TRANSFER">Bank Transfer</option>
+                      <option value="CASH">Cash</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-semibold">Payment Date
+                    <input
+                      required
+                      type="date"
+                      className="input mt-1 !min-h-[42px] !text-sm"
+                      value={paymentSheet.paidAt}
+                      onChange={(e) => setPaymentSheet({ ...paymentSheet, paidAt: e.target.value })}
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold">Next Due Date
+                    <input
+                      type="date"
+                      className="input mt-1 !min-h-[42px] !text-sm"
+                      value={paymentSheet.nextDueDate || ''}
+                      onChange={(e) => setPaymentSheet({ ...paymentSheet, nextDueDate: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(1) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Month</button>
+                  <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(3) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+3 Months</button>
+                  <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(12) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Year</button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-semibold">Reference / UTR (Optional)
+                    <input
+                      maxLength={120}
+                      placeholder="e.g. UTR / GPay Ref"
+                      className="input mt-1 !min-h-[42px] !text-sm"
+                      value={paymentSheet.reference}
+                      onChange={(e) => setPaymentSheet({ ...paymentSheet, reference: e.target.value })}
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold">Note (Optional)
+                    <input
+                      maxLength={240}
+                      placeholder="e.g. Dec monthly fee"
+                      className="input mt-1 !min-h-[42px] !text-sm"
+                      value={paymentSheet.note}
+                      onChange={(e) => setPaymentSheet({ ...paymentSheet, note: e.target.value })}
+                    />
+                  </label>
+                </div>
+                {error && <p role="alert" className="text-xs font-semibold text-rose-glow">{error}</p>}
+                <button type="submit" disabled={busy} className={`${greenBtn} !min-h-[44px] !text-sm`}>
+                  {busy ? 'Recording…' : 'Record Payment'}
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-content/60">
+                  Payment History ({paymentSheet.payments.length})
+                </h4>
+                {paymentSheet.payments.length === 0 ? (
+                  <p className="rounded-2xl border border-line/10 p-4 text-center text-xs text-content/60">No payments recorded yet.</p>
+                ) : (
+                  <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                    {paymentSheet.payments.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line/10 bg-tint/[0.03] px-3.5 py-2.5 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-bold">
+                            ₹{(p.amount / 100).toLocaleString('en-IN')} · {p.method.replace('_', ' ')}
+                          </div>
+                          <div className="text-content/65">
+                            {new Date(p.paidAt).toLocaleDateString('en-GB')}
+                            {p.reference ? ` · Ref: ${p.reference}` : ''}
+                            {p.note ? ` · ${p.note}` : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-glow hover:bg-rose-glow/10"
+                          onClick={() => run(async () => {
+                            await api(`/bars/${paymentSheet.bar.id}/payments/${p.id}`, 'DELETE');
+                            await openBarPayments(paymentSheet.bar);
+                            flashNotice('Payment entry deleted.');
+                          })}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </Sheet>
 

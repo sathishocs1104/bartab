@@ -24,6 +24,7 @@ import Sessions from './pages/admin/Sessions.jsx';
 import BillingSettings from './pages/admin/BillingSettings.jsx';
 import Offers from './pages/admin/Offers.jsx';
 import AuditLog from './pages/admin/AuditLog.jsx';
+import PaymentInfo from './pages/admin/PaymentInfo.jsx';
 
 // Customer and staff trees are separate providers: a customer page never touches a staff token.
 const CustomerLayout = () => <CustomerProvider><Outlet /><JoinRequestModal /></CustomerProvider>;
@@ -59,6 +60,7 @@ export default function App() {
           <Route path="/admin/predictions" element={<RequireStaff role="MANAGER"><Predictions /></RequireStaff>} />
           <Route path="/admin/sessions" element={<RequireStaff role="MANAGER"><Sessions /></RequireStaff>} />
           <Route path="/admin/billing" element={<RequireStaff role="MANAGER"><BillingSettings /></RequireStaff>} />
+          <Route path="/admin/payment-info" element={<RequireStaff role="MANAGER"><PaymentInfo /></RequireStaff>} />
           <Route path="/admin/audit" element={<RequireStaff role="MANAGER"><AuditLog /></RequireStaff>} />
         </Route>
       </Route>

@@ -5,7 +5,9 @@ import { Router, raw } from 'express';
 import { exportWorkbook, importWorkbook } from '../services/menuWorkbook.js';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { prisma } from '../db.js';
+import { platformDb, prisma } from '../db.js';
+import { currentTenant } from '../tenantContext.js';
+import { computeBarBillingStatus } from '../services/billingStatus.js';
 import { HttpError, asyncHandler } from '../errors.js';
 import { audit } from '../services/audit.js';
 import { requireManager } from '../middleware/requireStaff.js';
@@ -504,6 +506,34 @@ router.get('/admin/audit', ...requireManager, asyncHandler(async (req, res) => {
   res.json({
     nextCursor: page.length > 30 ? logs.at(-1).id : null,
     logs: logs.map(({ session, ...l }) => ({ ...l, table: session?.table.name ?? null })),
+  });
+}));
+
+router.get('/admin/platform-payment', ...requireManager, asyncHandler(async (_req, res) => {
+  const barId = currentTenant()?.bar?.id;
+  const bar = barId
+    ? await platformDb.bar.findUnique({
+        where: { id: barId },
+        select: { id: true, name: true, paymentEnabled: true, freeUntil: true, nextDueDate: true, planNote: true },
+      })
+    : null;
+
+  const [bankAccounts, upiIds, payments] = await Promise.all([
+    platformDb.platformBankAccount.findMany({ where: { active: true }, orderBy: { createdAt: 'desc' } }),
+    platformDb.platformUpiId.findMany({ where: { active: true }, orderBy: { createdAt: 'desc' } }),
+    barId
+      ? platformDb.platformPayment.findMany({
+          where: { barId },
+          orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }],
+        })
+      : [],
+  ]);
+
+  res.json({
+    plan: computeBarBillingStatus(bar),
+    payments,
+    bankAccounts,
+    upiIds,
   });
 }));
 

@@ -263,21 +263,64 @@ model PlatformAdmin {
 }
 
 model Bar {
-  id            String           @id @default(cuid())
-  name          String
-  slug          String           @unique
-  hostname      String           @unique
-  schemaName    String           @unique
-  logo          String           @default("")
-  adminName     String
-  managerId     String
-  ownerPhone    String           @default("")
-  ownerEmail    String           @default("")
-  city          String           @default("")
-  enabled       Boolean          @default(true)
-  accessVersion Int              @default(0)
-  createdAt     DateTime         @default(now())
-  grants        BarAccessGrant[]
+  id             String           @id @default(cuid())
+  name           String
+  slug           String           @unique
+  hostname       String           @unique
+  schemaName     String           @unique
+  logo           String           @default("")
+  adminName      String
+  managerId      String
+  ownerPhone     String           @default("")
+  ownerEmail     String           @default("")
+  city           String           @default("")
+  enabled        Boolean          @default(true)
+  paymentEnabled Boolean           @default(true)
+  freeUntil      DateTime?
+  nextDueDate    DateTime?
+  planNote       String            @default("")
+  accessVersion  Int               @default(0)
+  createdAt      DateTime          @default(now())
+  grants         BarAccessGrant[]
+  payments       PlatformPayment[]
+}
+
+model PlatformPayment {
+  id          String    @id @default(cuid())
+  barId       String
+  bar         Bar       @relation(fields: [barId], references: [id], onDelete: Cascade)
+  amount      Int       // in paise
+  method      String    // GPAY | BANK_TRANSFER | CASH
+  paidAt      DateTime
+  periodStart DateTime?
+  periodEnd   DateTime?
+  reference   String    @default("")
+  note        String    @default("")
+  recordedBy  String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([barId, paidAt])
+}
+
+model PlatformBankAccount {
+  id            String   @id @default(cuid())
+  accountHolder String
+  bankName      String
+  accountNumber String
+  ifsc          String
+  branch        String   @default("")
+  accountType   String   @default("Current")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+model PlatformUpiId {
+  id        String   @id @default(cuid())
+  label     String   @default("")
+  upiId     String
+  payeeName String   @default("")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
 }
 
 model BarAccessGrant {

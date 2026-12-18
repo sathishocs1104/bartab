@@ -5,6 +5,7 @@ import { ThemeToggle, ThemeIconToggle } from './ThemeContext.jsx';
 import UnwindMark from './UnwindMark.jsx';
 import ChangePin from './ChangePin.jsx';
 import { useStaff } from './StaffContext.jsx';
+import { staffApi } from '../lib/api.js';
 import { Aurora, OfflineBanner, Sheet } from './ui.jsx';
 
 const ChairSvg = ({ className = 'h-5 w-5' }) => (
@@ -32,6 +33,7 @@ const NAV = {
     { to: '/admin/offers', icon: '🏷️', label: 'Offers' },
     { to: '/admin/sessions', icon: '🧾', label: 'Sales' },
     { to: '/admin/billing', icon: '⚙️', label: 'Settings' },
+    { to: '/admin/payment-info', icon: '💳', label: 'Payment Info' },
     { to: '/admin/audit', icon: '🔍', label: 'Audit' },
   ],
 };
@@ -43,6 +45,13 @@ export default function StaffShell() {
   const nav = useNavigate();
   const tableHome = useLocation().pathname === '/staff';
   const [billAlerts, setBillAlerts] = useState([]);
+  const [billingAlert, setBillingAlert] = useState(null);
+  const [alertDismissed, setAlertDismissed] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    staffApi.get('/staff/billing-alert').then(setBillingAlert).catch(() => {});
+  }, [pathname]);
 
   // A customer asked for the bill -> vibration + a banner that stays until handled.
   useEffect(() => {
@@ -155,6 +164,52 @@ export default function StaffShell() {
           </button>
         </div>}
         <div className="staff-page mx-auto max-w-6xl px-4 pt-5 xl:px-6 xl:pt-2">
+          {billingAlert?.showAlert && !alertDismissed && (
+            <div
+              role="alert"
+              className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm shadow-sm ${
+                billingAlert.status === 'OVERDUE'
+                  ? 'border-rose-glow/40 bg-rose-glow/10 text-rose-glow'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="text-lg" aria-hidden="true">{billingAlert.status === 'OVERDUE' ? '⚠️' : '🔔'}</span>
+                <div>
+                  {staff.role === 'MANAGER' ? (
+                    <span>
+                      <strong>{billingAlert.status === 'OVERDUE' ? 'Subscription Payment Overdue:' : `Payment Due (${billingAlert.graceDaysLeft}d left in 7-day grace period):`}</strong>{' '}
+                      Please pay via Bank Transfer or UPI to keep your bar active.
+                    </span>
+                  ) : (
+                    <span>
+                      <strong>Payment Reminder:</strong> BarEasy subscription payment is due
+                      {billingAlert.status === 'GRACE_PERIOD' ? ` (${billingAlert.graceDaysLeft} day(s) left in grace period)` : ''}.
+                      Please inform your Manager.
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {staff.role === 'MANAGER' && (
+                  <NavLink
+                    to="/admin/payment-info"
+                    className="rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-extrabold hover:bg-amber-500/30"
+                  >
+                    View Billing →
+                  </NavLink>
+                )}
+                <button
+                  type="button"
+                  aria-label="Dismiss alert"
+                  onClick={() => setAlertDismissed(true)}
+                  className="rounded-lg px-2 py-1 text-xs font-bold opacity-70 hover:opacity-100"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </div>
       </div>

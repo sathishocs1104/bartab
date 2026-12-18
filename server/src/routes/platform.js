@@ -8,6 +8,7 @@ import { config } from '../config.js';
 import { currentTenant } from '../tenantContext.js';
 import { asyncHandler, HttpError } from '../errors.js';
 import { hashToken, onboardBar, publicAdmin, publicBar, resetBarAdminPin } from '../services/platformService.js';
+import { computeBarBillingStatus } from '../services/billingStatus.js';
 import { disconnectBar, disconnectPlatformAdmin } from '../socket/index.js';
 
 const router = Router();
@@ -113,13 +114,32 @@ router.patch('/admins/:id', asyncHandler(async (req, res) => {
 }));
 
 router.get('/bars', asyncHandler(async (_req, res) => {
-  res.json({ bars: (await platformDb.bar.findMany({ orderBy: { createdAt: 'desc' } })).map(publicBar) });
+  const rows = await platformDb.bar.findMany({
+    orderBy: { createdAt: 'desc' },
+    include: { payments: { orderBy: { paidAt: 'desc' }, take: 1 } },
+  });
+  res.json({
+    bars: rows.map(({ payments, ...bar }) => ({
+      ...publicBar(bar),
+      billingStatus: computeBarBillingStatus(bar),
+      lastPayment: payments[0] || null,
+    })),
+  });
 }));
 
 const logo = z.string().max(400000).refine(value => value === '' || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value), 'Use a PNG, JPEG or WebP logo under 250 KB');
 const optionalPhone = z.string().trim().max(30).optional();
 const optionalEmail = z.string().trim().max(120).refine(v => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Enter a valid email address').optional();
 const optionalCity = z.string().trim().max(80).optional();
+const optionalFreeUntil = z.union([z.string().datetime(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(''), z.null()])
+  .optional()
+  .transform((v) => {
+    if (v === undefined) return undefined;
+    if (v === null || v === '') return null;
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T23:59:59.999+05:30`) : new Date(v);
+    if (Number.isNaN(d.getTime())) throw new HttpError(400, 'Invalid free-until date');
+    return d;
+  });
 
 router.post('/bars', asyncHandler(async (req, res) => {
   const body = z.object({
@@ -131,8 +151,13 @@ router.post('/bars', asyncHandler(async (req, res) => {
     ownerPhone: optionalPhone,
     ownerEmail: optionalEmail,
     city: optionalCity,
+    paymentEnabled: z.boolean().optional(),
+    freeUntil: optionalFreeUntil,
+    nextDueDate: optionalFreeUntil,
+    planNote: z.string().trim().max(160).optional(),
   }).strict().parse(req.body);
-  res.status(201).json({ bar: publicBar(await onboardBar(body)) });
+  const created = await onboardBar(body);
+  res.status(201).json({ bar: { ...publicBar(created), billingStatus: computeBarBillingStatus(created), lastPayment: null } });
 }));
 
 router.patch('/bars/:id', asyncHandler(async (req, res) => {
@@ -143,13 +168,17 @@ router.patch('/bars/:id', asyncHandler(async (req, res) => {
     ownerPhone: optionalPhone,
     ownerEmail: optionalEmail,
     city: optionalCity,
+    paymentEnabled: z.boolean().optional(),
+    freeUntil: optionalFreeUntil,
+    nextDueDate: optionalFreeUntil,
+    planNote: z.string().trim().max(160).optional(),
   }).strict().parse(req.body);
   const bar = await platformDb.bar.update({
     where: { id: req.params.id },
     data: { ...body, ...(body.enabled !== undefined && { accessVersion: { increment: 1 } }) },
   });
   if (body.enabled !== undefined) disconnectBar(bar.id);
-  res.json({ bar: publicBar(bar) });
+  res.json({ bar: { ...publicBar(bar), billingStatus: computeBarBillingStatus(bar) } });
 }));
 
 router.post('/bars/:id/reset-pin', asyncHandler(async (req, res) => {
@@ -167,6 +196,136 @@ router.post('/bars/:id/access', asyncHandler(async (req, res) => {
   const devPort = process.env.BAR_DEV_PORT || ((bar.hostname === 'localhost' || bar.hostname.endsWith('.localhost')) ? 5173 : '');
   const origin = !config.prod && devPort ? `http://${bar.hostname}:${Number(devPort)}` : `https://${bar.hostname}`;
   res.json({ url: `${origin}/platform-access#${token}` });
+}));
+
+// SaaS common payment settings (Bank Accounts & UPI IDs)
+const bankAccountBody = z.object({
+  accountHolder: z.string().trim().min(1).max(120),
+  bankName: z.string().trim().min(1).max(120),
+  accountNumber: z.string().trim().min(4).max(40),
+  ifsc: z.string().trim().min(4).max(20).transform((v) => v.toUpperCase()),
+  branch: z.string().trim().max(120).optional().default(''),
+  accountType: z.enum(['Current', 'Savings']).optional().default('Current'),
+  active: z.boolean().optional().default(true),
+}).strict();
+
+const upiBody = z.object({
+  label: z.string().trim().max(80).optional().default(''),
+  upiId: z.string().trim().min(3).max(120).refine((v) => v.includes('@') && !/\s/.test(v), 'Enter a valid UPI ID (e.g. name@bank)'),
+  payeeName: z.string().trim().max(120).optional().default(''),
+  active: z.boolean().optional().default(true),
+}).strict();
+
+router.get('/payment-settings', asyncHandler(async (_req, res) => {
+  const [bankAccounts, upiIds] = await Promise.all([
+    platformDb.platformBankAccount.findMany({ orderBy: { createdAt: 'desc' } }),
+    platformDb.platformUpiId.findMany({ orderBy: { createdAt: 'desc' } }),
+  ]);
+  res.json({ bankAccounts, upiIds });
+}));
+
+router.post('/payment-settings/banks', asyncHandler(async (req, res) => {
+  const data = bankAccountBody.parse(req.body);
+  const bankAccount = await platformDb.platformBankAccount.create({ data });
+  res.status(201).json({ bankAccount });
+}));
+
+router.patch('/payment-settings/banks/:id', asyncHandler(async (req, res) => {
+  const data = bankAccountBody.partial().parse(req.body);
+  const bankAccount = await platformDb.platformBankAccount.update({ where: { id: req.params.id }, data });
+  res.json({ bankAccount });
+}));
+
+router.delete('/payment-settings/banks/:id', asyncHandler(async (req, res) => {
+  await platformDb.platformBankAccount.delete({ where: { id: req.params.id } });
+  res.json({ ok: true });
+}));
+
+router.post('/payment-settings/upis', asyncHandler(async (req, res) => {
+  const data = upiBody.parse(req.body);
+  const upi = await platformDb.platformUpiId.create({ data });
+  res.status(201).json({ upi });
+}));
+
+router.patch('/payment-settings/upis/:id', asyncHandler(async (req, res) => {
+  const data = upiBody.partial().parse(req.body);
+  const upi = await platformDb.platformUpiId.update({ where: { id: req.params.id }, data });
+  res.json({ upi });
+}));
+
+router.delete('/payment-settings/upis/:id', asyncHandler(async (req, res) => {
+  await platformDb.platformUpiId.delete({ where: { id: req.params.id } });
+  res.json({ ok: true });
+}));
+
+// Manual Bar Payment Recording & History
+router.get('/bars/:id/payments', asyncHandler(async (req, res) => {
+  const bar = await platformDb.bar.findUnique({ where: { id: req.params.id } });
+  if (!bar) throw new HttpError(404, 'Bar not found');
+  const payments = await platformDb.platformPayment.findMany({
+    where: { barId: bar.id },
+    orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }],
+  });
+  res.json({
+    bar: { ...publicBar(bar), billingStatus: computeBarBillingStatus(bar) },
+    payments,
+  });
+}));
+
+router.post('/bars/:id/payments', asyncHandler(async (req, res) => {
+  const body = z.object({
+    amount: z.number().int().positive().max(100_000_000), // paise
+    method: z.enum(['GPAY', 'BANK_TRANSFER', 'CASH']),
+    paidAt: optionalFreeUntil,
+    periodStart: optionalFreeUntil,
+    periodEnd: optionalFreeUntil,
+    nextDueDate: optionalFreeUntil,
+    reference: z.string().trim().max(120).optional().default(''),
+    note: z.string().trim().max(240).optional().default(''),
+  }).strict().parse(req.body);
+
+  const bar = await platformDb.bar.findUnique({ where: { id: req.params.id } });
+  if (!bar) throw new HttpError(404, 'Bar not found');
+
+  const paidAt = body.paidAt || new Date();
+  const nextDue = body.nextDueDate !== undefined ? body.nextDueDate : (body.periodEnd ?? bar.nextDueDate);
+
+  const result = await platformDb.$transaction(async (tx) => {
+    const payment = await tx.platformPayment.create({
+      data: {
+        barId: bar.id,
+        amount: body.amount,
+        method: body.method,
+        paidAt,
+        periodStart: body.periodStart || null,
+        periodEnd: body.periodEnd || null,
+        reference: body.reference,
+        note: body.note,
+        recordedBy: req.platformAdmin.username,
+      },
+    });
+    const updatedBar = await tx.bar.update({
+      where: { id: bar.id },
+      data: {
+        paymentEnabled: true,
+        freeUntil: null,
+        nextDueDate: nextDue,
+      },
+    });
+    return { payment, bar: updatedBar };
+  });
+
+  res.status(201).json({
+    payment: result.payment,
+    bar: { ...publicBar(result.bar), billingStatus: computeBarBillingStatus(result.bar) },
+  });
+}));
+
+router.delete('/bars/:id/payments/:paymentId', asyncHandler(async (req, res) => {
+  await platformDb.platformPayment.deleteMany({
+    where: { id: req.params.paymentId, barId: req.params.id },
+  });
+  res.json({ ok: true });
 }));
 
 export default router;

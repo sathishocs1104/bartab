@@ -5,7 +5,8 @@ import { createRecovery } from '../services/recoveryService.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
-import { prisma } from '../db.js';
+import { platformDb, prisma } from '../db.js';
+import { computeBarBillingStatus } from '../services/billingStatus.js';
 import { HttpError, asyncHandler } from '../errors.js';
 import { requireStaff, requireWaiter, signStaffToken } from '../middleware/requireStaff.js';
 import { audit } from '../services/audit.js';
@@ -23,6 +24,17 @@ import { publishSession, publishStaff } from '../socket/index.js';
 import { sortMenu } from '../services/menuService.js';
 
 const router = Router();
+
+router.get('/staff/billing-alert', requireStaff, asyncHandler(async (_req, res) => {
+  const barId = currentTenant()?.bar?.id;
+  const bar = barId
+    ? await platformDb.bar.findUnique({
+        where: { id: barId },
+        select: { id: true, paymentEnabled: true, freeUntil: true, nextDueDate: true, planNote: true },
+      })
+    : null;
+  res.json(computeBarBillingStatus(bar));
+}));
 
 // Tiny in-memory brute-force guard for PIN login (4-digit PINs are guessable).
 const attempts = new Map();
