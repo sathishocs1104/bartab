@@ -819,143 +819,150 @@ export default function Portal() {
               </div>
             </div>
 
-            {/* Bank Accounts */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
-                Bank Accounts ({bankAccounts.length})
-              </h3>
-              {bankAccounts.length === 0 ? (
-                <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
-                  No bank accounts added yet. Click <span className="font-semibold text-mint">+ Add Bank Account</span> to add one.
+            <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+              {/* Bank Accounts */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
+                    Bank Accounts ({bankAccounts.length})
+                  </h3>
                 </div>
-              ) : (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {bankAccounts.map((b) => (
-                    <article key={b.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
-                      <div>
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h4 className="font-display text-base font-bold">{b.bankName}</h4>
-                            <p className="text-xs text-content/65">{b.accountHolder} · {b.accountType}</p>
+                {bankAccounts.length === 0 ? (
+                  <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
+                    No bank accounts added yet. Click <span className="font-semibold text-mint">+ Add Bank Account</span> to add one.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {bankAccounts.map((b) => (
+                      <article key={b.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
+                        <div>
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <h4 className="font-display text-lg font-extrabold">{b.bankName}</h4>
+                              <p className="text-xs text-content/65">{b.accountHolder} · {b.accountType}</p>
+                            </div>
+                            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${b.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${b.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                              {b.active ? 'Active' : 'Inactive'}
+                            </span>
                           </div>
-                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${b.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${b.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
-                            {b.active ? 'Active' : 'Inactive'}
-                          </span>
+                          <div className="mt-4 divide-y divide-line/10 rounded-2xl border border-line/10 bg-tint/[0.03] px-3.5 text-xs">
+                            <div className="flex items-center justify-between gap-3 py-2.5"><span className="text-content/60">Account Holder</span><strong className="text-right">{b.accountHolder}</strong></div>
+                            <div className="flex items-center justify-between gap-3 py-2.5"><span className="text-content/60">Account No</span><strong className="font-mono">{b.accountNumber}</strong></div>
+                            <div className="flex items-center justify-between gap-3 py-2.5"><span className="text-content/60">IFSC Code</span><strong className="font-mono">{b.ifsc}</strong></div>
+                            {b.branch && <div className="flex items-center justify-between gap-3 py-2.5"><span className="text-content/60">Branch</span><strong className="text-right">{b.branch}</strong></div>}
+                          </div>
                         </div>
-                        <div className="mt-3 space-y-1 rounded-2xl border border-line/10 bg-tint/[0.03] p-3 text-xs">
-                          <div><span className="text-content/55">Account No:</span> <strong className="font-mono">{b.accountNumber}</strong></div>
-                          <div><span className="text-content/55">IFSC:</span> <strong className="font-mono">{b.ifsc}</strong></div>
-                          {b.branch && <div><span className="text-content/55">Branch:</span> {b.branch}</div>}
+                        <div className="mt-4 grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs whitespace-nowrap"
+                            onClick={() => run(async () => {
+                              await api(`/payment-settings/banks/${b.id}`, 'PATCH', { active: !b.active });
+                              await loadPaymentSettings();
+                              flashNotice(`${b.bankName} marked ${b.active ? 'inactive' : 'active'}.`);
+                            })}
+                          >
+                            {b.active ? 'Set Inactive' : 'Set Active'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs"
+                            onClick={() => { setError(''); setBankSheet({ mode: 'edit', ...b }); }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow"
+                            onClick={() => run(async () => {
+                              await api(`/payment-settings/banks/${b.id}`, 'DELETE');
+                              await loadPaymentSettings();
+                              flashNotice('Bank account removed.');
+                            })}
+                          >
+                            Delete
+                          </button>
                         </div>
-                      </div>
-                      <div className="mt-4 grid grid-cols-3 gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
-                          onClick={() => run(async () => {
-                            await api(`/payment-settings/banks/${b.id}`, 'PATCH', { active: !b.active });
-                            await loadPaymentSettings();
-                            flashNotice(`${b.bankName} marked ${b.active ? 'inactive' : 'active'}.`);
-                          })}
-                        >
-                          {b.active ? 'Set Inactive' : 'Set Active'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
-                          onClick={() => { setError(''); setBankSheet({ mode: 'edit', ...b }); }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow"
-                          onClick={() => run(async () => {
-                            await api(`/payment-settings/banks/${b.id}`, 'DELETE');
-                            await loadPaymentSettings();
-                            flashNotice('Bank account removed.');
-                          })}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            {/* UPI IDs */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
-                UPI IDs &amp; Scanner Codes ({upiIds.length})
-              </h3>
-              {upiIds.length === 0 ? (
-                <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
-                  No UPI IDs added yet. Click <span className="font-semibold text-accent">+ Add UPI ID</span> to add one.
+              {/* UPI IDs */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
+                    UPI IDs &amp; Scanner Codes ({upiIds.length})
+                  </h3>
                 </div>
-              ) : (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {upiIds.map((u) => (
-                    <article key={u.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h4 className="truncate font-display text-base font-bold">{u.label || 'Platform UPI'}</h4>
-                            <p className="truncate font-mono text-xs font-semibold text-accent">{u.upiId}</p>
-                            {u.payeeName && <p className="truncate text-xs text-content/65">{u.payeeName}</p>}
+                {upiIds.length === 0 ? (
+                  <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
+                    No UPI IDs added yet. Click <span className="font-semibold text-accent">+ Add UPI ID</span> to add one.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {upiIds.map((u) => (
+                      <article key={u.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h4 className="truncate font-display text-lg font-extrabold">{u.label || 'Platform UPI'}</h4>
+                              <p className="truncate font-mono text-xs font-semibold text-accent">{u.upiId}</p>
+                              {u.payeeName && <p className="truncate text-xs text-content/65">{u.payeeName}</p>}
+                            </div>
+                            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${u.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${u.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                              {u.active ? 'Active' : 'Inactive'}
+                            </span>
                           </div>
-                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${u.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${u.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
-                            {u.active ? 'Active' : 'Inactive'}
-                          </span>
+                          <div className="mt-4 flex justify-center rounded-2xl border border-line/10 bg-white p-4">
+                            <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`} size={136} />
+                          </div>
                         </div>
-                        <div className="mt-3 flex justify-center rounded-2xl bg-white p-3">
-                          <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`} size={110} />
+                        <div className="mt-4 grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs whitespace-nowrap"
+                            onClick={() => run(async () => {
+                              await api(`/payment-settings/upis/${u.id}`, 'PATCH', { active: !u.active });
+                              await loadPaymentSettings();
+                              flashNotice(`${u.upiId} marked ${u.active ? 'inactive' : 'active'}.`);
+                            })}
+                          >
+                            {u.active ? 'Set Inactive' : 'Set Active'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs"
+                            onClick={() => { setError(''); setUpiSheet({ mode: 'edit', ...u }); }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow"
+                            onClick={() => run(async () => {
+                              await api(`/payment-settings/upis/${u.id}`, 'DELETE');
+                              await loadPaymentSettings();
+                              flashNotice('UPI ID removed.');
+                            })}
+                          >
+                            Delete
+                          </button>
                         </div>
-                      </div>
-                      <div className="mt-4 grid grid-cols-3 gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
-                          onClick={() => run(async () => {
-                            await api(`/payment-settings/upis/${u.id}`, 'PATCH', { active: !u.active });
-                            await loadPaymentSettings();
-                            flashNotice(`${u.upiId} marked ${u.active ? 'inactive' : 'active'}.`);
-                          })}
-                        >
-                          {u.active ? 'Set Inactive' : 'Set Active'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs"
-                          onClick={() => { setError(''); setUpiSheet({ mode: 'edit', ...u }); }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="btn-ghost !min-h-[38px] !rounded-xl !text-xs hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow"
-                          onClick={() => run(async () => {
-                            await api(`/payment-settings/upis/${u.id}`, 'DELETE');
-                            await loadPaymentSettings();
-                            flashNotice('UPI ID removed.');
-                          })}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         ) : (
