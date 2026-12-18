@@ -179,7 +179,7 @@ export function buildEscPosReceipt(bill, width = 80) {
   const displayQty = displayLines.reduce((sum, l) => sum + l.qty, 0);
   const displaySubtotal = Math.max(0, (bill.subtotal ?? bill.total) - bogoFreeValue);
   const remainingOfferDiscount = Math.max(0, (bill.offerDiscount || 0) - bogoFreeValue);
-  const headerName = String(bill.business?.name || 'Bar Easy').trim() || 'Bar Easy';
+  const headerName = String(bill.business?.name || 'SmartSip').trim() || 'SmartSip';
   const cashier = bill.cashier || bill.waiters?.join(', ') || headerName;
 
   const areaDots = is58 ? 360 : 480;
@@ -266,10 +266,10 @@ export function buildEscPosReceipt(bill, width = 80) {
   return Buffer.concat(chunks);
 }
 
-export function buildEscPosTestPage(width = 80, barName = 'Bar Easy') {
+export function buildEscPosTestPage(width = 80, barName = 'SmartSip') {
   const cols = Number(width) === 58 ? 32 : 48;
   const rule = '='.repeat(cols);
-  const title = String(barName || 'Bar Easy').trim() || 'Bar Easy';
+  const title = String(barName || 'SmartSip').trim() || 'SmartSip';
   const chunks = [
     INIT,
     ALIGN_CENTER,

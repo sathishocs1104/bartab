@@ -71,7 +71,7 @@ router.post('/admin/billing-settings/test-print', ...requireManager, asyncHandle
   const ip = body.printerIp ?? saved.printerIp;
   const port = body.printerPort ?? saved.printerPort ?? 9100;
   const width = body.printerWidth ?? saved.printerWidth ?? 80;
-  const barName = req.tenant?.name || config.business?.name || 'Bar Easy';
+  const barName = req.tenant?.name || config.business?.name || 'SmartSip';
   await sendToWifiPrinter({ ip, port, payload: buildEscPosTestPage(width, barName) });
   res.json({ ok: true, ip, port, width });
 }));

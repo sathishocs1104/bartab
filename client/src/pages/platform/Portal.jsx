@@ -266,7 +266,7 @@ export default function Portal() {
               <div className="text-center">
                 <div className="mx-auto inline-flex items-center gap-2.5 rounded-full border border-accent/20 bg-accent/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-widest text-accent">
                   <span className="h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
-                  BarEasy SaaS Platform
+                  SmartSip SaaS Platform
                 </div>
 
                 <div className="mt-4 flex justify-center">
@@ -415,7 +415,7 @@ export default function Portal() {
           <div className="flex items-center gap-3">
             <PlatformBrandMark className="h-10 w-10 shrink-0" />
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-widest text-accent">BarEasy · Superadmin</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-accent">SmartSip · Superadmin</p>
               <h1 className="font-display text-lg font-extrabold leading-tight sm:text-xl">Platform Console</h1>
             </div>
           </div>
@@ -915,7 +915,7 @@ export default function Portal() {
                           </span>
                         </div>
                         <div className="mt-3 flex justify-center rounded-2xl bg-white p-3">
-                          <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'BarEasy')}&cu=INR`} size={110} />
+                          <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`} size={110} />
                         </div>
                       </div>
                       <div className="mt-4 grid grid-cols-3 gap-2">
@@ -965,7 +965,7 @@ export default function Portal() {
               <div>
                 <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Superadmin Team</h2>
                 <p className="mt-1 text-sm text-content/65">
-                  Add team members who can onboard and manage bars on BarEasy.
+                  Add team members who can onboard and manage bars on SmartSip.
                 </p>
               </div>
               <button
@@ -1769,10 +1769,25 @@ export default function Portal() {
                       />
                     </label>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(1) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Month</button>
-                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(3) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+3 Months</button>
-                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(12) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Year</button>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      [1, '+1 Month', 'border-emerald-500/35 bg-emerald-500/12 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/20', 'border-emerald-800 bg-emerald-700 text-white shadow-sm dark:border-emerald-400 dark:bg-emerald-600'],
+                      [3, '+3 Months', 'border-violet-500/35 bg-violet-500/12 text-violet-800 dark:text-violet-200 hover:bg-violet-500/20', 'border-violet-800 bg-violet-700 text-white shadow-sm dark:border-violet-400 dark:bg-violet-600'],
+                      [12, '+1 Year', 'border-indigo-500/35 bg-indigo-500/12 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-500/20', 'border-indigo-900 bg-indigo-800 text-white shadow-sm dark:border-indigo-400 dark:bg-indigo-600'],
+                    ].map(([months, label, idleCls, activeCls]) => {
+                      const targetDate = addMonthsIsoDate(months);
+                      const selected = paymentSheet.nextDueDate === targetDate;
+                      return (
+                        <button
+                          key={months}
+                          type="button"
+                          onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: targetDate })}
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${selected ? activeCls : idleCls}`}
+                        >
+                          {selected ? `✓ ${label}` : label}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-xs font-semibold">Reference / UTR (Optional)
@@ -1819,10 +1834,24 @@ export default function Portal() {
                   <p className="text-xs text-content/75">
                     Give this bar free access for testing (₹0). No payment alerts will be shown during the free period.
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, freeUntil: addMonthsIsoDate(1), freeNote: '1 month free trial' })} className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold hover:bg-amber-500/20">+1 Month Free</button>
-                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, freeUntil: addMonthsIsoDate(2), freeNote: '2 months free trial' })} className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold hover:bg-amber-500/20">+2 Months Free</button>
-                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, freeUntil: '', freeNote: 'Unlimited free access' })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">No Expiry</button>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      [addMonthsIsoDate(1), '+1 Month Free', '1 month free trial', 'border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-200 hover:bg-amber-500/20', 'border-amber-800 bg-amber-700 text-white shadow-sm'],
+                      [addMonthsIsoDate(2), '+2 Months Free', '2 months free trial', 'border-orange-500/35 bg-orange-500/12 text-orange-800 dark:text-orange-200 hover:bg-orange-500/20', 'border-orange-800 bg-orange-700 text-white shadow-sm'],
+                      ['', 'No Expiry', 'Unlimited free access', 'border-slate-400/35 bg-slate-500/10 text-slate-700 dark:text-slate-200 hover:bg-slate-500/20', 'border-slate-900 bg-slate-800 text-white shadow-sm'],
+                    ].map(([targetDate, label, note, idleCls, activeCls]) => {
+                      const selected = (paymentSheet.freeUntil || '') === targetDate;
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => setPaymentSheet({ ...paymentSheet, freeUntil: targetDate, freeNote: note })}
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${selected ? activeCls : idleCls}`}
+                        >
+                          {selected ? `✓ ${label}` : label}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-xs font-semibold">Free Until (Optional)

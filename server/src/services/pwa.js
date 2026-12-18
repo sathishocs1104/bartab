@@ -8,7 +8,7 @@ async function branding() {
   if (context?.bar) return await platformDb.bar.findUniqueOrThrow({
     where: { id: context.bar.id }, select: { name: true, logo: true },
   });
-  return { name: context?.platform ? 'BarEasy · Superadmin' : 'Unwind', logo: '' };
+  return { name: context?.platform ? 'SmartSip · Superadmin' : 'Unwind', logo: '' };
 }
 const version = bar => createHash('sha256').update(`${bar.name}\n${bar.logo || ''}`).digest('hex').slice(0, 16);
 const iconUrl = (bar, size) => `/api/pwa/icon/${size}.png?v=${version(bar)}`;

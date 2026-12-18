@@ -136,7 +136,7 @@ router.post('/printers/:id/test', ...requireManager, asyncHandler(async (req, re
   if (!isLocalPrinterIp(printer.ipAddress)) {
     throw new HttpError(400, 'Printer IP must be on a local/private network.');
   }
-  const barName = currentTenant()?.bar?.name || config.business?.name || 'Bar Easy';
+  const barName = currentTenant()?.bar?.name || config.business?.name || 'SmartSip';
   await sendToWifiPrinter({
     ip: printer.ipAddress,
     port: printer.port,

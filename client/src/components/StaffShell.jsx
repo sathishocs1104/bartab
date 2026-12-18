@@ -182,7 +182,7 @@ export default function StaffShell() {
                     </span>
                   ) : (
                     <span>
-                      <strong>Payment Reminder:</strong> BarEasy subscription payment is due
+                      <strong>Payment Reminder:</strong> SmartSip subscription payment is due
                       {billingAlert.status === 'GRACE_PERIOD' ? ` (${billingAlert.graceDaysLeft} day(s) left in grace period)` : ''}.
                       Please inform your Manager.
                     </span>

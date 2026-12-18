@@ -100,7 +100,7 @@ export default function PaymentInfo() {
                     ? 'Payment Due — 7-Day Grace Period Active'
                     : plan.status === 'OVERDUE'
                       ? 'Payment Overdue — Please Settle Soon'
-                      : 'BarEasy Cloud Subscription'}
+                      : 'SmartSip Cloud Subscription'}
               </h2>
               {plan.planNote && <p className="mt-1 text-sm text-content/70">{plan.planNote}</p>}
             </div>
@@ -203,7 +203,7 @@ export default function PaymentInfo() {
                       </div>
                     </div>
                     <p className="mt-4 text-xs text-content/60">
-                      Transfer via NEFT, IMPS, or RTGS and share the UTR with BarEasy Support.
+                      Transfer via NEFT, IMPS, or RTGS and share the UTR with SmartSip Support.
                     </p>
                   </article>
                 ))}
@@ -226,13 +226,13 @@ export default function PaymentInfo() {
                     <div className="flex w-full items-start justify-between gap-2">
                       <div className="text-left">
                         <h3 className="font-display text-lg font-extrabold">{u.label || 'UPI Payment'}</h3>
-                        <p className="text-xs text-content/65">{u.payeeName || 'BarEasy Platform'}</p>
+                        <p className="text-xs text-content/65">{u.payeeName || 'SmartSip Platform'}</p>
                       </div>
                       <span className="rounded-full bg-mint/15 px-2.5 py-0.5 text-[11px] font-bold text-mint">Active</span>
                     </div>
                     <div className="my-3 rounded-2xl border border-line/10 bg-white p-3.5 shadow-sm">
                       <QRCodeSVG
-                        value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'BarEasy')}&cu=INR`}
+                        value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`}
                         size={164}
                       />
                     </div>
@@ -259,7 +259,7 @@ export default function PaymentInfo() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-extrabold">Billing History</h2>
-              <p className="mt-0.5 text-xs text-content/65">All manual payments recorded by BarEasy Support (GPay, Bank Transfer, or Cash).</p>
+              <p className="mt-0.5 text-xs text-content/65">All manual payments recorded by SmartSip Support (GPay, Bank Transfer, or Cash).</p>
             </div>
             <span className="rounded-full border border-line/15 bg-tint/[0.04] px-3 py-1 text-xs font-bold text-content/75">
               {payments.length} Record{payments.length === 1 ? '' : 's'}
