@@ -8,7 +8,7 @@ const DURATION = 20.0;
 const TOTAL_FRAMES = Math.round(FPS * DURATION); // 600 frames
 const HTML_PATH = path.resolve('brochures/bar-easy/video-brochure-20s-royal.html');
 const SILENT_MP4 = path.resolve('brochures/bar-easy/SmartSip-Marketing-20s-Royal-silent.mp4');
-const OUT_MP4 = path.resolve('brochures/bar-easy/SmartSip-Marketing-20s-Royal.mp4');
+const OUT_MP4 = path.resolve('brochures/bar-easy/SmartSip-Marketing-Video.mp4');
 
 const chromeBin = existsSync('/usr/bin/google-chrome')
   ? '/usr/bin/google-chrome'

@@ -195,7 +195,7 @@ export default function Portal() {
         {/* Top-right brochure & theme switcher */}
         <div className="fixed right-5 top-[max(1.25rem,var(--safe-t))] z-20 flex items-center gap-2.5 [&>button]:!h-11 [&>button]:!w-11 [&>button]:!bg-white/90 [&>button]:!shadow-md dark:[&>button]:!bg-ink/90">
           <a
-            href="/brochure/video-brochure-20s-royal.html"
+            href="/brochure/SmartSip-Marketing-Video.html"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Open product brochure"
