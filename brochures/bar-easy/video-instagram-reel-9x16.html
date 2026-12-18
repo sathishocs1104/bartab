@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SmartSip by O Clock Software — Instagram Reel 9:16</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: Inter; src: url(assets/inter.woff2); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --purple: #6D28D9;
+  --navy: #0B1224;
+  --amber: #FFB523;
+  --red: #EF4444;
+  --green: #16A34A;
+  --blue: #0284C7;
+  --white: #FFFFFF;
+  --font-main: 'Plus Jakarta Sans', 'Manrope', Inter, sans-serif;
+}
+html, body {
+  width: 1080px; height: 1920px; overflow: hidden;
+  background: var(--navy); color: var(--white);
+  font-family: var(--font-main);
+  -webkit-font-smoothing: antialiased;
+}
+#stage {
+  position: relative; width: 1080px; height: 1920px; overflow: hidden;
+  background: var(--navy);
+}
+.scene {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 155px 56px 190px;
+}
+
+/* Top Reel Chrome: Uncropped SmartSip + Progress + O Clock Software */
+.reel-chrome {
+  position: absolute; top: 44px; left: 48px; right: 48px; z-index: 60;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.reel-logos {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.reel-brand {
+  height: 44px; width: auto; object-fit: contain; display: block;
+}
+.reel-ocs {
+  height: 34px; width: auto; object-fit: contain; display: block;
+}
+.reel-track {
+  width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.18); overflow: hidden;
+}
+.reel-fill { height: 100%; width: 0%; background: var(--amber); border-radius: 999px; }
+
+/* Kinetic Headline */
+.k-tag {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 10px 22px; border-radius: 999px;
+  font-size: 20px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 20px;
+}
+.k-head {
+  font-size: 74px; font-weight: 800; line-height: 1.04; letter-spacing: -2.4px;
+  text-align: center;
+}
+.k-sub {
+  font-size: 30px; font-weight: 600; line-height: 1.35; text-align: center;
+  margin-top: 14px; max-width: 880px;
+}
+
+/* Cinematic Device Stage */
+.device-stage {
+  position: relative; width: 100%; height: 1120px;
+  display: flex; align-items: center; justify-content: center;
+  margin-top: 20px;
+  perspective: 1600px;
+}
+.ambient-glow {
+  position: absolute; width: 760px; height: 760px; border-radius: 50%;
+  filter: blur(90px); opacity: 0.42; z-index: 1;
+}
+
+/* Background Tablet Depth */
+.tablet-bg {
+  position: absolute; z-index: 4;
+  width: 660px; border-radius: 30px; padding: 14px;
+  background: linear-gradient(145deg, #1E293B, #0F172A);
+  border: 2px solid rgba(255,255,255,0.22);
+  box-shadow: 0 36px 80px rgba(15,23,42,0.28);
+}
+.tablet-bg img {
+  width: 100%; display: block; border-radius: 18px;
+}
+
+/* Hero Phone Mockup */
+.phone-hero {
+  position: relative; z-index: 10;
+  width: 530px; border-radius: 58px; padding: 13px;
+  background: linear-gradient(145deg, #1E293B 0%, #0F172A 60%, #1E293B 100%);
+  border: 2.5px solid rgba(255,255,255,0.28);
+  box-shadow: 0 42px 96px rgba(15,23,42,0.42), 0 0 0 1px rgba(15,23,42,0.08);
+}
+.phone-bar {
+  height: 36px; background: #F8FAFC; border-radius: 44px 44px 0 0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+  font-size: 15px; font-weight: 700; color: #334155;
+}
+.phone-screen {
+  position: relative; width: 100%; overflow: hidden; background: #FFFFFF;
+}
+.phone-screen img.base-img {
+  width: 100%; display: block;
+}
+.phone-screen img.overlay-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
+}
+/* Clean Uncropped SmartSip App Header inside Phone Mockup */
+.clean-app-header {
+  position: absolute; top: 0; left: 0; right: 0; height: 58px; z-index: 15;
+  background: #FFFFFF; border-bottom: 1px solid #E2E8F0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+}
+.clean-app-header img {
+  height: 30px; width: auto; object-fit: contain; display: block;
+}
+.clean-app-chip {
+  padding: 5px 12px; border-radius: 999px;
+  background: #F3EEFF; color: #6D28D9;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.3px;
+}
+/* Animated QR Scan Laser */
+.scan-laser {
+  position: absolute; left: 18px; right: 18px; height: 4px; z-index: 18;
+  background: linear-gradient(90deg, transparent, #8B5CF6, #38BDF8, #8B5CF6, transparent);
+  box-shadow: 0 0 18px #7C3AED; border-radius: 4px; opacity: 0;
+}
+.phone-home {
+  height: 22px; background: #F8FAFC; border-radius: 0 0 44px 44px;
+  display: grid; place-items: center;
+}
+.phone-home i { width: 116px; height: 5px; border-radius: 5px; background: #94A3B8; }
+
+/* Floating Badges */
+.float-badge {
+  position: absolute; z-index: 25;
+  padding: 16px 26px; border-radius: 22px;
+  font-size: 24px; font-weight: 800; letter-spacing: -0.3px;
+  box-shadow: 0 22px 48px rgba(15,23,42,0.32);
+  display: flex; align-items: center; gap: 12px;
+}
+
+/* SCENE 1: PAIN HOOK */
+#s1 {
+  background: radial-gradient(circle at 50% 35%, #2D0B16 0%, #120814 55%, #080B14 100%);
+  justify-content: center;
+}
+#s1 .bg-bar {
+  position: absolute; inset: -30px;
+  background: url(assets/v6/bg-cover.jpg) center/cover no-repeat;
+  opacity: 0.24; filter: blur(1.5px) saturate(0.85);
+}
+#s1 .s1-content { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; width: 100%; }
+.alert-pill {
+  background: rgba(239,68,68,0.18); border: 2px solid #EF4444; color: #FCA5A5;
+}
+.hook-card {
+  margin-top: 46px; width: 880px; border-radius: 32px; padding: 36px 40px;
+  background: rgba(20, 12, 22, 0.90); border: 2px solid rgba(239,68,68,0.55);
+  box-shadow: 0 28px 70px rgba(239,68,68,0.22);
+  display: flex; flex-direction: column; gap: 20px;
+}
+.hook-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 32px; font-weight: 700; color: #E2E8F0;
+  padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.12);
+}
+.hook-row:last-child { border-bottom: none; padding-bottom: 0; }
+.loss-num { color: #F87171; font-size: 44px; font-weight: 800; }
+
+/* SCENE 2: WAITER QR */
+#s2 { background: linear-gradient(165deg, #F5F3FF 0%, #FFFFFF 50%, #EDE9FE 100%); color: var(--navy); }
+#s2 .k-tag { background: #EDE9FE; color: var(--purple); border: 2px solid #C4B5FD; }
+#s2 .k-head span { color: var(--purple); }
+#s2 .k-sub { color: #475569; }
+#s2 .ambient-glow { background: #8B5CF6; }
+
+/* SCENE 3: CUSTOMER CONFIRMS */
+#s3 { background: linear-gradient(165deg, #EFF6FF 0%, #FFFFFF 50%, #E0F2FE 100%); color: var(--navy); }
+#s3 .k-tag { background: #E0F2FE; color: var(--blue); border: 2px solid #7DD3FC; }
+#s3 .k-head span { color: var(--blue); }
+#s3 .k-sub { color: #475569; }
+#s3 .ambient-glow { background: #0EA5E9; }
+
+/* SCENE 4: MULTI-PRINTER & UPI */
+#s4 { background: linear-gradient(165deg, #F0FDF4 0%, #FFFFFF 50%, #DCFCE7 100%); color: var(--navy); }
+#s4 .k-tag { background: #DCFCE7; color: #15803D; border: 2px solid #86EFAC; }
+#s4 .k-head span { color: var(--green); }
+#s4 .k-sub { color: #475569; }
+#s4 .ambient-glow { background: #22C55E; }
+
+.printer-stack {
+  position: absolute; right: -45px; top: 240px; z-index: 25;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.printer-chip {
+  background: #FFFFFF; border: 2.5px solid #6D28D9; border-radius: 20px;
+  padding: 14px 22px; box-shadow: 0 18px 38px rgba(109,40,217,0.22);
+  display: flex; align-items: center; gap: 14px;
+  color: #0F172A; font-size: 22px; font-weight: 800;
+}
+.printer-chip .pw {
+  background: #EDE9FE; color: #5B21B6; padding: 4px 10px; border-radius: 10px; font-size: 16px;
+}
+.printer-chip .ok { color: #16A34A; font-size: 22px; }
+
+/* SCENE 5: ROI & CTA */
+#s5 {
+  background: radial-gradient(ellipse 100% 80% at 50% 40%, #1B2A52 0%, #0B1224 70%, #060A14 100%);
+  justify-content: center; text-align: center;
+}
+.s5-logo { display: flex; align-items: center; justify-content: center; height: 110px; margin-bottom: 28px; }
+.s5-logo .box { position: relative; width: 78px; height: 110px; }
+.s5-logo .box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.s5-logo .word { height: 110px; width: auto; object-fit: contain; }
+.roi-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: 100%; margin-top: 40px;
+}
+.roi-box {
+  background: rgba(255,255,255,0.07); border: 1.5px solid rgba(255,181,35,0.35);
+  border-radius: 26px; padding: 28px 16px;
+}
+.roi-box b { display: block; font-size: 56px; font-weight: 800; color: var(--amber); }
+.roi-box span { display: block; font-size: 22px; font-weight: 700; color: #E2E8F0; margin-top: 6px; }
+.dm-cta {
+  margin-top: 44px; padding: 26px 52px; border-radius: 999px;
+  background: var(--amber); color: var(--navy);
+  font-size: 32px; font-weight: 800; letter-spacing: -0.5px;
+  box-shadow: 0 20px 50px rgba(255,181,35,0.38);
+}
+.powered-by {
+  margin-top: 42px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.16);
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+}
+.powered-by span { font-size: 18px; font-weight: 600; color: #94A3B8; letter-spacing: 1px; text-transform: uppercase; }
+.powered-by img { height: 38px; width: auto; object-fit: contain; filter: brightness(0) invert(1); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- Top Reel Chrome: SmartSip (uncropped) + O Clock Software -->
+  <div class="reel-chrome">
+    <div class="reel-logos">
+      <img id="topLogo" class="reel-brand" src="assets/smartsip-logo-dark.png" alt="SmartSip">
+      <img id="topOcs" class="reel-ocs" src="assets/ocs.webp" alt="O Clock Software">
+    </div>
+    <div class="reel-track" id="reelTrack"><div class="reel-fill" id="reelFill"></div></div>
+  </div>
+
+  <!-- SCENE 1: PAIN HOOK (0.0s - 8.65s) -->
+  <section class="scene" id="s1">
+    <div class="bg-bar" id="s1-bg"></div>
+    <div class="s1-content">
+      <div class="k-tag alert-pill" id="s1-tag">⚠ EVERY BUSY NIGHT</div>
+      <h1 class="k-head" id="s1-h1">4 ROUNDS SERVED.<br><span style="color:#FFB523">CUSTOMER SAYS 2.</span></h1>
+      <p class="k-sub" id="s1-sub" style="color:#CBD5E1">Who pays for disputed &amp; unbilled drinks?</p>
+
+      <div class="hook-card" id="s1-card">
+        <div class="hook-row"><span>Table T4 · Paper KOT</span><span style="color:#94A3B8">4 Rounds</span></div>
+        <div class="hook-row"><span>Guest Claim</span><span style="color:#FBBF24">"Only 2 Rounds!"</span></div>
+        <div class="hook-row"><span>Bar Loss Tonight</span><span class="loss-num">-₹1,800</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 2: WAITER FLASHES QR (8.5s - 14.0s) -->
+  <section class="scene" id="s2">
+    <div class="k-tag">STEP 1 · WAITER APP</div>
+    <h2 class="k-head">1 TAP. <span>1 QR CODE.</span></h2>
+    <p class="k-sub">Waiter adds the round and flashes one QR before drinks hit the table.</p>
+    <div class="device-stage">
+      <div class="ambient-glow"></div>
+      <div class="tablet-bg" id="s2-tab">
+        <img src="assets/v7-smartsip/tables.png" alt="Live Table Floor">
+      </div>
+      <div class="phone-hero" id="s2-phone">
+        <div class="phone-bar"><span>9:15 PM</span><span>Waiter · Table T4</span><span>5G</span></div>
+        <div class="phone-screen">
+          <div class="clean-app-header">
+            <img src="assets/smartsip-logo-light.png" alt="SmartSip">
+            <span class="clean-app-chip">Table T4 · Round 1</span>
+          </div>
+          <img class="base-img" src="assets/v7-smartsip/order-mobile.png" alt="Order Draft">
+          <img class="overlay-img" id="s2-qr" src="assets/v7-smartsip/first-qr-mobile.png" alt="Round QR">
+          <div class="scan-laser" id="s2-laser"></div>
+        </div>
+        <div class="phone-home"><i></i></div>
+        <div class="float-badge" id="s2-badge" style="bottom:76px; right:-55px; background:#6D28D9; color:#FFF;">
+          ⚡ Round QR Sent
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 3: CUSTOMER CONFIRMS LIVE (13.85s - 21.5s) -->
+  <section class="scene" id="s3">
+    <div class="k-tag">STEP 2 · GUEST BROWSER</div>
+    <h2 class="k-head">NO APP. <span>ZERO FIGHTS.</span></h2>
+    <p class="k-sub">Guest scans with their camera and locks every drink live on their phone.</p>
+    <div class="device-stage">
+      <div class="ambient-glow"></div>
+      <div class="phone-hero" id="s3-phone">
+        <div class="phone-bar"><span>9:16 PM</span><span>smartsip.bar</span><span>✓</span></div>
+        <div class="phone-screen">
+          <div class="clean-app-header">
+            <img src="assets/smartsip-logo-light.png" alt="SmartSip">
+            <span class="clean-app-chip" style="background:#E0F2FE;color:#0369A1;">Guest · Live Tab</span>
+          </div>
+          <img class="base-img" src="assets/v7-smartsip/customer.png" alt="Customer Live Tab">
+          <img class="overlay-img" id="s3-code" src="assets/v7-smartsip/customer-code.png" alt="6-Digit Lock">
+          <div class="scan-laser" id="s3-laser"></div>
+        </div>
+        <div class="phone-home"><i></i></div>
+        <div class="float-badge" id="s3-badge" style="bottom:86px; left:-55px; background:#16A34A; color:#FFF;">
+          ✓ Confirmed · 6-Digit Lock
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4: MULTI-PRINTER & UPI (21.35s - 27.75s) -->
+  <section class="scene" id="s4">
+    <div class="k-tag">STEP 3 · PRINT &amp; COLLECT</div>
+    <h2 class="k-head">AUTO PRINT. <span>1-TAP UPI.</span></h2>
+    <p class="k-sub">Print to Bar &amp; Billing printers simultaneously and collect UPI in seconds.</p>
+    <div class="device-stage">
+      <div class="ambient-glow"></div>
+      <div class="tablet-bg" id="s4-tab">
+        <img src="assets/v7-smartsip/dashboard.png" alt="Owner Live Dashboard">
+      </div>
+      <div class="phone-hero" id="s4-phone">
+        <div class="phone-bar"><span>11:20 PM</span><span>Checkout</span><span>₹</span></div>
+        <div class="phone-screen">
+          <div class="clean-app-header">
+            <img src="assets/smartsip-logo-light.png" alt="SmartSip">
+            <span class="clean-app-chip" style="background:#DCFCE7;color:#15803D;">Bill &amp; UPI</span>
+          </div>
+          <img class="base-img" src="assets/v7-smartsip/bill-detail.png" alt="Bill Breakdown">
+          <img class="overlay-img" id="s4-pay" src="assets/v7-smartsip/payment-mobile.png" alt="UPI Payment">
+        </div>
+        <div class="phone-home"><i></i></div>
+        <div class="printer-stack" id="s4-printers">
+          <div class="printer-chip"><span>🖨 Bar Printer</span><span class="pw">80mm</span><span class="ok">✓</span></div>
+          <div class="printer-chip"><span>🖨 Billing Printer</span><span class="pw">58mm</span><span class="ok">✓</span></div>
+        </div>
+        <div class="float-badge" id="s4-upi" style="bottom:68px; left:-45px; background:#16A34A; color:#FFF;">
+          ₹ Paid via UPI · Closed
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 5: ROI & CTA (27.6s - 35.1s) -->
+  <section class="scene" id="s5">
+    <div class="s5-logo" id="s5-logo">
+      <div class="box">
+        <img id="s5-mark" src="assets/smartsip-mark-dark.png" alt="">
+        <img id="s5-dot" src="assets/smartsip-dot.png" alt="">
+      </div>
+      <img class="word" src="assets/smartsip-word-dark.png" alt="SmartSip">
+    </div>
+    <h2 class="k-head" id="s5-h">STOP LOSING MONEY<br><span style="color:#FFB523">AT YOUR TABLES.</span></h2>
+    <div class="roi-grid" id="s5-roi">
+      <div class="roi-box"><b>0%</b><span>Bill Fights</span></div>
+      <div class="roi-box"><b>3×</b><span>Faster Tables</span></div>
+      <div class="roi-box"><b>100%</b><span>Live Audit</span></div>
+    </div>
+    <div class="dm-cta" id="s5-cta">DM "DEMO" FOR FREE SETUP</div>
+    <div class="powered-by">
+      <span>Powered by</span>
+      <img src="assets/ocs.webp" alt="O Clock Software">
+    </div>
+  </section>
+
+</div>
+
+<script>
+const DURATION = 35.1;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutExpo = t => t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+const easeOutBack = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+
+function sceneAlpha(t, start, end, fi = 0.22, fo = 0.22) {
+  if (t < start || t > end) return 0;
+  const i = fi > 0 ? easeOutExpo(seg(t, start, start + fi)) : 1;
+  const o = fo > 0 ? 1 - seg(t, end - fo, end) : 1;
+  return Math.min(i, o);
+}
+
+const el = id => document.getElementById(id);
+
+window.setTime = function(t) {
+  t = Math.max(0, Math.min(DURATION, t));
+  el('reelFill').style.width = ((t / DURATION) * 100).toFixed(2) + '%';
+
+  const isLight = t >= 8.6 && t < 27.7;
+  el('topLogo').src = isLight ? 'assets/smartsip-logo-light.png' : 'assets/smartsip-logo-dark.png';
+  el('topOcs').style.filter = isLight ? 'none' : 'brightness(0) invert(1)';
+  el('reelTrack').style.background = isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.20)';
+  el('reelFill').style.background = t >= 21.5 && t < 27.7 ? '#16A34A' : t >= 14.0 && t < 21.5 ? '#0284C7' : t >= 8.6 && t < 14.0 ? '#6D28D9' : '#FFB523';
+
+  // S1: 0.0 - 8.75
+  const a1 = sceneAlpha(t, 0.0, 8.75, 0.15, 0.22);
+  el('s1').style.opacity = a1;
+  if (a1 > 0) {
+    el('s1-bg').style.transform = `scale(${lerp(1.0, 1.08, seg(t, 0, 8.75))})`;
+    const p1 = easeOutExpo(seg(t, 0.05, 0.7));
+    el('s1-tag').style.transform = `scale(${lerp(0.8, 1.0, p1)})`;
+    el('s1-h1').style.transform = `translateY(${lerp(36, 0, p1)}px)`;
+    const pc = easeOutBack(seg(t, 2.2, 3.0));
+    el('s1-card').style.opacity = seg(t, 2.0, 2.6);
+    el('s1-card').style.transform = `scale(${lerp(0.90, 1.0, clamp01(pc))})`;
+  }
+
+  // S2: 8.5 - 14.1
+  const a2 = sceneAlpha(t, 8.5, 14.1, 0.22, 0.22);
+  el('s2').style.opacity = a2;
+  if (a2 > 0) {
+    const p = easeOutExpo(seg(t, 8.5, 9.3));
+    const tilt = lerp(6, -2, seg(t, 8.5, 14.1));
+    el('s2-tab').style.transform = `translate(-185px, ${lerp(80, -40, p)}px) rotateY(10deg) rotateZ(-4deg) scale(0.92)`;
+    el('s2-tab').style.opacity = lerp(0, 0.92, p);
+    el('s2-phone').style.transform = `translate(65px, ${lerp(60, 0, p)}px) rotateY(${tilt}deg) scale(${lerp(0.94, 1.0, p)})`;
+    el('s2-qr').style.opacity = seg(t, 11.0, 11.4);
+    el('s2-laser').style.opacity = (t >= 11.4 && t <= 13.5) ? 0.95 : 0;
+    el('s2-laser').style.top = (280 + Math.sin((t - 11.4) * 4.5) * 140) + 'px';
+    const pb = easeOutBack(seg(t, 11.3, 11.9));
+    el('s2-badge').style.opacity = seg(t, 11.2, 11.6);
+    el('s2-badge').style.transform = `scale(${lerp(0.7, 1.0, clamp01(pb))})`;
+  }
+
+  // S3: 13.85 - 21.6
+  const a3 = sceneAlpha(t, 13.85, 21.6, 0.22, 0.22);
+  el('s3').style.opacity = a3;
+  if (a3 > 0) {
+    const p = easeOutExpo(seg(t, 13.85, 14.65));
+    const tilt = lerp(-6, 2, seg(t, 13.85, 21.6));
+    el('s3-phone').style.transform = `translateY(${lerp(60, 0, p)}px) rotateY(${tilt}deg) scale(${lerp(0.95, 1.02, p)})`;
+    el('s3-code').style.opacity = seg(t, 17.5, 17.9);
+    el('s3-laser').style.opacity = (t >= 15.2 && t <= 17.3) ? 0.9 : 0;
+    el('s3-laser').style.top = (260 + Math.sin((t - 15.2) * 4.5) * 120) + 'px';
+    const pb = easeOutBack(seg(t, 17.6, 18.2));
+    el('s3-badge').style.opacity = seg(t, 17.5, 17.9);
+    el('s3-badge').style.transform = `scale(${lerp(0.7, 1.0, clamp01(pb))})`;
+  }
+
+  // S4: 21.35 - 27.85
+  const a4 = sceneAlpha(t, 21.35, 27.85, 0.22, 0.22);
+  el('s4').style.opacity = a4;
+  if (a4 > 0) {
+    const p = easeOutExpo(seg(t, 21.35, 22.15));
+    el('s4-tab').style.transform = `translate(160px, ${lerp(80, -45, p)}px) rotateY(-10deg) rotateZ(4deg) scale(0.92)`;
+    el('s4-tab').style.opacity = lerp(0, 0.92, p);
+    el('s4-phone').style.transform = `translate(-70px, ${lerp(60, 0, p)}px) rotateY(4deg) scale(${lerp(0.95, 1.0, p)})`;
+    el('s4-printers').style.opacity = seg(t, 22.2, 22.7);
+    el('s4-printers').style.transform = `translateX(${lerp(40, 0, easeOutExpo(seg(t, 22.2, 22.9)))}px)`;
+    el('s4-pay').style.opacity = seg(t, 24.4, 24.8);
+    const pu = easeOutBack(seg(t, 24.6, 25.2));
+    el('s4-upi').style.opacity = seg(t, 24.5, 24.9);
+    el('s4-upi').style.transform = `scale(${lerp(0.7, 1.0, clamp01(pu))})`;
+  }
+
+  // S5: 27.6 - 35.1
+  const a5 = sceneAlpha(t, 27.6, 35.2, 0.25, 0.0);
+  el('s5').style.opacity = a5;
+  if (a5 > 0) {
+    const p = easeOutExpo(seg(t, 27.6, 28.4));
+    el('s5-logo').style.transform = `scale(${lerp(0.85, 1.0, p)})`;
+    el('s5-dot').style.transform = `translateY(${Math.sin(t * 4.0) * 4}px)`;
+    el('s5-h').style.transform = `translateY(${lerp(30, 0, p)}px)`;
+    el('s5-roi').style.opacity = seg(t, 28.1, 28.7);
+    el('s5-roi').style.transform = `translateY(${lerp(30, 0, easeOutExpo(seg(t, 28.1, 28.9)))}px)`;
+    const pulse = 1.0 + 0.03 * Math.sin((t - 29.0) * 5.0);
+    el('s5-cta').style.transform = `scale(${t > 29.0 ? pulse : lerp(0.85, 1.0, easeOutBack(seg(t, 28.4, 29.0)))})`;
+  }
+};
+
+if (!window.__HEADLESS_RENDER__) {
+  let start = null;
+  function tick(ts) {
+    if (!start) start = ts;
+    window.setTime(((ts - start) / 1000) % DURATION);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
