@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { PageHeader } from '../../components/ui.jsx';
-import { rupees } from '../../lib/format.js';
+import { dateOf, rupees } from '../../lib/format.js';
 
 const displayDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('-') : value;
 
@@ -104,7 +104,10 @@ export default function AuditLog() {
       <div className="space-y-2">
         {logs?.map((l) => (
           <div key={l.id} className="glass flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-3">
-            <span className="w-20 shrink-0 text-sm text-content/70">{new Date(l.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+            <span className="w-24 shrink-0 text-xs leading-tight text-content/70 tabular-nums">
+              <span className="block font-semibold text-content/85">{dateOf(l.createdAt)}</span>
+              <span>{new Date(l.createdAt).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}</span>
+            </span>
             <span className={`chip ${TONE(l.action)}`}>{l.action === 'SESSION_ESCAPED' ? 'SESSION_ABSCONDED' : l.action}</span>
             <span className="chip border-line/10 text-content/75">{l.actorType}</span>
             {l.table && <span className="text-sm text-content/75">{l.table}</span>}
