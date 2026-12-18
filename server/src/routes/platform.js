@@ -274,15 +274,18 @@ router.get('/bars/:id/payments', asyncHandler(async (req, res) => {
 
 router.post('/bars/:id/payments', asyncHandler(async (req, res) => {
   const body = z.object({
-    amount: z.number().int().positive().max(100_000_000), // paise
-    method: z.enum(['GPAY', 'BANK_TRANSFER', 'CASH']),
+    amount: z.number().int().min(0).max(100_000_000), // paise (0 allowed for FREE)
+    method: z.enum(['GPAY', 'BANK_TRANSFER', 'CASH', 'FREE']),
     paidAt: optionalFreeUntil,
     periodStart: optionalFreeUntil,
     periodEnd: optionalFreeUntil,
     nextDueDate: optionalFreeUntil,
     reference: z.string().trim().max(120).optional().default(''),
     note: z.string().trim().max(240).optional().default(''),
-  }).strict().parse(req.body);
+  }).strict().refine((d) => d.method === 'FREE' || d.amount > 0, {
+    message: 'Enter a valid amount greater than 0',
+    path: ['amount'],
+  }).parse(req.body);
 
   const bar = await platformDb.bar.findUnique({ where: { id: req.params.id } });
   if (!bar) throw new HttpError(404, 'Bar not found');

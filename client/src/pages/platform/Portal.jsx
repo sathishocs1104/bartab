@@ -108,14 +108,21 @@ export default function Portal() {
   const openBarPayments = async (bar) => {
     setError('');
     const r = await api(`/bars/${bar.id}/payments`);
+    const bs = r.billingStatus || r.bar?.billingStatus || bar.billingStatus || {
+      status: r.bar?.paymentEnabled === false ? 'FREE_TRIAL' : 'ACTIVE',
+      dueDate: r.bar?.freeUntil || r.bar?.nextDueDate || null,
+    };
     setPaymentSheet({
+      mode: r.bar?.paymentEnabled === false ? 'free' : 'paid',
       bar: r.bar,
-      billingStatus: r.billingStatus,
+      billingStatus: bs,
       payments: r.payments || [],
       amountRupees: '',
       method: 'GPAY',
       paidAt: addMonthsIsoDate(0),
       nextDueDate: toDateInput(r.bar.nextDueDate) || addMonthsIsoDate(1),
+      freeUntil: toDateInput(r.bar.freeUntil) || addMonthsIsoDate(1),
+      freeNote: r.bar.planNote || '1 month free trial',
       reference: '',
       note: '',
     });
@@ -1632,125 +1639,216 @@ export default function Portal() {
           )}
         </Sheet>
 
-        {/* Manual Bar Payment & Billing History Sheet */}
+        {/* Manual Bar Payment & Free Trial Sheet */}
         <Sheet
           open={!!paymentSheet}
           onClose={() => { if (!busy) setPaymentSheet(null); }}
-          title={paymentSheet ? `Payments · ${paymentSheet.bar.name}` : 'Payments'}
+          title={paymentSheet ? `Billing · ${paymentSheet.bar.name}` : 'Billing'}
         >
           {paymentSheet && (
-            <div className="space-y-5">
+            <div className="space-y-4">
+              {/* Current Status Summary */}
               <div className="rounded-2xl border border-line/15 bg-tint/[0.04] p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold uppercase tracking-wider text-content/70">Status: {paymentSheet.billingStatus?.status}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold uppercase tracking-wider text-content/60">Status:</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                      paymentSheet.billingStatus?.status === 'OVERDUE'
+                        ? 'bg-rose-glow/15 text-rose-glow'
+                        : paymentSheet.billingStatus?.status === 'GRACE_PERIOD' || paymentSheet.billingStatus?.status === 'FREE_TRIAL'
+                          ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                          : 'bg-mint/15 text-mint'
+                    }`}>
+                      {paymentSheet.billingStatus?.status?.replace('_', ' ') || 'ACTIVE'}
+                    </span>
+                  </div>
                   {paymentSheet.billingStatus?.dueDate && (
-                    <span>Due: <strong>{new Date(paymentSheet.billingStatus.dueDate).toLocaleDateString('en-GB')}</strong></span>
+                    <span>
+                      {paymentSheet.billingStatus?.status === 'FREE_TRIAL' ? 'Free until:' : 'Due:'}{' '}
+                      <strong>{new Date(paymentSheet.billingStatus.dueDate).toLocaleDateString('en-GB')}</strong>
+                    </span>
                   )}
                 </div>
                 {paymentSheet.billingStatus?.status === 'GRACE_PERIOD' && (
-                  <p className="mt-1 font-semibold text-amber-600 dark:text-amber-300">
+                  <p className="mt-1.5 font-semibold text-amber-600 dark:text-amber-300">
                     7-day grace period active ({paymentSheet.billingStatus.graceDaysLeft} day(s) left).
                   </p>
                 )}
               </div>
 
-              <form
-                className="space-y-3 rounded-2xl border border-line/15 bg-tint/[0.03] p-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  run(async () => {
-                    const rupeesVal = Number(paymentSheet.amountRupees);
-                    if (!Number.isFinite(rupeesVal) || rupeesVal <= 0) {
-                      throw new Error('Enter a valid amount in ₹');
-                    }
-                    await api(`/bars/${paymentSheet.bar.id}/payments`, 'POST', {
-                      amount: Math.round(rupeesVal * 100),
-                      method: paymentSheet.method,
-                      paidAt: paymentSheet.paidAt,
-                      nextDueDate: paymentSheet.nextDueDate || null,
-                      reference: paymentSheet.reference || '',
-                      note: paymentSheet.note || '',
-                    });
-                    await Promise.all([load(), openBarPayments(paymentSheet.bar)]);
-                    flashNotice('Manual payment recorded.');
-                  });
-                }}
-              >
-                <h4 className="text-xs font-bold uppercase tracking-wider text-content/60">Record Manual Payment</h4>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-xs font-semibold">Amount (₹)
-                    <input
-                      required
-                      type="number"
-                      min="1"
-                      step="0.01"
-                      placeholder="e.g. 2999"
-                      className="input mt-1 !min-h-[42px] !text-sm"
-                      value={paymentSheet.amountRupees}
-                      onChange={(e) => setPaymentSheet({ ...paymentSheet, amountRupees: e.target.value })}
-                    />
-                  </label>
-                  <label className="block text-xs font-semibold">Payment Method
-                    <select
-                      className="input mt-1 !min-h-[42px] !text-sm"
-                      value={paymentSheet.method}
-                      onChange={(e) => setPaymentSheet({ ...paymentSheet, method: e.target.value })}
-                    >
-                      <option value="GPAY">GPay / UPI</option>
-                      <option value="BANK_TRANSFER">Bank Transfer</option>
-                      <option value="CASH">Cash</option>
-                    </select>
-                  </label>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-xs font-semibold">Payment Date
-                    <input
-                      required
-                      type="date"
-                      className="input mt-1 !min-h-[42px] !text-sm"
-                      value={paymentSheet.paidAt}
-                      onChange={(e) => setPaymentSheet({ ...paymentSheet, paidAt: e.target.value })}
-                    />
-                  </label>
-                  <label className="block text-xs font-semibold">Next Due Date
-                    <input
-                      type="date"
-                      className="input mt-1 !min-h-[42px] !text-sm"
-                      value={paymentSheet.nextDueDate || ''}
-                      onChange={(e) => setPaymentSheet({ ...paymentSheet, nextDueDate: e.target.value })}
-                    />
-                  </label>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(1) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Month</button>
-                  <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(3) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+3 Months</button>
-                  <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(12) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Year</button>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-xs font-semibold">Reference / UTR (Optional)
-                    <input
-                      maxLength={120}
-                      placeholder="e.g. UTR / GPay Ref"
-                      className="input mt-1 !min-h-[42px] !text-sm"
-                      value={paymentSheet.reference}
-                      onChange={(e) => setPaymentSheet({ ...paymentSheet, reference: e.target.value })}
-                    />
-                  </label>
-                  <label className="block text-xs font-semibold">Note (Optional)
-                    <input
-                      maxLength={240}
-                      placeholder="e.g. Dec monthly fee"
-                      className="input mt-1 !min-h-[42px] !text-sm"
-                      value={paymentSheet.note}
-                      onChange={(e) => setPaymentSheet({ ...paymentSheet, note: e.target.value })}
-                    />
-                  </label>
-                </div>
-                {error && <p role="alert" className="text-xs font-semibold text-rose-glow">{error}</p>}
-                <button type="submit" disabled={busy} className={`${greenBtn} !min-h-[44px] !text-sm`}>
-                  {busy ? 'Recording…' : 'Record Payment'}
+              {/* Mode Switcher: Paid Payment vs Free Trial */}
+              <div className="grid grid-cols-2 gap-2 rounded-2xl border border-line/15 bg-tint/[0.03] p-1.5">
+                <button
+                  type="button"
+                  onClick={() => { setError(''); setPaymentSheet({ ...paymentSheet, mode: 'paid' }); }}
+                  className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    paymentSheet.mode === 'paid'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-content/70 hover:text-content'
+                  }`}
+                >
+                  💰 Record Payment
                 </button>
-              </form>
+                <button
+                  type="button"
+                  onClick={() => { setError(''); setPaymentSheet({ ...paymentSheet, mode: 'free' }); }}
+                  className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    paymentSheet.mode === 'free'
+                      ? 'bg-amber-500 text-white shadow-sm'
+                      : 'text-content/70 hover:text-content'
+                  }`}
+                >
+                  🎁 Give Free Trial
+                </button>
+              </div>
+
+              {paymentSheet.mode === 'paid' ? (
+                <form
+                  className="space-y-3 rounded-2xl border border-line/15 bg-tint/[0.03] p-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run(async () => {
+                      const rupeesVal = Number(paymentSheet.amountRupees);
+                      if (!Number.isFinite(rupeesVal) || rupeesVal <= 0) {
+                        throw new Error('Enter a valid amount in ₹');
+                      }
+                      await api(`/bars/${paymentSheet.bar.id}/payments`, 'POST', {
+                        amount: Math.round(rupeesVal * 100),
+                        method: paymentSheet.method,
+                        paidAt: paymentSheet.paidAt,
+                        nextDueDate: paymentSheet.nextDueDate || null,
+                        reference: paymentSheet.reference || '',
+                        note: paymentSheet.note || '',
+                      });
+                      await Promise.all([load(), openBarPayments(paymentSheet.bar)]);
+                      flashNotice('Payment recorded.');
+                    });
+                  }}
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-xs font-semibold">Amount Received (₹)
+                      <input
+                        required
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        placeholder="e.g. 2999"
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.amountRupees}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, amountRupees: e.target.value })}
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold">Payment Method
+                      <select
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.method}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, method: e.target.value })}
+                      >
+                        <option value="GPAY">GPay / UPI</option>
+                        <option value="BANK_TRANSFER">Bank Transfer</option>
+                        <option value="CASH">Cash</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-xs font-semibold">Payment Date
+                      <input
+                        required
+                        type="date"
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.paidAt}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, paidAt: e.target.value })}
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold">Next Due Date
+                      <input
+                        type="date"
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.nextDueDate || ''}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, nextDueDate: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(1) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Month</button>
+                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(3) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+3 Months</button>
+                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, nextDueDate: addMonthsIsoDate(12) })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">+1 Year</button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-xs font-semibold">Reference / UTR (Optional)
+                      <input
+                        maxLength={120}
+                        placeholder="e.g. UTR / GPay Ref"
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.reference}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, reference: e.target.value })}
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold">Note (Optional)
+                      <input
+                        maxLength={240}
+                        placeholder="e.g. Dec monthly fee"
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.note}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, note: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  {error && <p role="alert" className="text-xs font-semibold text-rose-glow">{error}</p>}
+                  <button type="submit" disabled={busy} className={`${greenBtn} !min-h-[44px] !text-sm`}>
+                    {busy ? 'Saving…' : 'Record Paid Payment'}
+                  </button>
+                </form>
+              ) : (
+                <form
+                  className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run(async () => {
+                      await api(`/bars/${paymentSheet.bar.id}`, 'PATCH', {
+                        paymentEnabled: false,
+                        freeUntil: paymentSheet.freeUntil || null,
+                        nextDueDate: null,
+                        planNote: paymentSheet.freeNote || 'Free trial',
+                      });
+                      await Promise.all([load(), openBarPayments(paymentSheet.bar)]);
+                      flashNotice('Free trial activated for this bar.');
+                    });
+                  }}
+                >
+                  <p className="text-xs text-content/75">
+                    Give this bar free access for testing (₹0). No payment alerts will be shown during the free period.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, freeUntil: addMonthsIsoDate(1), freeNote: '1 month free trial' })} className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold hover:bg-amber-500/20">+1 Month Free</button>
+                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, freeUntil: addMonthsIsoDate(2), freeNote: '2 months free trial' })} className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold hover:bg-amber-500/20">+2 Months Free</button>
+                    <button type="button" onClick={() => setPaymentSheet({ ...paymentSheet, freeUntil: '', freeNote: 'Unlimited free access' })} className="rounded-lg border border-line/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-tint/10">No Expiry</button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-xs font-semibold">Free Until (Optional)
+                      <input
+                        type="date"
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.freeUntil || ''}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, freeUntil: e.target.value })}
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold">Trial Note
+                      <input
+                        maxLength={160}
+                        placeholder="e.g. 1 month free testing"
+                        className="input mt-1 !min-h-[42px] !text-sm"
+                        value={paymentSheet.freeNote || ''}
+                        onChange={(e) => setPaymentSheet({ ...paymentSheet, freeNote: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  {error && <p role="alert" className="text-xs font-semibold text-rose-glow">{error}</p>}
+                  <button type="submit" disabled={busy} className="btn !min-h-[44px] bg-amber-500 text-sm font-bold text-white hover:bg-amber-600">
+                    {busy ? 'Saving…' : 'Activate Free Trial'}
+                  </button>
+                </form>
+              )}
 
               <div className="space-y-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-content/60">
@@ -1759,7 +1857,7 @@ export default function Portal() {
                 {paymentSheet.payments.length === 0 ? (
                   <p className="rounded-2xl border border-line/10 p-4 text-center text-xs text-content/60">No payments recorded yet.</p>
                 ) : (
-                  <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                  <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
                     {paymentSheet.payments.map((p) => (
                       <div key={p.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line/10 bg-tint/[0.03] px-3.5 py-2.5 text-xs">
                         <div className="min-w-0">

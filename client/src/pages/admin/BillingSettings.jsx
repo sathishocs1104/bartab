@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { staffApi } from '../../lib/api.js';
 import { PageHeader } from '../../components/ui.jsx';
 
@@ -179,7 +180,16 @@ export default function BillingSettings() {
 
   return (
     <div>
-      <PageHeader title="Settings" subtitle="Configure UPI payment ID, taxes, and WiFi thermal printers for your bar." />
+      <PageHeader title="Settings" subtitle="Configure UPI payment ID, taxes, and WiFi thermal printers for your bar.">
+        <Link
+          to="/admin/audit"
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-violet-500/25 bg-violet-500/10 px-4 py-2 text-sm font-bold text-accent shadow-sm transition hover:bg-violet-500/20 active:scale-95"
+        >
+          <span aria-hidden="true">🔍</span>
+          <span>Audit Log</span>
+          <span aria-hidden="true">→</span>
+        </Link>
+      </PageHeader>
       {form && (
         <div className="glass max-w-3xl space-y-5 rounded-3xl p-5">
           <div>

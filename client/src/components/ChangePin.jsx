@@ -1,11 +1,8 @@
-import { useStaff } from './StaffContext.jsx';
 import { useState } from 'react';
 import { staffApi } from '../lib/api.js';
 import { Sheet } from './ui.jsx';
 
 export default function ChangePin({ open, onClose }) {
-  const { staff } = useStaff();
-  const manager = staff?.role === 'MANAGER';
   const labelName = 'PIN';
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
@@ -13,8 +10,8 @@ export default function ChangePin({ open, onClose }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ ok: false, text: '' });
 
-  const digits = (set) => (e) => set(manager && set === setCur ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 4));
-  const valid = (manager ? cur.length >= 4 : cur.length === 4) && /^\d{4}$/.test(next) && next === again;
+  const digits = (set) => (e) => set(e.target.value.replace(/\D/g, '').slice(0, 4));
+  const valid = /^\d{4}$/.test(cur) && /^\d{4}$/.test(next) && next === again;
 
   const submit = async () => {
     setBusy(true); setMsg({ ok: false, text: '' });
@@ -29,22 +26,22 @@ export default function ChangePin({ open, onClose }) {
   return (
     <Sheet open={open} onClose={onClose} title={`Change ${labelName}`}>
       <div className="space-y-4">
-        <p className="text-xs text-content/70">Enter your current PIN (or existing admin password) and choose a new 4-digit PIN.</p>
+        <p className="text-xs text-content/70">Enter your current 4-digit PIN and choose a new 4-digit PIN.</p>
         {[
-          [manager ? 'Current PIN or password' : 'Current PIN', cur, setCur],
+          ['Current PIN (4 digits)', cur, setCur],
           ['New PIN (4 digits)', next, setNext],
           [`Confirm new ${labelName}`, again, setAgain],
         ].map(([label, v, set]) => (
           <label key={label} className="block space-y-1.5">
             <span className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-content/75">
               <span>{label}</span>
-              <span className="tabular-nums text-[11px] text-content/50">{v.length}/{manager && set === setCur ? 128 : 4}</span>
+              <span className="tabular-nums text-[11px] text-content/50">{v.length}/4</span>
             </span>
             <input
               className="input !min-h-[48px] text-center text-xl font-bold tracking-[0.5em] placeholder:tracking-[0.35em] placeholder:text-content/30 focus:ring-2 focus:ring-accent/40"
               type="password"
-              inputMode={manager && set === setCur ? 'text' : 'numeric'}
-              maxLength={manager && set === setCur ? 128 : 4}
+              inputMode="numeric"
+              maxLength={4}
               placeholder="••••"
               value={v}
               onChange={digits(set)}
