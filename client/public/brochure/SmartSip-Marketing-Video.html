@@ -123,34 +123,64 @@ html, body {
   font-size: 19.5px; line-height: 1.55; margin-top: 14px; color: var(--slate); max-width: 590px;
 }
 
-/* Royal Device Mockups with Gold Rim */
-.devices-row { display: flex; align-items: flex-end; justify-content: center; gap: 24px; }
-.tablet {
+/* Royal Device Mockups: Admin Desktop Browser + Mobile Phones (No Tablet) */
+.devices-row { display: flex; align-items: flex-end; justify-content: center; gap: 22px; }
+.desktop {
   position: relative; background: #0B1020;
-  border-radius: 26px; padding: 13px 11px;
-  border: 1.5px solid rgba(229,184,75,0.42);
-  box-shadow: 0 30px 70px rgba(0,0,0,0.65), 0 0 30px rgba(229,184,75,0.10);
-  flex: none; overflow: hidden;
-}
-.tablet img { width: 100%; display: block; border-radius: 14px; }
-.phone {
-  position: relative; background: #0B1020;
-  border-radius: 36px; padding: 9px;
+  border-radius: 18px; overflow: hidden;
   border: 1.5px solid rgba(229,184,75,0.45);
-  box-shadow: 0 28px 60px rgba(0,0,0,0.70), 0 0 24px rgba(229,184,75,0.12);
+  box-shadow: 0 30px 70px rgba(0,0,0,0.65), 0 0 30px rgba(229,184,75,0.10);
   flex: none;
 }
-.phone-bar {
-  height: 24px; background: #F8FAFC; border-radius: 26px 26px 0 0;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
-  font-size: 10px; font-weight: 700; color: #334155;
+.desktop-bar {
+  height: 28px; background: #161E35;
+  border-bottom: 1px solid rgba(229,184,75,0.20);
+  display: flex; align-items: center; gap: 10px; padding: 0 12px;
 }
-.phone img { width: 100%; display: block; }
+.desktop-dots { display: flex; gap: 5px; }
+.desktop-dots i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.desktop-dots i:nth-child(1) { background: #EF4444; }
+.desktop-dots i:nth-child(2) { background: #F59E0B; }
+.desktop-dots i:nth-child(3) { background: #10B981; }
+.desktop-url {
+  flex: 1; height: 17px; border-radius: 6px; background: rgba(255,255,255,0.08);
+  display: flex; align-items: center; padding: 0 10px;
+  font-size: 9.5px; font-weight: 600; color: #CBD5E1; letter-spacing: 0.2px;
+}
+.desktop img { width: 100%; max-height: 520px; object-fit: cover; object-position: top; display: block; }
+.phone {
+  position: relative;
+  background: linear-gradient(145deg, #3b3732 0%, #17161a 48%, #2e2a25 100%);
+  border-radius: 44px; padding: 8px;
+  border: 1.5px solid rgba(229,184,75,0.52);
+  box-shadow: 0 30px 65px rgba(0,0,0,0.78), inset 0 0 0 1px rgba(255,255,255,0.14), 0 0 26px rgba(229,184,75,0.12);
+  flex: none;
+}
+.phone::before {
+  content: ""; position: absolute; right: -3px; top: 110px; width: 3px; height: 54px;
+  border-radius: 0 3px 3px 0; background: rgba(229,184,75,0.45);
+}
+.phone::after {
+  content: ""; position: absolute; left: -3px; top: 96px; width: 3px; height: 34px;
+  border-radius: 3px 0 0 3px; background: rgba(229,184,75,0.45);
+  box-shadow: 0 46px 0 rgba(229,184,75,0.45);
+}
+.phone-bar {
+  position: relative; height: 28px; background: #F8FAFC; border-radius: 35px 35px 0 0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+  font-size: 10px; font-weight: 800; color: #0F172A;
+}
+.phone-bar::before {
+  content: ""; position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
+  width: 68px; height: 16px; border-radius: 999px; background: #090A0F;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+}
+.phone img { width: 100%; max-height: 525px; object-fit: cover; object-position: top; display: block; }
 .phone-home {
-  height: 15px; background: #F8FAFC; border-radius: 0 0 26px 26px;
+  height: 16px; background: #F8FAFC; border-radius: 0 0 35px 35px;
   display: grid; place-items: center;
 }
-.phone-home i { width: 72px; height: 4px; border-radius: 4px; background: #94A3B8; }
+.phone-home i { width: 78px; height: 4px; border-radius: 4px; background: #0F172A; opacity: 0.75; }
 .device-caption {
   margin-top: 11px; text-align: center; color: var(--gold-bright);
   font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
@@ -284,26 +314,28 @@ html, body {
       </div>
       <div class="devices-row">
         <div>
-          <div class="tablet" id="s1-tab" style="width:435px">
-            <img src="assets/live-smartsip/tables.png" alt="SmartSip Live Tables">
-          </div>
-          <div class="device-caption">Live Table Floor</div>
-        </div>
-        <div>
-          <div class="phone" id="s1-ph1" style="width:230px">
-            <div class="phone-bar"><span>9:41</span><span>Staff</span><span>5G</span></div>
-            <img src="assets/live-smartsip/login-mobile.png" alt="SmartSip Staff Login">
+          <div class="phone" id="s1-tab" style="width:248px">
+            <div class="phone-bar"><span>9:41</span><span>5G</span></div>
+            <img src="assets/live-smartsip/login-mobile.png" alt="SmartSip Waiter Login">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Staff PIN Login</div>
+          <div class="device-caption">Waiter App · Login</div>
         </div>
         <div>
-          <div class="phone" id="s1-ph2" style="width:230px">
-            <div class="phone-bar"><span>9:41</span><span>Guest</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/customer.png" alt="SmartSip Guest Tab">
+          <div class="phone" id="s1-ph1" style="width:262px">
+            <div class="phone-bar"><span>9:41</span><span>5G</span></div>
+            <img src="assets/live-smartsip/tables-mobile.png" alt="SmartSip Waiter Tables">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Guest QR Tab</div>
+          <div class="device-caption">Waiter App · Tables</div>
+        </div>
+        <div>
+          <div class="phone" id="s1-ph2" style="width:248px">
+            <div class="phone-bar"><span>9:41</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/customer.png" alt="SmartSip Customer Browser">
+            <div class="phone-home"><i></i></div>
+          </div>
+          <div class="device-caption">Customer Mobile Browser</div>
         </div>
       </div>
     </div>
@@ -323,18 +355,20 @@ html, body {
       </div>
       <div class="devices-row">
         <div>
-          <div class="tablet" id="s2-tab" style="width:455px">
-            <img src="assets/live-smartsip/tables.png" alt="Live Table Floor">
-          </div>
-          <div class="device-caption">Live Floor Map</div>
-        </div>
-        <div>
-          <div class="phone" id="s2-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>Seat</span><span>5G</span></div>
-            <img src="assets/live-smartsip/seating-mobile.png" alt="Seat Guests">
+          <div class="phone" id="s2-tab" style="width:270px">
+            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
+            <img src="assets/live-smartsip/tables-mobile.png" alt="Waiter Mobile Tables">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Instant Seat Mapping</div>
+          <div class="device-caption">Waiter App · Live Tables</div>
+        </div>
+        <div>
+          <div class="phone" id="s2-ph" style="width:270px">
+            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
+            <img src="assets/live-smartsip/seating-mobile.png" alt="Waiter Mobile Seating">
+            <div class="phone-home"><i></i></div>
+          </div>
+          <div class="device-caption">Waiter App · Seat Guests</div>
         </div>
       </div>
     </div>
@@ -354,18 +388,20 @@ html, body {
       </div>
       <div class="devices-row">
         <div>
-          <div class="tablet" id="s3-tab" style="width:455px">
-            <img src="assets/clean-smartsip/menu.png" alt="Drinks & Food Menu">
-          </div>
-          <div class="device-caption">Bar &amp; Food Menu</div>
-        </div>
-        <div>
-          <div class="phone" id="s3-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>Order</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/order-mobile.png" alt="Active Order">
+          <div class="phone" id="s3-tab" style="width:270px">
+            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/menu.png" alt="Waiter App Menu">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Live Order Cart</div>
+          <div class="device-caption">Waiter App · Menu</div>
+        </div>
+        <div>
+          <div class="phone" id="s3-ph" style="width:270px">
+            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/order-mobile.png" alt="Waiter App Order">
+            <div class="phone-home"><i></i></div>
+          </div>
+          <div class="device-caption">Waiter App · Order Cart</div>
         </div>
       </div>
     </div>
@@ -385,18 +421,20 @@ html, body {
       </div>
       <div class="devices-row">
         <div>
-          <div class="tablet" id="s4-tab" style="width:455px">
-            <img src="assets/clean-smartsip/first-qr.png" alt="Waiter QR Verification">
-          </div>
-          <div class="device-caption">Waiter QR Handshake</div>
-        </div>
-        <div>
-          <div class="phone" id="s4-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>My Tab</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/customer.png" alt="Customer Live Tab">
+          <div class="phone" id="s4-tab" style="width:270px">
+            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/first-qr.png" alt="Waiter App QR">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Guest Live Confirmation</div>
+          <div class="device-caption">Waiter App · Show QR</div>
+        </div>
+        <div>
+          <div class="phone" id="s4-ph" style="width:270px">
+            <div class="phone-bar"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/customer.png" alt="Customer Mobile Browser">
+            <div class="phone-home"><i></i></div>
+          </div>
+          <div class="device-caption">Customer Mobile Browser</div>
         </div>
       </div>
     </div>
@@ -416,18 +454,19 @@ html, body {
       </div>
       <div class="devices-row">
         <div>
-          <div class="tablet" id="s5-tab" style="width:455px">
-            <img src="assets/clean-smartsip/offers.png" alt="Smart Offers Engine">
+          <div class="desktop" id="s5-tab" style="width:470px">
+            <div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin/offers</div></div>
+            <img src="assets/clean-smartsip/offers.png" alt="Admin Desktop Offers">
           </div>
-          <div class="device-caption">Automated Promo Engine</div>
+          <div class="device-caption">Admin Desktop Browser</div>
         </div>
         <div>
           <div class="phone" id="s5-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>Offers</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/offers-mobile.png" alt="Mobile Offers">
+            <div class="phone-bar"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/offers-mobile.png" alt="Customer Mobile Offers">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Live Offer Preview</div>
+          <div class="device-caption">Customer Mobile Browser</div>
         </div>
       </div>
     </div>
@@ -448,17 +487,18 @@ html, body {
       <div class="devices-row">
         <div>
           <div class="phone" id="s6-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>Pay</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/payment-mobile.png" alt="UPI Payment">
+            <div class="phone-bar"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/payment-mobile.png" alt="Customer Mobile UPI">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Instant UPI QR</div>
+          <div class="device-caption">Customer Mobile Browser</div>
         </div>
         <div>
-          <div class="tablet" id="s6-tab" style="width:455px">
-            <img src="assets/clean-smartsip/bill.png" alt="GST Thermal Bill">
+          <div class="desktop" id="s6-tab" style="width:470px">
+            <div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin/sessions</div></div>
+            <img src="assets/clean-smartsip/bill.png" alt="Admin Desktop Bill & Print">
           </div>
-          <div class="device-caption">GST / VAT Bill &amp; Print</div>
+          <div class="device-caption">Admin Desktop Browser</div>
         </div>
       </div>
     </div>
@@ -482,18 +522,19 @@ html, body {
       </div>
       <div class="devices-row">
         <div>
-          <div class="tablet" id="s7-tab" style="width:455px">
-            <img src="assets/clean-smartsip/dashboard.png" alt="Owner Dashboard">
+          <div class="desktop" id="s7-tab" style="width:470px">
+            <div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin</div></div>
+            <img src="assets/clean-smartsip/dashboard.png" alt="Admin Desktop Dashboard">
           </div>
-          <div class="device-caption">Owner Sales Dashboard</div>
+          <div class="device-caption">Admin Desktop Browser</div>
         </div>
         <div>
           <div class="phone" id="s7-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>Reports</span><span>5G</span></div>
+            <div class="phone-bar"><span>9:41</span><span>Admin</span><span>5G</span></div>
             <img src="assets/clean-smartsip/dashboard-mobile.png" alt="Mobile Analytics">
             <div class="phone-home"><i></i></div>
           </div>
-          <div class="device-caption">Mobile Control</div>
+          <div class="device-caption">Owner Mobile Browser</div>
         </div>
       </div>
     </div>

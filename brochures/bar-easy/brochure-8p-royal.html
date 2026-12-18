@@ -109,28 +109,49 @@ figcaption {
   margin-top: 2mm; font-size: 7.5pt; font-weight: 700; letter-spacing: 1pt;
   text-transform: uppercase; color: var(--gold-bright);
 }
-.tablet-shell {
-  width: 82mm; background: #0B1020; border-radius: 4.5mm; padding: 2.2mm;
+.desktop-shell {
+  width: 86mm; background: #0B1020; border-radius: 3.5mm; overflow: hidden;
   border: 0.45mm solid rgba(229,184,75,0.45);
   box-shadow: 0 6mm 16mm rgba(0,0,0,0.55);
 }
-.tablet-shell img { width: 100%; height: auto; max-height: 110mm; object-fit: contain; display: block; border-radius: 2.5mm; }
+.desktop-bar {
+  height: 5mm; background: #161E35;
+  border-bottom: 0.25mm solid rgba(229,184,75,0.22);
+  display: flex; align-items: center; gap: 2mm; padding: 0 2.5mm;
+}
+.desktop-dots { display: flex; gap: 1mm; }
+.desktop-dots i { width: 1.5mm; height: 1.5mm; border-radius: 50%; display: block; }
+.desktop-dots i:nth-child(1) { background: #EF4444; }
+.desktop-dots i:nth-child(2) { background: #F59E0B; }
+.desktop-dots i:nth-child(3) { background: #10B981; }
+.desktop-url {
+  flex: 1; height: 3mm; border-radius: 1mm; background: rgba(255,255,255,0.08);
+  display: flex; align-items: center; padding: 0 2mm;
+  font-size: 5.5pt; font-weight: 600; color: #CBD5E1;
+}
+.desktop-shell img { width: 100%; height: auto; max-height: 104mm; object-fit: cover; object-position: top; display: block; }
 .phone-shell {
-  width: 43mm; background: #0B1020; border-radius: 6mm; padding: 1.8mm;
-  border: 0.45mm solid rgba(229,184,75,0.48);
-  box-shadow: 0 6mm 15mm rgba(0,0,0,0.6);
+  position: relative; width: 45mm;
+  background: linear-gradient(145deg, #3b3732 0%, #17161a 48%, #2e2a25 100%);
+  border-radius: 7.5mm; padding: 1.6mm;
+  border: 0.45mm solid rgba(229,184,75,0.52);
+  box-shadow: 0 6mm 15mm rgba(0,0,0,0.68), inset 0 0 0 0.2mm rgba(255,255,255,0.14);
 }
 .phone-top {
-  height: 4.2mm; background: #F8FAFC; border-radius: 4.2mm 4.2mm 0 0;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 3mm;
-  font-size: 6pt; font-weight: 700; color: #334155;
+  position: relative; height: 5mm; background: #F8FAFC; border-radius: 5.8mm 5.8mm 0 0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 3.2mm;
+  font-size: 6pt; font-weight: 800; color: #0F172A;
 }
-.phone-shell img { width: 100%; height: auto; max-height: 88mm; object-fit: contain; display: block; background: #FFFFFF; }
+.phone-top::before {
+  content: ""; position: absolute; left: 50%; top: 1.1mm; transform: translateX(-50%);
+  width: 12mm; height: 2.8mm; border-radius: 999px; background: #090A0F;
+}
+.phone-shell img { width: 100%; height: auto; max-height: 90mm; object-fit: cover; object-position: top; display: block; background: #FFFFFF; }
 .phone-home {
-  height: 3mm; background: #F8FAFC; border-radius: 0 0 4.2mm 4.2mm;
+  height: 3.2mm; background: #F8FAFC; border-radius: 0 0 5.8mm 5.8mm;
   display: grid; place-items: center;
 }
-.phone-home i { width: 13mm; height: 0.9mm; border-radius: 99px; background: #94A3B8; }
+.phone-home i { width: 14mm; height: 0.9mm; border-radius: 99px; background: #0F172A; opacity: 0.75; }
 
 /* Simple Kid-Friendly Explanation Cards */
 .right-col { display: flex; flex-direction: column; gap: 3.5mm; }
@@ -251,8 +272,8 @@ footer.footer {
       </div>
     </div>
     <div class="device-pair">
-      <figure><div class="tablet-shell"><img src="assets/live-smartsip/tables.png" alt="Live Tables"></div><figcaption>Live Table Floor</figcaption></figure>
-      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Login</span><span>5G</span></div><img src="assets/live-smartsip/login-mobile.png" alt="Staff Login"><div class="phone-home"><i></i></div></div><figcaption>2-Second PIN Login</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>5G</span></div><img src="assets/live-smartsip/tables-mobile.png" alt="Waiter Tables"><div class="phone-home"><i></i></div></div><figcaption>Waiter App Mobile</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>5G</span></div><img src="assets/clean-smartsip/customer.png" alt="Customer Browser"><div class="phone-home"><i></i></div></div><figcaption>Customer Mobile Browser</figcaption></figure>
     </div>
   </div>
   <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 01 / 08</span></footer>
@@ -270,8 +291,8 @@ footer.footer {
   <p class="lead">Every waiter has a simple 4-number secret PIN. In 2 seconds, they can see which tables are free and which seats are taken.</p>
   <div class="content">
     <div class="device-pair">
-      <figure><div class="tablet-shell"><img src="assets/live-smartsip/tables.png" alt="Tables"></div><figcaption>Green = Free · Purple = Busy</figcaption></figure>
-      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Seat</span><span>5G</span></div><img src="assets/live-smartsip/seating-mobile.png" alt="Seat Guests"><div class="phone-home"><i></i></div></div><figcaption>Tap Seats to Start</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Waiter App</span><span>5G</span></div><img src="assets/live-smartsip/tables-mobile.png" alt="Waiter Tables"><div class="phone-home"><i></i></div></div><figcaption>Waiter App · Tables</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Waiter App</span><span>5G</span></div><img src="assets/live-smartsip/seating-mobile.png" alt="Seat Guests"><div class="phone-home"><i></i></div></div><figcaption>Waiter App · Seat Guests</figcaption></figure>
     </div>
     <div class="right-col">
       <div class="notes">
@@ -297,8 +318,8 @@ footer.footer {
   <p class="lead">No writing on paper pads. Waiters tap the drink or dish on screen, pick the size, and SmartSip adds up the total automatically.</p>
   <div class="content">
     <div class="device-pair">
-      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/menu.png" alt="Menu"></div><figcaption>Drinks &amp; Food Menu</figcaption></figure>
-      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Cart</span><span>5G</span></div><img src="assets/clean-smartsip/order-mobile.png" alt="Order Cart"><div class="phone-home"><i></i></div></div><figcaption>Live Order List</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Waiter App</span><span>5G</span></div><img src="assets/clean-smartsip/menu.png" alt="Waiter Menu"><div class="phone-home"><i></i></div></div><figcaption>Waiter App · Menu</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Waiter App</span><span>5G</span></div><img src="assets/clean-smartsip/order-mobile.png" alt="Order Cart"><div class="phone-home"><i></i></div></div><figcaption>Waiter App · Cart</figcaption></figure>
     </div>
     <div class="right-col">
       <div class="notes">
@@ -324,8 +345,8 @@ footer.footer {
   <p class="lead">The waiter shows a QR code on their phone. The guest scans it with their own phone camera — no app download needed!</p>
   <div class="content">
     <div class="device-pair">
-      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/first-qr.png" alt="Waiter QR"></div><figcaption>Waiter Shows QR</figcaption></figure>
-      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>My Tab</span><span>5G</span></div><img src="assets/clean-smartsip/customer.png" alt="Guest Tab"><div class="phone-home"><i></i></div></div><figcaption>Guest Sees Live List</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Waiter App</span><span>5G</span></div><img src="assets/clean-smartsip/first-qr.png" alt="Waiter QR"><div class="phone-home"><i></i></div></div><figcaption>Waiter App · Show QR</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div><img src="assets/clean-smartsip/customer.png" alt="Guest Tab"><div class="phone-home"><i></i></div></div><figcaption>Customer Mobile Browser</figcaption></figure>
     </div>
     <div class="right-col">
       <div class="notes">
@@ -351,8 +372,8 @@ footer.footer {
   <p class="lead">Set up "Buy 1 Get 1" or evening Happy Hour discounts once. SmartSip gives the right discount automatically on every bill.</p>
   <div class="content">
     <div class="device-pair">
-      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/offers.png" alt="Offers"></div><figcaption>Offer Manager</figcaption></figure>
-      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Deals</span><span>5G</span></div><img src="assets/clean-smartsip/offers-mobile.png" alt="Mobile Offers"><div class="phone-home"><i></i></div></div><figcaption>Auto-Applied Deals</figcaption></figure>
+      <figure><div class="desktop-shell"><div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin/offers</div></div><img src="assets/clean-smartsip/offers.png" alt="Admin Offers"></div><figcaption>Admin Desktop Browser</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div><img src="assets/clean-smartsip/offers-mobile.png" alt="Mobile Offers"><div class="phone-home"><i></i></div></div><figcaption>Customer Mobile Browser</figcaption></figure>
     </div>
     <div class="right-col">
       <div class="notes">
@@ -378,8 +399,8 @@ footer.footer {
   <p class="lead">When guests are ready to leave, SmartSip creates a neat tax-ready bill, shows a UPI payment QR, and prints the receipt.</p>
   <div class="content">
     <div class="device-pair">
-      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/bill.png" alt="Bill"></div><figcaption>Neat GST / VAT Receipt</figcaption></figure>
-      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Pay</span><span>5G</span></div><img src="assets/clean-smartsip/payment-mobile.png" alt="UPI Payment"><div class="phone-home"><i></i></div></div><figcaption>Scan &amp; Pay UPI</figcaption></figure>
+      <figure><div class="desktop-shell"><div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin/sessions</div></div><img src="assets/clean-smartsip/bill.png" alt="Admin Bill"></div><figcaption>Admin Desktop Browser</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div><img src="assets/clean-smartsip/payment-mobile.png" alt="UPI Payment"><div class="phone-home"><i></i></div></div><figcaption>Customer Mobile Browser</figcaption></figure>
     </div>
     <div class="right-col">
       <div class="notes">
@@ -405,8 +426,8 @@ footer.footer {
   <p class="lead">Even if the owner is not at the bar, they can open SmartSip on their phone and see total sales, staff work, and every change.</p>
   <div class="content">
     <div class="device-pair">
-      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/dashboard.png" alt="Dashboard"></div><figcaption>Owner Sales Screen</figcaption></figure>
-      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Reports</span><span>5G</span></div><img src="assets/clean-smartsip/dashboard-mobile.png" alt="Mobile Dashboard"><div class="phone-home"><i></i></div></div><figcaption>Check From Anywhere</figcaption></figure>
+      <figure><div class="desktop-shell"><div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin</div></div><img src="assets/clean-smartsip/dashboard.png" alt="Admin Dashboard"></div><figcaption>Admin Desktop Browser</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Admin</span><span>5G</span></div><img src="assets/clean-smartsip/dashboard-mobile.png" alt="Mobile Dashboard"><div class="phone-home"><i></i></div></div><figcaption>Owner Mobile Browser</figcaption></figure>
     </div>
     <div class="right-col">
       <div class="notes">
