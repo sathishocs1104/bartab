@@ -1,7 +1,13 @@
 import { useSite } from './SiteContext.jsx';
 export default function UnwindMark({ className = '' }) {
   const site = useSite();
-  if (site.logo) return <img src={site.logo} alt="" className={`unwind-mark object-contain ${className}`} />;
+  if (site.logo) {
+    return (
+      <span className={`unwind-mark unwind-mark--logo ${className}`}>
+        <img src={site.logo} alt="" />
+      </span>
+    );
+  }
   return <span className={`unwind-mark ${className}`} aria-hidden="true">
     <svg viewBox="0 0 64 64" fill="none">
       <path d="M12 17h40L32 38 12 17Z" stroke="white" strokeWidth="3" strokeLinejoin="round" />

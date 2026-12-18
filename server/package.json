@@ -16,7 +16,8 @@
     "db:menu:add": "node --env-file=.env prisma/seed-neighborhood.js",
     "platform:admin": "node --env-file=.env scripts/platform-admin.js",
     "tenant:schema": "node scripts/tenant-schema.js",
-    "tenant:sync": "node --env-file=.env scripts/tenant-sync.js"
+    "tenant:sync": "node --env-file=.env scripts/tenant-sync.js",
+    "audit:clear": "node --env-file=.env scripts/clear-audit-logs.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

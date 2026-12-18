@@ -527,7 +527,7 @@ export default function Portal() {
                             alt=""
                             width="56"
                             height="56"
-                            className="h-14 w-14 shrink-0 rounded-2xl border border-line/15 bg-white/80 object-contain p-1 dark:bg-ink/60"
+                            className="h-14 w-14 shrink-0 rounded-2xl border border-line/15 bg-white/95 object-contain p-1"
                           />
                         ) : (
                           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-accent/20 bg-accent/10 font-display text-xl font-extrabold text-accent">
