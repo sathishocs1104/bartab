@@ -192,8 +192,21 @@ export default function Portal() {
           <div className="absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-sky-200/20 blur-3xl dark:bg-sky-500/10" />
         </div>
 
-        {/* Top-right theme switcher */}
-        <div className="fixed right-5 top-[max(1.25rem,var(--safe-t))] z-20 [&>button]:!h-11 [&>button]:!w-11 [&>button]:!bg-white/90 [&>button]:!shadow-md dark:[&>button]:!bg-ink/90">
+        {/* Top-right brochure & theme switcher */}
+        <div className="fixed right-5 top-[max(1.25rem,var(--safe-t))] z-20 flex items-center gap-2.5 [&>button]:!h-11 [&>button]:!w-11 [&>button]:!bg-white/90 [&>button]:!shadow-md dark:[&>button]:!bg-ink/90">
+          <a
+            href="/brochure/video-brochure-20s-royal.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open product brochure"
+            title="Product Brochure"
+            className="grid h-11 w-11 place-items-center rounded-full border border-line/15 bg-white/90 text-content/80 shadow-md backdrop-blur-md transition hover:scale-105 hover:text-accent dark:bg-ink/90"
+          >
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+            </svg>
+          </a>
           <ThemeIconToggle />
         </div>
 
