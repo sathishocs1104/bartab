@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SmartSip by O Clock Software — 8-Page Royal Print Brochure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: Inter; src: url(assets/inter.woff2); font-weight: 100 900; }
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #080C1A;
+  --panel: #10172E;
+  --gold-bright: #FDE68A;
+  --gold: #E5B84B;
+  --gold-deep: #B8860B;
+  --ivory: #FFFDF7;
+  --slate: #CBD5E1;
+  --font-main: 'Plus Jakarta Sans', Inter, -apple-system, sans-serif;
+  --font-royal: 'Playfair Display', Georgia, serif;
+}
+html, body {
+  background: var(--bg); color: var(--ivory);
+  font-family: var(--font-main);
+  -webkit-font-smoothing: antialiased;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.page {
+  position: relative;
+  width: 297mm; height: 210mm;
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+  background: radial-gradient(ellipse 120% 95% at 78% 22%, #1C153B 0%, #0A1024 58%, #060914 100%);
+  padding: 11mm 14mm 12mm;
+  display: flex; flex-direction: column;
+}
+.page:last-child { page-break-after: auto; break-after: auto; }
+
+/* Premium Bar Lounge Backdrop & Gold Bokeh Effects */
+.bar-bg {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: url(assets/v6/bg-cover.jpg) center/cover no-repeat;
+  opacity: 0.14; filter: saturate(0.85) contrast(1.08);
+}
+.bar-vignette {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(circle at 84% 18%, rgba(229,184,75,0.18) 0%, transparent 45%),
+    radial-gradient(circle at 14% 86%, rgba(101,54,232,0.16) 0%, transparent 45%),
+    linear-gradient(115deg, rgba(8,12,26,0.92) 0%, rgba(10,16,36,0.82) 55%, rgba(8,12,26,0.90) 100%);
+}
+.royal-border {
+  position: absolute; inset: 4.5mm; z-index: 2; pointer-events: none;
+  border: 0.35mm solid rgba(229,184,75,0.28); border-radius: 5mm;
+}
+
+/* Header & Footer */
+header, .eyebrow, h1, .lead, .content, .cover-content, .closing-content, footer { position: relative; z-index: 5; }
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 3.5mm; margin-bottom: 4mm;
+  border-bottom: 0.3mm solid rgba(229,184,75,0.25);
+}
+.brand-lockup { display: flex; align-items: center; gap: 3.5mm; }
+.smart-logo { height: 7.5mm; width: auto; display: block; }
+.brand-lockup small {
+  font-size: 7.5pt; font-weight: 800; letter-spacing: 2.2pt;
+  color: var(--gold-bright); padding-left: 3.5mm;
+  border-left: 0.3mm solid rgba(229,184,75,0.35);
+}
+.page-pill {
+  padding: 1.4mm 4mm; border-radius: 999px;
+  background: rgba(229,184,75,0.12);
+  border: 0.3mm solid rgba(229,184,75,0.45);
+  color: var(--gold-bright);
+  font-size: 7.5pt; font-weight: 800; letter-spacing: 1.4pt; text-transform: uppercase;
+}
+
+.eyebrow {
+  font-size: 8.5pt; font-weight: 800; letter-spacing: 2.2pt; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 1.8mm;
+}
+h1 {
+  font-size: 24pt; font-weight: 800; line-height: 1.12; letter-spacing: -0.6pt;
+  color: var(--ivory);
+}
+h1 em {
+  font-family: var(--font-royal); font-style: italic; color: var(--gold-bright);
+}
+.lead {
+  font-size: 11pt; line-height: 1.45; color: var(--slate); margin-top: 2mm; max-width: 215mm;
+}
+
+.content {
+  flex: 1; display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 9mm;
+  align-items: center; margin-top: 3mm; min-height: 0;
+}
+
+/* Device Mockups */
+.device-pair {
+  display: flex; align-items: flex-end; justify-content: center; gap: 5.5mm;
+}
+figure { display: flex; flex-direction: column; align-items: center; }
+figcaption {
+  margin-top: 2mm; font-size: 7.5pt; font-weight: 700; letter-spacing: 1pt;
+  text-transform: uppercase; color: var(--gold-bright);
+}
+.tablet-shell {
+  width: 82mm; background: #0B1020; border-radius: 4.5mm; padding: 2.2mm;
+  border: 0.45mm solid rgba(229,184,75,0.45);
+  box-shadow: 0 6mm 16mm rgba(0,0,0,0.55);
+}
+.tablet-shell img { width: 100%; height: auto; max-height: 110mm; object-fit: contain; display: block; border-radius: 2.5mm; }
+.phone-shell {
+  width: 43mm; background: #0B1020; border-radius: 6mm; padding: 1.8mm;
+  border: 0.45mm solid rgba(229,184,75,0.48);
+  box-shadow: 0 6mm 15mm rgba(0,0,0,0.6);
+}
+.phone-top {
+  height: 4.2mm; background: #F8FAFC; border-radius: 4.2mm 4.2mm 0 0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 3mm;
+  font-size: 6pt; font-weight: 700; color: #334155;
+}
+.phone-shell img { width: 100%; height: auto; max-height: 88mm; object-fit: contain; display: block; background: #FFFFFF; }
+.phone-home {
+  height: 3mm; background: #F8FAFC; border-radius: 0 0 4.2mm 4.2mm;
+  display: grid; place-items: center;
+}
+.phone-home i { width: 13mm; height: 0.9mm; border-radius: 99px; background: #94A3B8; }
+
+/* Simple Kid-Friendly Explanation Cards */
+.right-col { display: flex; flex-direction: column; gap: 3.5mm; }
+.notes { display: flex; flex-direction: column; gap: 3.2mm; }
+.notes article {
+  display: flex; align-items: flex-start; gap: 3.5mm;
+  padding: 3.6mm 4.2mm; border-radius: 3.5mm;
+  background: rgba(255,255,255,0.055);
+  border: 0.3mm solid rgba(229,184,75,0.26);
+}
+.num {
+  width: 7.5mm; height: 7.5mm; border-radius: 2.2mm; flex: none;
+  display: grid; place-items: center; font-size: 9pt; font-weight: 800;
+  background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+  color: #080C1A;
+}
+.notes h3 { font-size: 11pt; font-weight: 700; color: var(--ivory); margin-bottom: 0.8mm; }
+.notes p { font-size: 9.5pt; line-height: 1.42; color: var(--slate); }
+
+.banner {
+  padding: 3.5mm 4.5mm; border-radius: 3.5mm;
+  background: rgba(229,184,75,0.10);
+  border: 0.35mm solid rgba(229,184,75,0.38);
+  font-size: 9.5pt; line-height: 1.42; color: var(--ivory);
+}
+.banner b { color: var(--gold-bright); }
+
+/* Cover Page (Page 1) */
+.cover-content {
+  flex: 1; display: grid; grid-template-columns: 0.95fr 1.05fr; gap: 8mm;
+  align-items: center; margin-top: 2mm;
+}
+.cover-hero h1 { font-size: 30pt; line-height: 1.08; }
+.cover-hero .lead { font-size: 11.5pt; margin-top: 3mm; }
+.steps-strip {
+  display: flex; flex-wrap: wrap; gap: 2mm; margin-top: 5mm;
+}
+.steps-strip span {
+  padding: 1.8mm 3.5mm; border-radius: 999px;
+  background: rgba(229,184,75,0.12);
+  border: 0.3mm solid rgba(229,184,75,0.42);
+  font-size: 8.5pt; font-weight: 700; color: var(--gold-bright);
+}
+.cover-box {
+  margin-top: 5mm; padding: 4mm 4.5mm; border-radius: 4mm;
+  background: rgba(255,255,255,0.05);
+  border: 0.3mm solid rgba(229,184,75,0.28);
+  font-size: 9.5pt; line-height: 1.5; color: var(--slate);
+}
+.cover-box b { color: var(--gold-bright); }
+
+/* Closing Page (Page 8) */
+.closing-content {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 5mm;
+}
+.closing-logo { height: 18mm; width: auto; display: block; }
+.closing-content h1 { font-size: 30pt; }
+.benefits-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; width: 100%; max-width: 240mm;
+  margin-top: 2mm;
+}
+.benefit {
+  padding: 5mm; border-radius: 4mm; text-align: left;
+  background: rgba(255,255,255,0.055);
+  border: 0.35mm solid rgba(229,184,75,0.30);
+  border-top: 1mm solid var(--gold);
+}
+.benefit h3 { font-size: 12pt; font-weight: 800; color: var(--gold-bright); margin-bottom: 1.5mm; }
+.benefit p { font-size: 9.5pt; line-height: 1.45; color: var(--slate); }
+.cta-pill {
+  padding: 3.5mm 9mm; border-radius: 999px;
+  background: linear-gradient(135deg, #FDE68A, #E5B84B);
+  color: #080C1A; font-size: 12pt; font-weight: 800;
+}
+.corp-strip {
+  display: flex; align-items: center; gap: 5mm;
+  padding: 3mm 7mm; border-radius: 4mm;
+  background: rgba(255,255,255,0.05);
+  border: 0.3mm solid rgba(229,184,75,0.28);
+}
+.corp-strip img { height: 8mm; width: auto; filter: brightness(0) invert(1); }
+.corp-strip span { font-size: 10pt; font-weight: 700; color: var(--ivory); }
+.corp-strip b { color: var(--gold-bright); }
+
+footer.footer {
+  margin-top: auto; padding-top: 2.5mm;
+  border-top: 0.25mm solid rgba(229,184,75,0.20);
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 7.5pt; font-weight: 700; letter-spacing: 1.6pt; color: rgba(253,230,138,0.75);
+}
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: COVER -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>ROYAL HOSPITALITY OS</small></div>
+    <div class="page-pill">8-Page Quick Guide</div>
+  </header>
+  <div class="cover-content">
+    <div class="cover-hero">
+      <div class="eyebrow">Welcome to SmartSip</div>
+      <h1>The Smart Helper for <em>Every Bar &amp; Restaurant.</em></h1>
+      <p class="lead">SmartSip makes running a bar super simple. Waiters take orders on a phone, guests check their own bill by scanning a QR code, and owners see every rupee live.</p>
+      <div class="steps-strip">
+        <span>1. Login &amp; Seat</span>
+        <span>2. Take Order</span>
+        <span>3. Guest QR Check</span>
+        <span>4. Auto Offers</span>
+        <span>5. Pay &amp; Print</span>
+        <span>6. Live Sales</span>
+      </div>
+      <div class="cover-box">
+        <b>Easy to understand:</b> No messy paper slips. No shouting across the bar. No wrong bills. Everything stays neat, fast, and honest.
+      </div>
+    </div>
+    <div class="device-pair">
+      <figure><div class="tablet-shell"><img src="assets/live-smartsip/tables.png" alt="Live Tables"></div><figcaption>Live Table Floor</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Login</span><span>5G</span></div><img src="assets/live-smartsip/login-mobile.png" alt="Staff Login"><div class="phone-home"><i></i></div></div><figcaption>2-Second PIN Login</figcaption></figure>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 01 / 08</span></footer>
+</section>
+
+<!-- PAGE 2: STEP 1 — LOGIN & TABLES -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>STEP 01 · TABLES</small></div>
+    <div class="page-pill">Login &amp; Seating</div>
+  </header>
+  <div class="eyebrow">Step 01 · Start Fast</div>
+  <h1>Log in with a PIN and <em>pick a free table.</em></h1>
+  <p class="lead">Every waiter has a simple 4-number secret PIN. In 2 seconds, they can see which tables are free and which seats are taken.</p>
+  <div class="content">
+    <div class="device-pair">
+      <figure><div class="tablet-shell"><img src="assets/live-smartsip/tables.png" alt="Tables"></div><figcaption>Green = Free · Purple = Busy</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Seat</span><span>5G</span></div><img src="assets/live-smartsip/seating-mobile.png" alt="Seat Guests"><div class="phone-home"><i></i></div></div><figcaption>Tap Seats to Start</figcaption></figure>
+    </div>
+    <div class="right-col">
+      <div class="notes">
+        <article><span class="num">01</span><div><h3>Quick 4-Digit PIN</h3><p>Staff type their name and 4-digit PIN. No long passwords to remember.</p></div></article>
+        <article><span class="num">02</span><div><h3>See Every Seat Clearly</h3><p>Green dots mean free seats. Purple dots mean guests are already sitting there.</p></div></article>
+        <article><span class="num">03</span><div><h3>Seat Big Groups Together</h3><p>Even if friends sit across two tables, SmartSip keeps their bill together in one place.</p></div></article>
+      </div>
+      <div class="banner"><b>Simple idea:</b> Just tap <b>+ Seat guests</b>, pick the chairs, and you are ready to take their order!</div>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 02 / 08</span></footer>
+</section>
+
+<!-- PAGE 3: STEP 2 — TAKE ORDER -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>STEP 02 · ORDERING</small></div>
+    <div class="page-pill">Drinks &amp; Food Menu</div>
+  </header>
+  <div class="eyebrow">Step 02 · Take Orders</div>
+  <h1>Tap drinks and food <em>in just seconds.</em></h1>
+  <p class="lead">No writing on paper pads. Waiters tap the drink or dish on screen, pick the size, and SmartSip adds up the total automatically.</p>
+  <div class="content">
+    <div class="device-pair">
+      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/menu.png" alt="Menu"></div><figcaption>Drinks &amp; Food Menu</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Cart</span><span>5G</span></div><img src="assets/clean-smartsip/order-mobile.png" alt="Order Cart"><div class="phone-home"><i></i></div></div><figcaption>Live Order List</figcaption></figure>
+    </div>
+    <div class="right-col">
+      <div class="notes">
+        <article><span class="num">01</span><div><h3>Drinks &amp; Kitchen Together</h3><p>Switch easily between Bar drinks, Soft Drinks, Food, and Snacks on one screen.</p></div></article>
+        <article><span class="num">02</span><div><h3>Pick Exact Sizes</h3><p>Choose 30 ml, 60 ml, full bottle, or food plates — every price is already saved.</p></div></article>
+        <article><span class="num">03</span><div><h3>Add More Rounds Anytime</h3><p>When guests order a second round, just tap + to add it to the same table.</p></div></article>
+      </div>
+      <div class="banner"><b>Zero math errors:</b> SmartSip calculates every item total automatically before sending the order.</div>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 03 / 08</span></footer>
+</section>
+
+<!-- PAGE 4: STEP 3 — QR SCAN & GUEST CHECK -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>STEP 03 · QR CHECK</small></div>
+    <div class="page-pill">Guest Trust</div>
+  </header>
+  <div class="eyebrow">Step 03 · Honest Billing</div>
+  <h1>Guests scan a QR code <em>to check their order.</em></h1>
+  <p class="lead">The waiter shows a QR code on their phone. The guest scans it with their own phone camera — no app download needed!</p>
+  <div class="content">
+    <div class="device-pair">
+      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/first-qr.png" alt="Waiter QR"></div><figcaption>Waiter Shows QR</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>My Tab</span><span>5G</span></div><img src="assets/clean-smartsip/customer.png" alt="Guest Tab"><div class="phone-home"><i></i></div></div><figcaption>Guest Sees Live List</figcaption></figure>
+    </div>
+    <div class="right-col">
+      <div class="notes">
+        <article><span class="num">01</span><div><h3>No App Needed</h3><p>It opens right inside the guest’s normal phone browser (Chrome or Safari).</p></div></article>
+        <article><span class="num">02</span><div><h3>Guest Taps “Confirm”</h3><p>Guests see every drink and price clearly and approve it, so nobody argues later.</p></div></article>
+        <article><span class="num">03</span><div><h3>Share With Friends</h3><p>Friends at the same table can also scan and watch the live bill together.</p></div></article>
+      </div>
+      <div class="banner"><b>Why this matters:</b> 100% trust between your staff and your guests — zero bill surprises at the end!</div>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 04 / 08</span></footer>
+</section>
+
+<!-- PAGE 5: STEP 4 — SMART OFFERS -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>STEP 04 · OFFERS</small></div>
+    <div class="page-pill">Happy Hours &amp; Deals</div>
+  </header>
+  <div class="eyebrow">Step 04 · Automatic Deals</div>
+  <h1>Happy hours &amp; free deals <em>apply by themselves.</em></h1>
+  <p class="lead">Set up "Buy 1 Get 1" or evening Happy Hour discounts once. SmartSip gives the right discount automatically on every bill.</p>
+  <div class="content">
+    <div class="device-pair">
+      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/offers.png" alt="Offers"></div><figcaption>Offer Manager</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Deals</span><span>5G</span></div><img src="assets/clean-smartsip/offers-mobile.png" alt="Mobile Offers"><div class="phone-home"><i></i></div></div><figcaption>Auto-Applied Deals</figcaption></figure>
+    </div>
+    <div class="right-col">
+      <div class="notes">
+        <article><span class="num">01</span><div><h3>Buy 1 Get 1 Free</h3><p>Order two eligible drinks and the second one becomes ₹0.00 automatically.</p></div></article>
+        <article><span class="num">02</span><div><h3>Set Days &amp; Timings</h3><p>Run special deals only on weekdays or during Happy Hours (like 4 PM – 7 PM).</p></div></article>
+        <article><span class="num">03</span><div><h3>Happier Customers</h3><p>Guests love clear savings shown neatly on their screen and paper receipt.</p></div></article>
+      </div>
+      <div class="banner"><b>Smart growth:</b> Automatic offers encourage guests to order more while keeping staff fast.</div>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 05 / 08</span></footer>
+</section>
+
+<!-- PAGE 6: STEP 5 — BILLING, UPI & PRINT -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>STEP 05 · BILL &amp; PAY</small></div>
+    <div class="page-pill">Checkout &amp; Print</div>
+  </header>
+  <div class="eyebrow">Step 05 · Fast Checkout</div>
+  <h1>One-tap bill, UPI QR, <em>and thermal print.</em></h1>
+  <p class="lead">When guests are ready to leave, SmartSip creates a neat tax-ready bill, shows a UPI payment QR, and prints the receipt.</p>
+  <div class="content">
+    <div class="device-pair">
+      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/bill.png" alt="Bill"></div><figcaption>Neat GST / VAT Receipt</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Pay</span><span>5G</span></div><img src="assets/clean-smartsip/payment-mobile.png" alt="UPI Payment"><div class="phone-home"><i></i></div></div><figcaption>Scan &amp; Pay UPI</figcaption></figure>
+    </div>
+    <div class="right-col">
+      <div class="notes">
+        <article><span class="num">01</span><div><h3>Taxes Added Correctly</h3><p>CGST, SGST, VAT, and round-off are calculated neatly on every bill.</p></div></article>
+        <article><span class="num">02</span><div><h3>Pay by UPI, Card or Cash</h3><p>Guests can scan your bar’s UPI QR code right at the table — no waiting in line.</p></div></article>
+        <article><span class="num">03</span><div><h3>Print Anywhere</h3><p>Print 80mm or 58mm thermal bills from your computer, Bluetooth, or WiFi printer.</p></div></article>
+      </div>
+      <div class="banner"><b>3× faster checkout:</b> Tables become free sooner so new guests can be seated right away.</div>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 06 / 08</span></footer>
+</section>
+
+<!-- PAGE 7: STEP 6 — OWNER DASHBOARD & AUDIT -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>STEP 06 · OWNER CONTROL</small></div>
+    <div class="page-pill">Reports &amp; Safety</div>
+  </header>
+  <div class="eyebrow">Step 06 · Peace of Mind</div>
+  <h1>Owners see today’s sales <em>from anywhere.</em></h1>
+  <p class="lead">Even if the owner is not at the bar, they can open SmartSip on their phone and see total sales, staff work, and every change.</p>
+  <div class="content">
+    <div class="device-pair">
+      <figure><div class="tablet-shell"><img src="assets/clean-smartsip/dashboard.png" alt="Dashboard"></div><figcaption>Owner Sales Screen</figcaption></figure>
+      <figure><div class="phone-shell"><div class="phone-top"><span>9:41</span><span>Reports</span><span>5G</span></div><img src="assets/clean-smartsip/dashboard-mobile.png" alt="Mobile Dashboard"><div class="phone-home"><i></i></div></div><figcaption>Check From Anywhere</figcaption></figure>
+    </div>
+    <div class="right-col">
+      <div class="notes">
+        <article><span class="num">01</span><div><h3>Live Money Counter</h3><p>See today’s cash, card, and UPI totals update live in real time.</p></div></article>
+        <article><span class="num">02</span><div><h3>Full Activity History</h3><p>Every order, edit, or cancel is saved with exact date and time in the Audit Log.</p></div></article>
+        <article><span class="num">03</span><div><h3>One-Click Excel Export</h3><p>Download clean monthly or daily Excel sheets for your accountant in seconds.</p></div></article>
+      </div>
+      <div class="banner"><b>Complete safety:</b> Nothing gets lost or hidden — every rupee is tracked honestly.</div>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 07 / 08</span></footer>
+</section>
+
+<!-- PAGE 8: CLOSING / BACK COVER -->
+<section class="page">
+  <div class="bar-bg"></div><div class="bar-vignette"></div><div class="royal-border"></div>
+  <header>
+    <div class="brand-lockup"><img class="smart-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip"><small>GET STARTED</small></div>
+    <div class="page-pill">Launch in 24 Hours</div>
+  </header>
+  <div class="closing-content">
+    <img class="closing-logo" src="assets/smartsip-logo-dark.png" alt="SmartSip">
+    <h1>Smarter Service. <em>Royal Profits.</em></h1>
+    <p class="lead" style="text-align:center">Everything your bar needs — easy enough for anyone to learn in 5 minutes.</p>
+    <div class="benefits-grid">
+      <div class="benefit"><h3>1. Super Easy to Use</h3><p>Simple buttons, big text, and clear colors. Staff learn it in minutes with zero confusion.</p></div>
+      <div class="benefit"><h3>2. Zero Bill Fights</h3><p>Guests confirm their own drinks on their phone, so every bill is 100% trusted.</p></div>
+      <div class="benefit"><h3>3. Full Owner Control</h3><p>Watch live sales, manage offers, and download tax-ready reports from anywhere.</p></div>
+    </div>
+    <div class="cta-pill">Book Your Free Demo · oclocksoftware.info</div>
+    <div class="corp-strip">
+      <img src="assets/logo.svg" alt="O Clock Software">
+      <span>Powered by <b>O Clock Software</b> · Cloud Bar &amp; Dining OS</span>
+    </div>
+  </div>
+  <footer class="footer"><span>SMARTSIP · BY O CLOCK SOFTWARE</span><span>PAGE 08 / 08</span></footer>
+</section>
+
+</body>
+</html>
