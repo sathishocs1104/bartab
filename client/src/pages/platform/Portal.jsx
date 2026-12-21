@@ -93,6 +93,10 @@ export default function Portal() {
   const [copiedKey, setCopiedKey] = useState('');
   const [bankAccounts, setBankAccounts] = useState([]);
   const [upiIds, setUpiIds] = useState([]);
+  const [pendingPayments, setPendingPayments] = useState([]);
+  const [reviewDueDates, setReviewDueDates] = useState({});
+  const [rejectTarget, setRejectTarget] = useState(null); // { payment, reason }
+  const [proofPreview, setProofPreview] = useState('');
   const [bankSheet, setBankSheet] = useState(null);
   const [upiSheet, setUpiSheet] = useState(null);
   const [paymentSheet, setPaymentSheet] = useState(null); // { bar, billingStatus, payments, amountRupees, method, paidAt, nextDueDate, reference, note }
@@ -100,6 +104,7 @@ export default function Portal() {
 
   const load = async () => setBars((await api('/bars')).bars);
   const loadAdmins = async () => setAdmins((await api('/admins')).admins);
+  const loadPendingPayments = async () => setPendingPayments((await api('/payments/pending')).payments || []);
   const loadPaymentSettings = async () => {
     const r = await api('/payment-settings');
     setBankAccounts(r.bankAccounts || []);
@@ -132,7 +137,7 @@ export default function Portal() {
     api('/me')
       .then(async (me) => {
         setUser(me);
-        await Promise.all([load(), loadAdmins(), loadPaymentSettings()]);
+        await Promise.all([load(), loadAdmins(), loadPaymentSettings(), loadPendingPayments()]);
       })
       .catch((e) => {
         if (e.status !== 401) setError(e.message);
@@ -527,6 +532,115 @@ export default function Portal() {
               </div>
             </section>
 
+            {/* Pending Payment Verifications Queue */}
+            {pendingPayments.length > 0 && (
+              <section className="glass mb-6 rounded-3xl border border-amber-500/35 bg-amber-500/5 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-lg font-extrabold text-amber-900 dark:text-amber-200">
+                      Pending Payment Verifications ({pendingPayments.length})
+                    </h3>
+                    <p className="text-xs text-content/70">
+                      Bar owners submitted these UTR / payment details. Verify in your bank/UPI app and approve or reject.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {pendingPayments.map((p) => {
+                    const selectedDue = reviewDueDates[p.id] ?? addMonthsIsoDate(1);
+                    return (
+                      <div key={p.id} className="flex flex-col gap-3 rounded-2xl border border-line/15 bg-surface/80 p-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-display text-base font-extrabold">{p.bar?.name || 'Bar'}</span>
+                            <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                              ₹{(p.amount / 100).toLocaleString('en-IN')} · {p.method.replace('_', ' ')}
+                            </span>
+                            {p.bar?.billingStatus?.status === 'FREE_TRIAL' && (
+                              <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-300">
+                                Currently Free Trial
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-content/75">
+                            <strong>UTR / Ref:</strong> <span className="font-mono font-bold text-accent">{p.reference || '—'}</span>
+                            {' · '}Paid {new Date(p.paidAt).toLocaleDateString('en-GB')}
+                            {p.note ? ` · ${p.note}` : ''}
+                            {p.submittedBy ? ` · by ${p.submittedBy}` : ''}
+                          </div>
+                          {p.proofImage && (
+                            <button
+                              type="button"
+                              onClick={() => setProofPreview(p.proofImage)}
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-accent hover:underline"
+                            >
+                              View Payment Screenshot
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-1 rounded-xl border border-line/15 bg-tint/[0.04] p-1">
+                            {[
+                              [1, '+1M'],
+                              [3, '+3M'],
+                              [12, '+1Y'],
+                            ].map(([months, label]) => {
+                              const d = addMonthsIsoDate(months);
+                              const active = selectedDue === d;
+                              return (
+                                <button
+                                  key={months}
+                                  type="button"
+                                  onClick={() => setReviewDueDates((cur) => ({ ...cur, [p.id]: d }))}
+                                  className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                                    active ? 'bg-accent text-white' : 'text-content/70 hover:bg-tint/10'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                            <input
+                              type="date"
+                              aria-label={`Next due date for ${p.bar?.name}`}
+                              value={selectedDue}
+                              onChange={(e) => setReviewDueDates((cur) => ({ ...cur, [p.id]: e.target.value }))}
+                              className="rounded-lg bg-transparent px-1.5 py-0.5 text-[11px] font-semibold outline-none"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => run(async () => {
+                              await api(`/bars/${p.barId}/payments/${p.id}`, 'PATCH', {
+                                action: 'APPROVE',
+                                nextDueDate: selectedDue || null,
+                              });
+                              await Promise.all([load(), loadPendingPayments()]);
+                              if (paymentSheet?.bar?.id === p.barId) await openBarPayments(paymentSheet.bar);
+                              flashNotice(`Approved payment for ${p.bar?.name || 'bar'}.`);
+                            })}
+                            className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setRejectTarget({ payment: p, reason: '' })}
+                            className="rounded-xl border border-rose-glow/35 bg-rose-glow/10 px-3 py-2 text-xs font-bold text-rose-glow transition hover:bg-rose-glow/20 disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {/* Search & Onboard Action Bar */}
             <div className="mb-6 flex flex-col gap-3 sm:flex-row">
               <div className="relative flex-1">
@@ -620,6 +734,11 @@ export default function Portal() {
                               }
                               return <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-bold text-accent">{bar.nextDueDate ? `Due ${new Date(bar.nextDueDate).toLocaleDateString('en-GB')}` : 'Payment Enabled'}</span>;
                             })()}
+                            {bar.pendingPaymentsCount > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                                {bar.pendingPaymentsCount} Pending UTR
+                              </span>
+                            )}
                             {bar.city && (
                               <span className="rounded-full border border-line/15 bg-tint/[0.05] px-2.5 py-0.5 text-[11px] font-semibold text-content/70">
                                 {bar.city}
@@ -1727,7 +1846,7 @@ export default function Portal() {
                         reference: paymentSheet.reference || '',
                         note: paymentSheet.note || '',
                       });
-                      await Promise.all([load(), openBarPayments(paymentSheet.bar)]);
+                      await Promise.all([load(), loadPendingPayments(), openBarPayments(paymentSheet.bar)]);
                       flashNotice('Payment recorded.');
                     });
                   }}
@@ -1833,7 +1952,7 @@ export default function Portal() {
                         nextDueDate: null,
                         planNote: paymentSheet.freeNote || 'Free trial',
                       });
-                      await Promise.all([load(), openBarPayments(paymentSheet.bar)]);
+                      await Promise.all([load(), loadPendingPayments(), openBarPayments(paymentSheet.bar)]);
                       flashNotice('Free trial activated for this bar.');
                     });
                   }}
@@ -1897,32 +2016,140 @@ export default function Portal() {
                     {paymentSheet.payments.map((p) => (
                       <div key={p.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line/10 bg-tint/[0.03] px-3.5 py-2.5 text-xs">
                         <div className="min-w-0">
-                          <div className="font-bold">
-                            ₹{(p.amount / 100).toLocaleString('en-IN')} · {p.method.replace('_', ' ')}
+                          <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                            <span>₹{(p.amount / 100).toLocaleString('en-IN')} · {p.method.replace('_', ' ')}</span>
+                            {p.status === 'PENDING' && (
+                              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">Pending</span>
+                            )}
+                            {p.status === 'REJECTED' && (
+                              <span className="rounded-full bg-rose-glow/20 px-2 py-0.5 text-[10px] font-bold text-rose-glow">Rejected</span>
+                            )}
                           </div>
                           <div className="text-content/65">
                             {new Date(p.paidAt).toLocaleDateString('en-GB')}
                             {p.reference ? ` · Ref: ${p.reference}` : ''}
                             {p.note ? ` · ${p.note}` : ''}
+                            {p.status === 'REJECTED' && p.rejectionReason ? ` · Reason: ${p.rejectionReason}` : ''}
                           </div>
+                          {p.proofImage && (
+                            <button
+                              type="button"
+                              onClick={() => setProofPreview(p.proofImage)}
+                              className="mt-0.5 text-[11px] font-bold text-accent hover:underline"
+                            >
+                              View Screenshot
+                            </button>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-glow hover:bg-rose-glow/10"
-                          onClick={() => run(async () => {
-                            await api(`/bars/${paymentSheet.bar.id}/payments/${p.id}`, 'DELETE');
-                            await openBarPayments(paymentSheet.bar);
-                            flashNotice('Payment entry deleted.');
-                          })}
-                        >
-                          Delete
-                        </button>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {p.status === 'PENDING' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                className="rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                                onClick={() => run(async () => {
+                                  await api(`/bars/${paymentSheet.bar.id}/payments/${p.id}`, 'PATCH', {
+                                    action: 'APPROVE',
+                                    nextDueDate: paymentSheet.nextDueDate || addMonthsIsoDate(1),
+                                  });
+                                  await Promise.all([load(), loadPendingPayments(), openBarPayments(paymentSheet.bar)]);
+                                  flashNotice('Payment approved.');
+                                })}
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                className="rounded-lg bg-rose-glow/15 px-2 py-1 text-[11px] font-bold text-rose-glow hover:bg-rose-glow/25"
+                                onClick={() => setRejectTarget({ payment: p, reason: '' })}
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-glow hover:bg-rose-glow/10"
+                            onClick={() => run(async () => {
+                              await api(`/bars/${paymentSheet.bar.id}/payments/${p.id}`, 'DELETE');
+                              await Promise.all([load(), loadPendingPayments(), openBarPayments(paymentSheet.bar)]);
+                              flashNotice('Payment entry deleted.');
+                            })}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
+            </div>
+          )}
+        </Sheet>
+
+        {/* Reject Payment Confirmation Sheet */}
+        <Sheet
+          open={!!rejectTarget}
+          onClose={() => { if (!busy) setRejectTarget(null); }}
+          title="Reject Payment Submission"
+        >
+          {rejectTarget && (
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  const p = rejectTarget.payment;
+                  await api(`/bars/${p.barId}/payments/${p.id}`, 'PATCH', {
+                    action: 'REJECT',
+                    rejectionReason: rejectTarget.reason.trim(),
+                  });
+                  setRejectTarget(null);
+                  await Promise.all([load(), loadPendingPayments()]);
+                  if (paymentSheet?.bar?.id === p.barId) await openBarPayments(paymentSheet.bar);
+                  flashNotice('Payment rejected.');
+                });
+              }}
+            >
+              <p className="text-sm text-content/75">
+                Rejecting <strong>₹{(rejectTarget.payment.amount / 100).toLocaleString('en-IN')}</strong> (Ref: <span className="font-mono">{rejectTarget.payment.reference}</span>). The bar&apos;s current plan / Free Trial will not be changed.
+              </p>
+              <label className="block text-xs font-semibold">
+                Reason (shown to bar admin)
+                <input
+                  required
+                  maxLength={240}
+                  placeholder="e.g. UTR not found in bank statement"
+                  className="input mt-1 !min-h-[42px] !text-sm"
+                  value={rejectTarget.reason}
+                  onChange={(e) => setRejectTarget({ ...rejectTarget, reason: e.target.value })}
+                />
+              </label>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setRejectTarget(null)} className="btn-ghost !min-h-[42px] px-4 text-sm">
+                  Cancel
+                </button>
+                <button type="submit" disabled={busy} className="btn-danger !min-h-[42px] px-5 text-sm">
+                  {busy ? 'Rejecting…' : 'Confirm Reject'}
+                </button>
+              </div>
+            </form>
+          )}
+        </Sheet>
+
+        {/* Payment Proof Screenshot Preview Sheet */}
+        <Sheet
+          open={!!proofPreview}
+          onClose={() => setProofPreview('')}
+          title="Payment Screenshot"
+        >
+          {proofPreview && (
+            <div className="flex flex-col items-center gap-3">
+              <img src={proofPreview} alt="Submitted payment proof" className="max-h-[70vh] w-auto rounded-2xl border border-line/15 object-contain" />
             </div>
           )}
         </Sheet>

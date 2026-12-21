@@ -11,6 +11,19 @@ const METHOD_META = {
   FREE: { label: 'Free / Trial', cls: 'bg-mint/15 text-emerald-700 dark:text-emerald-300' },
 };
 
+const STATUS_META = {
+  PENDING: { label: 'Pending Verification', cls: 'bg-amber-500/20 text-amber-800 dark:text-amber-200' },
+  REJECTED: { label: 'Rejected', cls: 'bg-rose-glow/20 text-rose-glow' },
+};
+
+const todayIso = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
 function CopyPill({ id, text, copied, onCopy }) {
   const isDone = copied === id;
   return (
@@ -32,13 +45,81 @@ export default function PaymentInfo() {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState('');
+  const [method, setMethod] = useState('GPAY');
+  const [amountRupees, setAmountRupees] = useState('');
+  const [paidAt, setPaidAt] = useState(todayIso);
+  const [reference, setReference] = useState('');
+  const [note, setNote] = useState('');
+  const [proofImage, setProofImage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitErr, setSubmitErr] = useState('');
+  const [submitOk, setSubmitOk] = useState('');
 
-  useEffect(() => {
+  const loadBilling = () =>
     staffApi
       .get('/admin/platform-payment')
       .then(setData)
       .catch((e) => setErr(e.message || 'Could not load billing information.'));
+
+  useEffect(() => {
+    loadBilling();
   }, []);
+
+  const handleProofFile = (e) => {
+    setSubmitErr('');
+    const file = e.target.files?.[0];
+    if (!file) {
+      setProofImage('');
+      return;
+    }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setSubmitErr('Please upload a PNG, JPEG, or WebP screenshot.');
+      return;
+    }
+    if (file.size > 1_000_000) {
+      setSubmitErr('Screenshot must be under 1 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setProofImage(typeof reader.result === 'string' ? reader.result : '');
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitProof = async (e) => {
+    e.preventDefault();
+    setSubmitErr('');
+    setSubmitOk('');
+    const rupeesVal = Number(amountRupees);
+    if (!Number.isFinite(rupeesVal) || rupeesVal < 1) {
+      setSubmitErr('Enter a valid amount in ₹ (at least ₹1).');
+      return;
+    }
+    if (reference.trim().length < 4) {
+      setSubmitErr('Enter a valid UTR / Transaction Reference.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await staffApi.post('/admin/platform-payment', {
+        amount: Math.round(rupeesVal * 100),
+        method,
+        paidAt,
+        reference: reference.trim(),
+        note: note.trim(),
+        proofImage,
+      });
+      setAmountRupees('');
+      setReference('');
+      setNote('');
+      setProofImage('');
+      setSubmitOk('Payment details submitted! SmartSip Support will verify your UTR and update your billing status shortly.');
+      await loadBilling();
+    } catch (ex) {
+      setSubmitErr(ex.message || 'Could not submit payment details.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const copy = async (key, text) => {
     try {
@@ -52,7 +133,8 @@ export default function PaymentInfo() {
 
   const plan = data?.plan;
   const payments = data?.payments || [];
-  const lastPayment = payments[0] || null;
+  const lastPayment = payments.find((p) => !p.status || p.status === 'APPROVED') || null;
+  const firstApprovedId = lastPayment?.id || null;
   const banks = data?.bankAccounts || [];
   const upis = data?.upiIds || [];
 
@@ -253,6 +335,125 @@ export default function PaymentInfo() {
         </div>
       )}
 
+      {/* Submit Payment Proof / UTR Form */}
+      {data && !plan?.isFreeActive && (
+        <section className="glass rounded-3xl border border-line/15 p-5 sm:p-6">
+          <div>
+            <h2 className="font-display text-lg font-extrabold">Already Paid? Inform SmartSip Support</h2>
+            <p className="mt-0.5 text-xs text-content/65">
+              After completing your UPI or Bank Transfer, submit your UTR / Transaction Reference here so SmartSip Support can verify and extend your plan.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmitProof} className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-semibold">
+                Payment Method
+                <select
+                  className="input mt-1 !min-h-[42px] !text-sm"
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  <option value="GPAY">UPI / GPay</option>
+                  <option value="BANK_TRANSFER">Bank Transfer (NEFT/IMPS/RTGS)</option>
+                </select>
+              </label>
+              <label className="block text-xs font-semibold">
+                Amount Paid (₹)
+                <input
+                  required
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  placeholder="e.g. 1999"
+                  className="input mt-1 !min-h-[42px] !text-sm"
+                  value={amountRupees}
+                  onChange={(e) => setAmountRupees(e.target.value)}
+                />
+              </label>
+              <label className="block text-xs font-semibold">
+                Payment Date
+                <input
+                  required
+                  type="date"
+                  className="input mt-1 !min-h-[42px] !text-sm"
+                  value={paidAt}
+                  onChange={(e) => setPaidAt(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold">
+                UTR / Transaction Reference *
+                <input
+                  required
+                  minLength={4}
+                  maxLength={120}
+                  placeholder="e.g. 435612345678"
+                  className="input mt-1 !min-h-[42px] !text-sm font-mono"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                />
+              </label>
+              <label className="block text-xs font-semibold">
+                Note (Optional)
+                <input
+                  maxLength={240}
+                  placeholder="e.g. Monthly subscription"
+                  className="input mt-1 !min-h-[42px] !text-sm"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="block text-xs font-semibold">
+                Payment Screenshot (Optional, PNG/JPG/WebP &lt; 1 MB)
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleProofFile}
+                  className="mt-1 block text-xs text-content/75 file:mr-3 file:rounded-lg file:border-0 file:bg-accent/15 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-accent hover:file:bg-accent/25"
+                />
+              </label>
+              {proofImage && (
+                <div className="flex items-center gap-2">
+                  <img src={proofImage} alt="Payment proof preview" className="h-12 w-12 rounded-lg border border-line/15 object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setProofImage('')}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-glow hover:bg-rose-glow/10"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {submitErr && (
+              <div role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-3.5 py-2.5 text-xs font-semibold text-rose-glow">
+                {submitErr}
+              </div>
+            )}
+            {submitOk && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {submitOk}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-primary !min-h-[44px] px-6 text-sm"
+            >
+              {submitting ? 'Submitting…' : 'Submit Payment Details'}
+            </button>
+          </form>
+        </section>
+      )}
+
       {/* Pretty Billing History Table */}
       {data && (
         <section className="glass rounded-3xl border border-line/15 p-5 sm:p-6">
@@ -284,9 +485,11 @@ export default function PaymentInfo() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/10">
-                  {payments.map((p, idx) => {
+                  {payments.map((p) => {
                     const meta = METHOD_META[p.method] || { label: p.method, cls: 'bg-tint/10 text-content' };
-                    const validUntil = p.periodEnd || (idx === 0 ? plan?.dueDate : null);
+                    const isApproved = !p.status || p.status === 'APPROVED';
+                    const validUntil = isApproved ? (p.periodEnd || (p.id === firstApprovedId ? plan?.dueDate : null)) : null;
+                    const statusMeta = STATUS_META[p.status];
                     return (
                       <tr key={p.id} className="transition hover:bg-tint/[0.03]">
                         <td className="px-4 py-3.5 font-semibold whitespace-nowrap">{dateOf(p.paidAt)}</td>
@@ -296,16 +499,25 @@ export default function PaymentInfo() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-content/80">
-                          {[p.reference && `Ref: ${p.reference}`, p.note].filter(Boolean).join(' · ') || '—'}
+                          <div>{[p.reference && `Ref: ${p.reference}`, p.note].filter(Boolean).join(' · ') || '—'}</div>
+                          {p.status === 'REJECTED' && p.rejectionReason && (
+                            <div className="mt-0.5 text-xs font-semibold text-rose-glow">Reason: {p.rejectionReason}</div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 font-semibold whitespace-nowrap text-content/85">
                           {validUntil ? dateOf(validUntil) : '—'}
                         </td>
                         <td className="px-4 py-3.5 font-extrabold tabular-nums whitespace-nowrap">{rupees(p.amount)}</td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <span className="inline-flex rounded-full bg-mint/15 px-2.5 py-0.5 text-xs font-bold text-mint">
-                            {p.method === 'FREE' ? 'Free' : 'Paid'}
-                          </span>
+                          {statusMeta ? (
+                            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${statusMeta.cls}`}>
+                              {statusMeta.label}
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded-full bg-mint/15 px-2.5 py-0.5 text-xs font-bold text-mint">
+                              {p.method === 'FREE' ? 'Free' : 'Paid'}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );

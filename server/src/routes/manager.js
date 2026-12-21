@@ -537,4 +537,57 @@ router.get('/admin/platform-payment', ...requireManager, asyncHandler(async (_re
   });
 }));
 
+router.post('/admin/platform-payment', ...requireManager, asyncHandler(async (req, res) => {
+  const barId = currentTenant()?.bar?.id;
+  if (!barId) throw new HttpError(400, 'Bar context not available');
+
+  const body = z.object({
+    amount: z.number().int().min(100, 'Enter a valid amount (at least ₹1)').max(100_000_000),
+    method: z.enum(['GPAY', 'BANK_TRANSFER']),
+    paidAt: z.union([z.string().datetime(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal('')]).optional(),
+    reference: z.string().trim().min(4, 'Enter a valid UTR / transaction reference').max(120),
+    note: z.string().trim().max(240).optional().default(''),
+    proofImage: z.string().max(1_400_000)
+      .refine((v) => v === '' || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v), 'Upload a PNG, JPEG, or WebP screenshot under 1 MB')
+      .optional()
+      .default(''),
+  }).strict().parse(req.body);
+
+  let paidAt = new Date();
+  if (body.paidAt) {
+    paidAt = /^\d{4}-\d{2}-\d{2}$/.test(body.paidAt)
+      ? new Date(`${body.paidAt}T12:00:00.000+05:30`)
+      : new Date(body.paidAt);
+    if (Number.isNaN(paidAt.getTime())) throw new HttpError(400, 'Invalid payment date');
+  }
+
+  const duplicate = await platformDb.platformPayment.findFirst({
+    where: {
+      barId,
+      reference: { equals: body.reference, mode: 'insensitive' },
+      status: { in: ['PENDING', 'APPROVED'] },
+    },
+    select: { id: true },
+  });
+  if (duplicate) {
+    throw new HttpError(409, 'This UTR / reference has already been submitted');
+  }
+
+  const payment = await platformDb.platformPayment.create({
+    data: {
+      barId,
+      amount: body.amount,
+      method: body.method,
+      status: 'PENDING',
+      paidAt,
+      reference: body.reference,
+      note: body.note,
+      proofImage: body.proofImage,
+      submittedBy: req.staff?.username || 'manager',
+    },
+  });
+
+  res.status(201).json({ payment });
+}));
+
 export default router;

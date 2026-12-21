@@ -286,20 +286,27 @@ model Bar {
 }
 
 model PlatformPayment {
-  id          String    @id @default(cuid())
-  barId       String
-  bar         Bar       @relation(fields: [barId], references: [id], onDelete: Cascade)
-  amount      Int       // in paise
-  method      String    // GPAY | BANK_TRANSFER | CASH
-  paidAt      DateTime
-  periodStart DateTime?
-  periodEnd   DateTime?
-  reference   String    @default("")
-  note        String    @default("")
-  recordedBy  String    @default("")
-  createdAt   DateTime  @default(now())
+  id              String    @id @default(cuid())
+  barId           String
+  bar             Bar       @relation(fields: [barId], references: [id], onDelete: Cascade)
+  amount          Int       // in paise
+  method          String    // GPAY | BANK_TRANSFER | CASH | FREE
+  status          String    @default("APPROVED") // PENDING | APPROVED | REJECTED
+  paidAt          DateTime
+  periodStart     DateTime?
+  periodEnd       DateTime?
+  reference       String    @default("")
+  note            String    @default("")
+  proofImage      String    @default("")
+  submittedBy     String    @default("")
+  recordedBy      String    @default("")
+  reviewedBy      String    @default("")
+  reviewedAt      DateTime?
+  rejectionReason String    @default("")
+  createdAt       DateTime  @default(now())
 
   @@index([barId, paidAt])
+  @@index([status, createdAt])
 }
 
 model PlatformBankAccount {

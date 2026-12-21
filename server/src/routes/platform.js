@@ -116,13 +116,17 @@ router.patch('/admins/:id', asyncHandler(async (req, res) => {
 router.get('/bars', asyncHandler(async (_req, res) => {
   const rows = await platformDb.bar.findMany({
     orderBy: { createdAt: 'desc' },
-    include: { payments: { orderBy: { paidAt: 'desc' }, take: 1 } },
+    include: {
+      payments: { where: { status: 'APPROVED' }, orderBy: { paidAt: 'desc' }, take: 1 },
+      _count: { select: { payments: { where: { status: 'PENDING' } } } },
+    },
   });
   res.json({
-    bars: rows.map(({ payments, ...bar }) => ({
+    bars: rows.map(({ payments, _count, ...bar }) => ({
       ...publicBar(bar),
       billingStatus: computeBarBillingStatus(bar),
       lastPayment: payments[0] || null,
+      pendingPaymentsCount: _count?.payments || 0,
     })),
   });
 }));
@@ -258,6 +262,25 @@ router.delete('/payment-settings/upis/:id', asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Pending Payment Submissions Queue
+router.get('/payments/pending', asyncHandler(async (_req, res) => {
+  const pending = await platformDb.platformPayment.findMany({
+    where: { status: 'PENDING' },
+    orderBy: { createdAt: 'asc' },
+    include: {
+      bar: {
+        select: { id: true, name: true, slug: true, paymentEnabled: true, freeUntil: true, nextDueDate: true, planNote: true },
+      },
+    },
+  });
+  res.json({
+    payments: pending.map(({ bar, ...p }) => ({
+      ...p,
+      bar: { ...bar, billingStatus: computeBarBillingStatus(bar) },
+    })),
+  });
+}));
+
 // Manual Bar Payment Recording & History
 router.get('/bars/:id/payments', asyncHandler(async (req, res) => {
   const bar = await platformDb.bar.findUnique({ where: { id: req.params.id } });
@@ -299,12 +322,15 @@ router.post('/bars/:id/payments', asyncHandler(async (req, res) => {
         barId: bar.id,
         amount: body.amount,
         method: body.method,
+        status: 'APPROVED',
         paidAt,
         periodStart: body.periodStart || null,
         periodEnd: body.periodEnd || null,
         reference: body.reference,
         note: body.note,
         recordedBy: req.platformAdmin.username,
+        reviewedBy: req.platformAdmin.username,
+        reviewedAt: new Date(),
       },
     });
     const updatedBar = await tx.bar.update({
@@ -319,6 +345,71 @@ router.post('/bars/:id/payments', asyncHandler(async (req, res) => {
   });
 
   res.status(201).json({
+    payment: result.payment,
+    bar: { ...publicBar(result.bar), billingStatus: computeBarBillingStatus(result.bar) },
+  });
+}));
+
+router.patch('/bars/:id/payments/:paymentId', asyncHandler(async (req, res) => {
+  const body = z.object({
+    action: z.enum(['APPROVE', 'REJECT']),
+    nextDueDate: optionalFreeUntil,
+    periodStart: optionalFreeUntil,
+    periodEnd: optionalFreeUntil,
+    note: z.string().trim().max(240).optional(),
+    rejectionReason: z.string().trim().max(240).optional().default(''),
+  }).strict().parse(req.body);
+
+  const [bar, existing] = await Promise.all([
+    platformDb.bar.findUnique({ where: { id: req.params.id } }),
+    platformDb.platformPayment.findFirst({ where: { id: req.params.paymentId, barId: req.params.id } }),
+  ]);
+  if (!bar) throw new HttpError(404, 'Bar not found');
+  if (!existing) throw new HttpError(404, 'Payment record not found');
+  if (existing.status !== 'PENDING') throw new HttpError(409, 'Payment has already been reviewed');
+
+  const now = new Date();
+  if (body.action === 'REJECT') {
+    const payment = await platformDb.platformPayment.update({
+      where: { id: existing.id },
+      data: {
+        status: 'REJECTED',
+        reviewedBy: req.platformAdmin.username,
+        reviewedAt: now,
+        rejectionReason: body.rejectionReason || 'Payment could not be verified',
+      },
+    });
+    return res.json({
+      payment,
+      bar: { ...publicBar(bar), billingStatus: computeBarBillingStatus(bar) },
+    });
+  }
+
+  const nextDue = body.nextDueDate !== undefined ? body.nextDueDate : (body.periodEnd ?? bar.nextDueDate);
+  const result = await platformDb.$transaction(async (tx) => {
+    const payment = await tx.platformPayment.update({
+      where: { id: existing.id },
+      data: {
+        status: 'APPROVED',
+        reviewedBy: req.platformAdmin.username,
+        reviewedAt: now,
+        periodStart: body.periodStart !== undefined ? body.periodStart : existing.periodStart,
+        periodEnd: body.periodEnd !== undefined ? body.periodEnd : existing.periodEnd,
+        note: body.note !== undefined ? body.note : existing.note,
+      },
+    });
+    const updatedBar = await tx.bar.update({
+      where: { id: bar.id },
+      data: {
+        paymentEnabled: true,
+        freeUntil: null,
+        nextDueDate: nextDue,
+      },
+    });
+    return { payment, bar: updatedBar };
+  });
+
+  res.json({
     payment: result.payment,
     bar: { ...publicBar(result.bar), billingStatus: computeBarBillingStatus(result.bar) },
   });
