@@ -30,13 +30,23 @@ function CopyPill({ id, text, copied, onCopy }) {
     <button
       type="button"
       onClick={() => onCopy(id, text)}
-      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
         isDone
-          ? 'bg-mint/20 text-emerald-700 dark:text-emerald-300'
-          : 'bg-accent/10 text-accent hover:bg-accent/20'
+          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+          : 'bg-violet-500/12 text-violet-700 hover:bg-violet-500/20 dark:text-violet-300'
       }`}
     >
-      {isDone ? '✓ Copied' : 'Copy'}
+      {isDone ? (
+        '✓ Copied'
+      ) : (
+        <>
+          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          <span>Copy</span>
+        </>
+      )}
     </button>
   );
 }
@@ -164,8 +174,12 @@ export default function PaymentInfo() {
               setSubmitOk('');
               setProofOpen(true);
             }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 transition hover:bg-orange-600 active:scale-[0.99]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-600 hover:to-amber-600 active:scale-[0.99]"
           >
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
             <span>Already Paid?</span>
           </button>
         )}
@@ -187,67 +201,139 @@ export default function PaymentInfo() {
         <div className="glass rounded-3xl p-8 text-center text-sm text-content/65">Loading billing details…</div>
       )}
 
-      {/* Claude-style Plan & Color-Coded Summary Cards */}
+      {/* Plan Status Banner + 3 Summary Cards */}
       {plan && (
-        <section className="glass rounded-3xl border border-line/15 p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line/10 pb-4">
-            <div>
-              {badge && (
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wider ${badge.cls}`}>
-                  {badge.label}
-                </span>
-              )}
-              <h2 className="mt-2 font-display text-xl font-extrabold">
-                {plan.status === 'FREE_TRIAL'
-                  ? 'Free Trial Plan'
-                  : plan.status === 'GRACE_PERIOD'
-                    ? 'Payment Due — 7-Day Grace Period Active'
-                    : plan.status === 'OVERDUE'
-                      ? 'Payment Overdue — Please Settle Soon'
-                      : 'SmartSip Cloud Subscription'}
-              </h2>
-              {plan.planNote && <p className="mt-1 text-sm text-content/70">{plan.planNote}</p>}
+        <section className="space-y-4">
+          <div
+            className={`relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl border p-5 shadow-sm ${
+              plan.status === 'OVERDUE'
+                ? 'border-rose-300/70 bg-gradient-to-r from-rose-50 via-red-50 to-rose-100/80 dark:border-rose-500/35 dark:from-rose-500/15 dark:via-red-500/10 dark:to-rose-500/15'
+                : plan.status === 'GRACE_PERIOD'
+                  ? 'border-amber-300/70 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-100/80 dark:border-amber-500/35 dark:from-amber-500/15 dark:via-orange-500/10 dark:to-amber-500/15'
+                  : plan.status === 'FREE_TRIAL'
+                    ? 'border-violet-300/60 bg-gradient-to-r from-violet-50 via-indigo-50 to-violet-100/70 dark:border-violet-500/30 dark:from-violet-500/15 dark:via-indigo-500/10 dark:to-violet-500/15'
+                    : 'border-emerald-300/60 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100/70 dark:border-emerald-500/30 dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-emerald-500/15'
+            }`}
+          >
+            <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-72 rounded-full bg-white/40 dark:bg-white/5" aria-hidden="true" />
+            <div className="relative flex min-w-0 flex-1 items-center gap-4">
+              <div
+                className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-md ${
+                  plan.status === 'OVERDUE'
+                    ? 'bg-gradient-to-br from-rose-500 to-red-600 shadow-rose-500/25'
+                    : plan.status === 'GRACE_PERIOD'
+                      ? 'bg-gradient-to-br from-orange-500 to-amber-500 shadow-orange-500/25'
+                      : plan.status === 'FREE_TRIAL'
+                        ? 'bg-gradient-to-br from-violet-600 to-indigo-600 shadow-violet-500/25'
+                        : 'bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/25'
+                }`}
+                aria-hidden="true"
+              >
+                <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2a7 7 0 0 0-7 7v4.3l-1.3 2.6A1 1 0 0 0 4.6 17.3h14.8a1 1 0 0 0 .9-1.4L19 13.3V9a7 7 0 0 0-7-7Zm0 20a3 3 0 0 0 2.83-2H9.17A3 3 0 0 0 12 22Z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                {badge && (
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${badge.cls}`}>
+                    {badge.label}
+                  </span>
+                )}
+                <h2 className="mt-1.5 font-display text-lg font-extrabold sm:text-xl">
+                  {plan.status === 'FREE_TRIAL'
+                    ? 'Free Trial Plan'
+                    : plan.status === 'GRACE_PERIOD'
+                      ? 'Payment Due — 7-Day Grace Period Active'
+                      : plan.status === 'OVERDUE'
+                        ? 'Payment Overdue — Please Settle Soon'
+                        : 'SmartSip Cloud Subscription'}
+                </h2>
+                {plan.planNote && <p className="mt-0.5 text-xs text-content/75 sm:text-sm">{plan.planNote}</p>}
+              </div>
             </div>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {/* Next Due Date — Violet/Indigo (or Rose if Overdue) */}
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            {/* Next Due Date / Free Until */}
             <div
-              className={`rounded-2xl border p-4 ${
+              className={`flex items-center gap-3.5 rounded-2xl border p-4 ${
                 plan.status === 'OVERDUE'
                   ? 'border-rose-glow/35 bg-rose-glow/10'
                   : 'border-violet-500/25 bg-violet-500/10'
               }`}
             >
-              <div className={`text-[11px] font-extrabold uppercase tracking-wider ${plan.status === 'OVERDUE' ? 'text-rose-glow' : 'text-violet-700 dark:text-violet-300'}`}>
-                {plan.status === 'FREE_TRIAL' ? 'Free Until' : 'Next Due Date'}
+              <div
+                className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${
+                  plan.status === 'OVERDUE'
+                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                    : 'bg-violet-500/15 text-violet-600 dark:text-violet-300'
+                }`}
+                aria-hidden="true"
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
               </div>
-              <div className={`mt-1 text-lg font-extrabold ${plan.status === 'OVERDUE' ? 'text-rose-glow' : 'text-violet-950 dark:text-violet-100'}`}>
-                {plan.dueDate ? dateOf(plan.dueDate) : '—'}
+              <div className="min-w-0">
+                <div className={`text-[11px] font-extrabold uppercase tracking-wider ${plan.status === 'OVERDUE' ? 'text-rose-glow' : 'text-violet-700 dark:text-violet-300'}`}>
+                  {plan.status === 'FREE_TRIAL' ? 'Free Until' : 'Next Due Date'}
+                </div>
+                <div className={`mt-0.5 text-lg font-extrabold ${plan.status === 'OVERDUE' ? 'text-rose-glow' : 'text-violet-950 dark:text-violet-100'}`}>
+                  {plan.dueDate ? dateOf(plan.dueDate) : '—'}
+                </div>
               </div>
             </div>
 
-            {/* Grace Period — Amber */}
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                Grace Period (7 Days)
+            {/* Grace Period */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300" aria-hidden="true">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 22h14" />
+                    <path d="M5 2h14" />
+                    <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" />
+                    <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    Grace Period (7 Days)
+                  </div>
+                  <div className="mt-0.5 text-lg font-extrabold text-amber-950 dark:text-amber-100">
+                    {plan.graceEndDate
+                      ? `Ends ${dateOf(plan.graceEndDate)}`
+                      : plan.dueDate
+                        ? `7 days after due ${dateOf(plan.dueDate)}`
+                        : '7 days after due date'}
+                  </div>
+                </div>
               </div>
-              <div className="mt-1 text-lg font-extrabold text-amber-950 dark:text-amber-100">
-                {plan.graceEndDate
-                  ? `Ends ${dateOf(plan.graceEndDate)}`
-                  : plan.dueDate
-                    ? `7 days after due ${dateOf(plan.dueDate)}`
-                    : '7 days after due date'}
-              </div>
+              {plan.status === 'GRACE_PERIOD' && (
+                <span className="shrink-0 rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 dark:text-amber-200">
+                  {plan.graceDaysLeft} day{plan.graceDaysLeft === 1 ? '' : 's'} left
+                </span>
+              )}
             </div>
 
-            {/* Last Payment — Emerald/Mint */}
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                Last Payment
+            {/* Last Payment */}
+            <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300" aria-hidden="true">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                  <polyline points="2 17 12 22 22 17" />
+                  <polyline points="2 12 12 17 22 12" />
+                </svg>
               </div>
-              <div className="mt-1 text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
-                {lastPayment ? `${rupees(lastPayment.amount)} · ${dateOf(lastPayment.paidAt)}` : 'No payments yet'}
+              <div className="min-w-0">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  Last Payment
+                </div>
+                <div className="mt-0.5 text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
+                  {lastPayment ? `${rupees(lastPayment.amount)} · ${dateOf(lastPayment.paidAt)}` : 'No payments yet'}
+                </div>
               </div>
             </div>
           </div>
@@ -257,10 +343,7 @@ export default function PaymentInfo() {
       {/* Payment Methods: Equal-Height Aligned Bank Transfer + UPI Scanner */}
       {data && !plan?.isFreeActive && (
         <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-          <section className="flex flex-col space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-content/65">
-              Bank Transfer
-            </h2>
+          <section className="flex flex-col">
             {banks.length === 0 ? (
               <div className="glass flex-1 rounded-3xl p-6 text-sm text-content/65">
                 No active bank accounts configured yet. Contact platform support.
@@ -268,32 +351,58 @@ export default function PaymentInfo() {
             ) : (
               <div className="flex flex-1 flex-col gap-4">
                 {banks.map((b) => (
-                  <article key={b.id} className="glass flex flex-1 flex-col justify-between rounded-3xl border border-line/15 p-5">
+                  <article key={b.id} className="glass flex flex-1 flex-col justify-between rounded-3xl border border-line/15 p-5 sm:p-6">
                     <div>
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h3 className="font-display text-lg font-extrabold">{b.bankName}</h3>
-                          <p className="text-xs text-content/65">{b.accountHolder} · {b.accountType}</p>
+                        <div className="flex items-center gap-3">
+                          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-300" aria-hidden="true">
+                            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M3 21h18" />
+                              <path d="M3 10h18" />
+                              <path d="M5 6l7-3 7 3" />
+                              <path d="M4 10v11" />
+                              <path d="M20 10v11" />
+                              <path d="M8 14v3" />
+                              <path d="M12 14v3" />
+                              <path d="M16 14v3" />
+                            </svg>
+                          </div>
+                          <div>
+                            <h3 className="font-display text-lg font-extrabold">Bank Transfer · {b.bankName}</h3>
+                            <p className="text-xs text-content/65">Transfer the payment to the below bank account ({b.accountType}).</p>
+                          </div>
                         </div>
-                        <span className="rounded-full bg-mint/15 px-2.5 py-0.5 text-[11px] font-bold text-mint">Active</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                          ✓ Active
+                        </span>
                       </div>
+
                       <div className="mt-4 divide-y divide-line/10 rounded-2xl border border-line/10 bg-tint/[0.03] px-4 text-sm">
                         <div className="flex items-center justify-between gap-3 py-3">
-                          <span className="text-content/65">Account Holder</span>
+                          <span className="flex items-center gap-2 text-content/65">
+                            <svg className="h-4 w-4 text-content/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                            Account Holder
+                          </span>
                           <div className="flex items-center gap-2.5">
                             <strong className="text-right">{b.accountHolder}</strong>
                             <CopyPill id={`holder-${b.id}`} text={b.accountHolder} copied={copied} onCopy={copy} />
                           </div>
                         </div>
                         <div className="flex items-center justify-between gap-3 py-3">
-                          <span className="text-content/65">Account Number</span>
+                          <span className="flex items-center gap-2 text-content/65">
+                            <svg className="h-4 w-4 text-content/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+                            Account Number
+                          </span>
                           <div className="flex items-center gap-2.5">
                             <strong className="font-mono">{b.accountNumber}</strong>
                             <CopyPill id={`acc-${b.id}`} text={b.accountNumber} copied={copied} onCopy={copy} />
                           </div>
                         </div>
                         <div className="flex items-center justify-between gap-3 py-3">
-                          <span className="text-content/65">IFSC Code</span>
+                          <span className="flex items-center gap-2 text-content/65">
+                            <svg className="h-4 w-4 text-content/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg>
+                            IFSC Code
+                          </span>
                           <div className="flex items-center gap-2.5">
                             <strong className="font-mono">{b.ifsc}</strong>
                             <CopyPill id={`ifsc-${b.id}`} text={b.ifsc} copied={copied} onCopy={copy} />
@@ -301,7 +410,10 @@ export default function PaymentInfo() {
                         </div>
                         {b.branch && (
                           <div className="flex items-center justify-between gap-3 py-3">
-                            <span className="text-content/65">Branch</span>
+                            <span className="flex items-center gap-2 text-content/65">
+                              <svg className="h-4 w-4 text-content/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+                              Branch
+                            </span>
                             <div className="flex items-center gap-2.5">
                               <strong className="text-right">{b.branch}</strong>
                               <CopyPill id={`branch-${b.id}`} text={b.branch} copied={copied} onCopy={copy} />
@@ -310,19 +422,18 @@ export default function PaymentInfo() {
                         )}
                       </div>
                     </div>
-                    <p className="mt-4 text-xs text-content/60">
-                      Transfer via NEFT, IMPS, or RTGS and share the UTR with SmartSip Support.
-                    </p>
+
+                    <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-violet-500/15 bg-violet-500/[0.06] px-3.5 py-2.5 text-xs text-content/75">
+                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-violet-500/40 text-[11px] font-bold text-violet-600 dark:text-violet-300">i</span>
+                      <span>Transfer via NEFT, IMPS, or RTGS and share the UTR with SmartSip Support.</span>
+                    </div>
                   </article>
                 ))}
               </div>
             )}
           </section>
 
-          <section className="flex flex-col space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-content/65">
-              Scanner Code (UPI / GPay)
-            </h2>
+          <section className="flex flex-col">
             {upis.length === 0 ? (
               <div className="glass flex-1 rounded-3xl p-6 text-sm text-content/65">
                 No active UPI IDs configured yet. Contact platform support.
@@ -330,32 +441,56 @@ export default function PaymentInfo() {
             ) : (
               <div className="flex flex-1 flex-col gap-4">
                 {upis.map((u) => (
-                  <article key={u.id} className="glass flex flex-1 flex-col items-center justify-between rounded-3xl border border-line/15 p-5 text-center">
+                  <article key={u.id} className="glass flex flex-1 flex-col items-center justify-between rounded-3xl border border-line/15 p-5 text-center sm:p-6">
                     <div className="flex w-full items-start justify-between gap-2">
-                      <div className="text-left">
-                        <h3 className="font-display text-lg font-extrabold">{u.label || 'UPI Payment'}</h3>
-                        <p className="text-xs text-content/65">{u.payeeName || 'SmartSip Platform'}</p>
+                      <div className="flex items-center gap-3 text-left">
+                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-300" aria-hidden="true">
+                          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                            <rect x="7" y="7" width="10" height="10" rx="1" />
+                          </svg>
+                        </div>
+                        <div>
+                          <h3 className="font-display text-lg font-extrabold">{u.label || 'Scanner Code (UPI / GPay)'}</h3>
+                          <p className="text-xs text-content/65">Scan the QR code to make an instant payment.</p>
+                        </div>
                       </div>
-                      <span className="rounded-full bg-mint/15 px-2.5 py-0.5 text-[11px] font-bold text-mint">Active</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                        ✓ Active
+                      </span>
                     </div>
-                    <div className="relative my-3 rounded-2xl border border-line/10 bg-white p-3.5 shadow-sm">
-                      <QRCodeSVG
-                        value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`}
-                        size={164}
-                        level="H"
-                      />
-                      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-white px-3 py-0.5 text-[11px] font-extrabold text-violet-700 shadow-md whitespace-nowrap max-w-[116px] truncate">
-                        {u.payeeName || u.label || 'SmartSip'}
+
+                    <div className="relative my-4 flex items-center justify-center">
+                      <div className="pointer-events-none absolute h-48 w-48 rounded-full bg-violet-500/10 blur-xl" aria-hidden="true" />
+                      <div className="relative rounded-2xl border border-violet-200/80 bg-white p-3.5 shadow-md">
+                        <QRCodeSVG
+                          value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`}
+                          size={164}
+                          level="H"
+                        />
+                        <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-white px-3 py-0.5 text-[11px] font-extrabold text-violet-700 shadow-md whitespace-nowrap max-w-[116px] truncate">
+                          {u.payeeName || u.label || 'SmartSip'}
+                        </div>
                       </div>
                     </div>
-                    <div className="space-y-2">
+
+                    <div className="space-y-2.5">
                       <div className="inline-flex items-center gap-2.5 rounded-xl border border-line/15 bg-tint/[0.04] px-3.5 py-2 text-sm">
-                        <span className="font-mono font-bold text-accent">{u.upiId}</span>
+                        <span className="font-mono font-bold text-violet-700 dark:text-violet-300">{u.upiId}</span>
                         <CopyPill id={`upi-${u.id}`} text={u.upiId} copied={copied} onCopy={copy} />
                       </div>
-                      <p className="text-xs text-content/60">
-                        Scan with Google Pay, PhonePe, Paytm, or any UPI app.
-                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-content/65">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">GPay</span>
+                        <span>·</span>
+                        <span className="font-bold text-violet-600 dark:text-violet-400">PhonePe</span>
+                        <span>·</span>
+                        <span className="font-bold text-sky-600 dark:text-sky-400">Paytm</span>
+                        <span className="text-content/35">|</span>
+                        <span>or any UPI app.</span>
+                      </div>
                     </div>
                   </article>
                 ))}
