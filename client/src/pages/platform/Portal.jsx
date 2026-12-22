@@ -956,27 +956,27 @@ export default function Portal() {
                 <span role="status">Loading payment settings…</span>
               </div>
             ) : (
-            <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+            <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
               {/* Bank Accounts */}
-              <div className="space-y-3">
+              <div className="flex flex-col space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
                     Bank Accounts ({bankAccounts.length})
                   </h3>
                 </div>
                 {bankAccounts.length === 0 ? (
-                  <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
+                  <div className="glass flex-1 rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
                     No bank accounts added yet. Click <span className="font-semibold text-mint">+ Add Bank Account</span> to add one.
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="flex flex-1 flex-col gap-4">
                     {bankAccounts.map((b) => (
-                      <article key={b.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
+                      <article key={b.id} className="glass flex flex-1 flex-col justify-between rounded-3xl border border-line/15 p-5">
                         <div>
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <h4 className="font-display text-lg font-extrabold">{b.bankName}</h4>
-                              <p className="text-xs text-content/65">{b.accountHolder} · {b.accountType}</p>
+                              <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">{b.accountHolder} · {b.accountType}</p>
                             </div>
                             <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${b.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
                               <span className={`h-1.5 w-1.5 rounded-full ${b.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
@@ -994,7 +994,11 @@ export default function Portal() {
                           <button
                             type="button"
                             disabled={busy}
-                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs whitespace-nowrap"
+                            className={`btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs whitespace-nowrap ${
+                              b.active
+                                ? 'hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow'
+                                : 'hover:!border-emerald-500/40 hover:!bg-emerald-500/10 hover:!text-emerald-600 dark:hover:!text-emerald-300'
+                            }`}
                             onClick={() => run(async () => {
                               await api(`/payment-settings/banks/${b.id}`, 'PATCH', { active: !b.active });
                               await loadPaymentSettings();
@@ -1031,41 +1035,67 @@ export default function Portal() {
               </div>
 
               {/* UPI IDs */}
-              <div className="space-y-3">
+              <div className="flex flex-col space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
                     UPI IDs &amp; Scanner Codes ({upiIds.length})
                   </h3>
                 </div>
                 {upiIds.length === 0 ? (
-                  <div className="glass rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
+                  <div className="glass flex-1 rounded-3xl border border-line/15 p-8 text-center text-sm text-content/65">
                     No UPI IDs added yet. Click <span className="font-semibold text-accent">+ Add UPI ID</span> to add one.
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {upiIds.map((u) => (
-                      <article key={u.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
+                  <div className="flex flex-1 flex-col gap-4">
+                    {upiIds.map((u) => {
+                      const qrCenterName = u.payeeName || u.label || 'SmartSip';
+                      return (
+                      <article key={u.id} className="glass flex flex-1 flex-col justify-between rounded-3xl border border-line/15 p-5">
+                        <div className="flex flex-1 flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                          {/* Left: UPI Info */}
+                          <div className="min-w-0 flex-1 space-y-3">
+                            <div className="flex flex-wrap items-center gap-2">
                               <h4 className="truncate font-display text-lg font-extrabold">{u.label || 'Platform UPI'}</h4>
-                              <p className="truncate font-mono text-xs font-semibold text-accent">{u.upiId}</p>
-                              {u.payeeName && <p className="truncate text-xs text-content/65">{u.payeeName}</p>}
+                              <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${u.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full ${u.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                                {u.active ? 'Active' : 'Inactive'}
+                              </span>
                             </div>
-                            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${u.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
-                              <span className={`h-1.5 w-1.5 rounded-full ${u.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
-                              {u.active ? 'Active' : 'Inactive'}
-                            </span>
+                            <div className="divide-y divide-line/10 rounded-2xl border border-line/10 bg-tint/[0.03] px-3.5 text-xs">
+                              <div className="flex items-center justify-between gap-2 py-2.5">
+                                <span className="text-content/60">UPI ID</span>
+                                <strong className="truncate font-mono text-accent">{u.upiId}</strong>
+                              </div>
+                              {u.payeeName && (
+                                <div className="flex items-center justify-between gap-2 py-2.5">
+                                  <span className="text-content/60">Payee</span>
+                                  <strong className="truncate text-right text-violet-700 dark:text-violet-300">{u.payeeName}</strong>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <div className="mt-4 flex justify-center rounded-2xl border border-line/10 bg-white p-4">
-                            <QRCodeSVG value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`} size={136} />
+
+                          {/* Right: QR Code with centered white round name badge */}
+                          <div className="relative mx-auto shrink-0 rounded-2xl border border-line/10 bg-white p-3 shadow-sm sm:mx-0">
+                            <QRCodeSVG
+                              value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(qrCenterName)}&cu=INR`}
+                              size={140}
+                              level="H"
+                            />
+                            <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-slate-900 shadow-md whitespace-nowrap max-w-[96px] truncate">
+                              {qrCenterName}
+                            </div>
                           </div>
                         </div>
                         <div className="mt-4 grid grid-cols-3 gap-2">
                           <button
                             type="button"
                             disabled={busy}
-                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs whitespace-nowrap"
+                            className={`btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs whitespace-nowrap ${
+                              u.active
+                                ? 'hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow'
+                                : 'hover:!border-emerald-500/40 hover:!bg-emerald-500/10 hover:!text-emerald-600 dark:hover:!text-emerald-300'
+                            }`}
                             onClick={() => run(async () => {
                               await api(`/payment-settings/upis/${u.id}`, 'PATCH', { active: !u.active });
                               await loadPaymentSettings();
@@ -1096,7 +1126,8 @@ export default function Portal() {
                           </button>
                         </div>
                       </article>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
