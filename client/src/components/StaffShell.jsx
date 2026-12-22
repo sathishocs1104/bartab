@@ -166,25 +166,30 @@ export default function StaffShell() {
           {billingAlert?.showAlert && !alertDismissed && (
             <div
               role="alert"
-              className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm shadow-sm ${
+              className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-lg ${
                 billingAlert.status === 'OVERDUE'
-                  ? 'border-rose-glow/40 bg-rose-glow/10 text-rose-glow'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                  ? 'border-rose-400/60 bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-rose-600/25'
+                  : 'border-amber-300/60 bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-amber-500/25'
               }`}
             >
-              <div className="flex items-center gap-2.5">
-                <span className="text-lg" aria-hidden="true">{billingAlert.status === 'OVERDUE' ? '⚠️' : '🔔'}</span>
-                <div>
+              <div className="flex items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/20 text-lg shadow-inner" aria-hidden="true">
+                  {billingAlert.status === 'OVERDUE' ? '⚠️' : '🔔'}
+                </span>
+                <div className="leading-snug">
                   {staff.role === 'MANAGER' ? (
                     <span>
-                      <strong>{billingAlert.status === 'OVERDUE' ? 'Subscription Payment Overdue:' : `Payment Due (${billingAlert.graceDaysLeft}d left in 7-day grace period):`}</strong>{' '}
-                      Please pay via Bank Transfer or UPI to keep your bar active.
+                      <strong className="font-extrabold">{billingAlert.status === 'OVERDUE' ? 'Subscription Payment Overdue:' : `Payment Due (${billingAlert.graceDaysLeft}d left in 7-day grace period):`}</strong>{' '}
+                      <span className="text-white/95">Please pay via Bank Transfer or UPI to keep your bar active.</span>
                     </span>
                   ) : (
                     <span>
-                      <strong>Payment Reminder:</strong> SmartSip subscription payment is due
-                      {billingAlert.status === 'GRACE_PERIOD' ? ` (${billingAlert.graceDaysLeft} day(s) left in grace period)` : ''}.
-                      Please inform your Manager.
+                      <strong className="font-extrabold">Payment Reminder:</strong>{' '}
+                      <span className="text-white/95">
+                        SmartSip subscription payment is due
+                        {billingAlert.status === 'GRACE_PERIOD' ? ` (${billingAlert.graceDaysLeft} day(s) left in grace period)` : ''}.
+                        Please inform your Manager.
+                      </span>
                     </span>
                   )}
                 </div>
@@ -193,7 +198,9 @@ export default function StaffShell() {
                 {staff.role === 'MANAGER' && (
                   <NavLink
                     to="/admin/payment-info"
-                    className="rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-extrabold hover:bg-amber-500/30"
+                    className={`rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold shadow-sm transition hover:scale-[1.02] ${
+                      billingAlert.status === 'OVERDUE' ? 'text-rose-700 hover:bg-rose-50' : 'text-orange-700 hover:bg-amber-50'
+                    }`}
                   >
                     View Billing →
                   </NavLink>
@@ -202,7 +209,7 @@ export default function StaffShell() {
                   type="button"
                   aria-label="Dismiss alert"
                   onClick={() => setAlertDismissed(true)}
-                  className="rounded-lg px-2 py-1 text-xs font-bold opacity-70 hover:opacity-100"
+                  className="rounded-lg bg-white/15 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-white/25"
                 >
                   ✕
                 </button>
