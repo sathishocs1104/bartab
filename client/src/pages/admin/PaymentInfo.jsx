@@ -338,11 +338,15 @@ export default function PaymentInfo() {
                       </div>
                       <span className="rounded-full bg-mint/15 px-2.5 py-0.5 text-[11px] font-bold text-mint">Active</span>
                     </div>
-                    <div className="my-3 rounded-2xl border border-line/10 bg-white p-3.5 shadow-sm">
+                    <div className="relative my-3 rounded-2xl border border-line/10 bg-white p-3.5 shadow-sm">
                       <QRCodeSVG
                         value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`}
                         size={164}
+                        level="H"
                       />
+                      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-white px-3 py-0.5 text-[11px] font-extrabold text-violet-700 shadow-md whitespace-nowrap max-w-[116px] truncate">
+                        {u.payeeName || u.label || 'SmartSip'}
+                      </div>
                     </div>
                     <div className="space-y-2">
                       <div className="inline-flex items-center gap-2.5 rounded-xl border border-line/15 bg-tint/[0.04] px-3.5 py-2 text-sm">
