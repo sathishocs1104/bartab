@@ -93,6 +93,7 @@ export default function Portal() {
   const [copiedKey, setCopiedKey] = useState('');
   const [bankAccounts, setBankAccounts] = useState([]);
   const [upiIds, setUpiIds] = useState([]);
+  const [paymentSettingsLoading, setPaymentSettingsLoading] = useState(false);
   const [pendingPayments, setPendingPayments] = useState([]);
   const [reviewDueDates, setReviewDueDates] = useState({});
   const [rejectTarget, setRejectTarget] = useState(null); // { payment, reason }
@@ -106,9 +107,14 @@ export default function Portal() {
   const loadAdmins = async () => setAdmins((await api('/admins')).admins);
   const loadPendingPayments = async () => setPendingPayments((await api('/payments/pending')).payments || []);
   const loadPaymentSettings = async () => {
-    const r = await api('/payment-settings');
-    setBankAccounts(r.bankAccounts || []);
-    setUpiIds(r.upiIds || []);
+    setPaymentSettingsLoading(true);
+    try {
+      const r = await api('/payment-settings');
+      setBankAccounts(r.bankAccounts || []);
+      setUpiIds(r.upiIds || []);
+    } finally {
+      setPaymentSettingsLoading(false);
+    }
   };
   const openBarPayments = async (bar) => {
     setError('');
@@ -263,7 +269,7 @@ export default function Portal() {
                 run(async () => {
                   setUser(await api('/login', 'POST', credentials));
                   setCredentials({ username: '', password: '' });
-                  await Promise.all([load(), loadAdmins()]);
+                  await Promise.all([load(), loadAdmins(), loadPaymentSettings(), loadPendingPayments()]);
                 });
               }}
             >
@@ -441,7 +447,13 @@ export default function Portal() {
                 type="button"
                 role="tab"
                 aria-selected={tab === 'payments'}
-                onClick={() => { setTab('payments'); setError(''); }}
+                onClick={() => {
+                  setTab('payments');
+                  setError('');
+                  if (!paymentSettingsLoading && bankAccounts.length === 0 && upiIds.length === 0) {
+                    loadPaymentSettings().catch((e) => setError(e.message || 'Could not load payment settings.'));
+                  }
+                }}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${tab === 'payments' ? 'theme-selected' : 'text-content/70 hover:text-content'}`}
               >
                 Payment Settings
@@ -938,6 +950,12 @@ export default function Portal() {
               </div>
             </div>
 
+            {paymentSettingsLoading && bankAccounts.length === 0 && upiIds.length === 0 ? (
+              <div className="glass flex items-center justify-center gap-3 rounded-3xl border border-line/15 p-12 text-sm font-semibold text-content/75">
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
+                <span role="status">Loading payment settings…</span>
+              </div>
+            ) : (
             <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
               {/* Bank Accounts */}
               <div className="space-y-3">
@@ -1083,6 +1101,7 @@ export default function Portal() {
                 )}
               </div>
             </div>
+            )}
           </section>
         ) : (
           /* Superadmin Team Tab */
