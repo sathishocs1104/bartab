@@ -268,7 +268,11 @@ export default function PaymentInfo() {
                         ? 'Payment Overdue — Please Settle Soon'
                         : 'SmartSip Cloud Subscription'}
                 </h2>
-                {plan.planNote && <p className="mt-0.5 text-xs text-content/75 sm:text-sm">{plan.planNote}</p>}
+                {plan.planNote && (
+                  <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-violet-500/25 bg-violet-500/15 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-violet-800 dark:text-violet-200">
+                    {plan.planNote}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -394,11 +398,18 @@ export default function PaymentInfo() {
                     <span className="text-base font-extrabold text-emerald-700 dark:text-emerald-300">
                       {p.name}
                     </span>
-                    {isSelected && (
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
-                        ✓ Selected
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {p.highlight && (
+                        <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800 dark:text-amber-200">
+                          ★ {p.highlight}
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                          ✓ Selected
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5">
                     <span className="font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
@@ -588,16 +599,24 @@ export default function PaymentInfo() {
         title="Already Paid? Inform SmartSip Support"
         wide
       >
-        <p className="text-xs leading-relaxed text-content/70">
-          After completing your UPI or Bank Transfer, submit your UTR / Transaction Reference here so SmartSip Support can verify and extend your plan.
-        </p>
+        <div className="flex items-start gap-3 rounded-2xl border border-violet-500/20 bg-violet-500/[0.08] px-4 py-3 text-xs leading-relaxed text-content/80">
+          <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-violet-500/50 text-[11px] font-extrabold text-violet-700 dark:text-violet-300" aria-hidden="true">
+            i
+          </span>
+          <span>
+            After completing your UPI or Bank Transfer, fill in the details below and submit your UTR / Transaction Reference so SmartSip Support can verify and extend your plan.
+          </span>
+        </div>
 
         <form id="payment-proof-form" onSubmit={handleSubmitProof} className="mt-4 space-y-4 pb-2">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold">
-              Payment Method
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+                <span>Payment Method <span className="text-rose-500">*</span></span>
+              </span>
               <select
-                className="input mt-1 !min-h-[44px] !text-sm"
+                className="input mt-1.5 !min-h-[44px] !text-sm"
                 value={method}
                 onChange={(e) => setMethod(e.target.value)}
               >
@@ -605,78 +624,122 @@ export default function PaymentInfo() {
                 <option value="BANK_TRANSFER">Bank Transfer (NEFT/IMPS/RTGS)</option>
               </select>
             </label>
-            <label className="block text-xs font-semibold">
-              Amount Paid (₹) *
+            <label className="block text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5" /><path d="M3 12a9 3 0 0 0 18 0" /></svg>
+                <span>Amount Paid (₹) <span className="text-rose-500">*</span></span>
+              </span>
               <input
                 required
                 type="number"
                 min="1"
                 step="0.01"
-                placeholder="e.g. 1999"
-                className="input mt-1 !min-h-[44px] !text-sm"
+                placeholder="e.g. 1178.82"
+                className="input mt-1.5 !min-h-[44px] !text-sm font-semibold"
                 value={amountRupees}
                 onChange={(e) => setAmountRupees(e.target.value)}
               />
             </label>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold">
-              Payment Date *
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="block text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                <span>Payment Date <span className="text-rose-500">*</span></span>
+              </span>
               <input
                 required
                 type="date"
-                className="input mt-1 !min-h-[44px] !text-sm"
+                className="input mt-1.5 !min-h-[44px] !text-sm"
                 value={paidAt}
                 onChange={(e) => setPaidAt(e.target.value)}
               />
             </label>
-            <label className="block text-xs font-semibold">
-              UTR / Transaction Reference *
+            <label className="block text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9" /><line x1="4" y1="15" x2="20" y2="15" /><line x1="10" y1="3" x2="8" y2="21" /><line x1="16" y1="3" x2="14" y2="21" /></svg>
+                <span>UTR / Transaction Reference <span className="text-rose-500">*</span></span>
+              </span>
               <input
                 required
                 minLength={4}
                 maxLength={120}
                 placeholder="e.g. 435612345678"
-                className="input mt-1 !min-h-[44px] !text-sm font-mono"
+                className="input mt-1.5 !min-h-[44px] !text-sm font-mono"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
               />
             </label>
           </div>
 
-          <label className="block text-xs font-semibold">
-            Note (Optional)
+          <label className="block text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5">
+              <svg className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+              <span>Note <span className="font-medium text-content/55">(Optional)</span></span>
+            </span>
             <input
               maxLength={240}
               placeholder="e.g. Monthly subscription"
-              className="input mt-1 !min-h-[44px] !text-sm"
+              className="input mt-1.5 !min-h-[44px] !text-sm"
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/15 bg-tint/[0.03] p-3">
-            <label className="block text-xs font-semibold">
-              Payment Screenshot (Optional, PNG/JPG/WebP &lt; 1 MB)
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleProofFile}
-                className="mt-1.5 block text-xs text-content/75 file:mr-3 file:rounded-lg file:border-0 file:bg-accent/15 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-accent hover:file:bg-accent/25"
-              />
-            </label>
-            {proofImage && (
-              <div className="flex items-center gap-2">
-                <img src={proofImage} alt="Payment proof preview" className="h-12 w-12 rounded-lg border border-line/15 object-cover" />
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-bold">
+              <svg className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+              <span>Payment Screenshot <span className="font-medium text-content/55">(Optional)</span></span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-content/60">
+              Upload a screenshot of your payment (PNG, JPG, JPEG, or WebP, max 1 MB).
+            </p>
+
+            {proofImage ? (
+              <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.06] p-3">
+                <div className="flex items-center gap-3">
+                  <img src={proofImage} alt="Payment proof preview" className="h-14 w-14 rounded-xl border border-line/15 object-cover shadow-sm" />
+                  <div>
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">✓ Screenshot attached</p>
+                    <p className="text-[11px] text-content/60">Ready to submit with your UTR</p>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => setProofImage('')}
-                  className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-glow hover:bg-rose-glow/10"
+                  className="rounded-xl bg-rose-glow/10 px-3 py-1.5 text-xs font-bold text-rose-glow transition hover:bg-rose-glow/20"
                 >
                   Remove
                 </button>
               </div>
+            ) : (
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer?.files?.[0];
+                  if (file) handleProofFile({ target: { files: [file] } });
+                }}
+                className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-400/50 bg-violet-500/[0.03] px-4 py-5 text-center transition hover:border-violet-500 hover:bg-violet-500/[0.07]"
+              >
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleProofFile}
+                  className="sr-only"
+                />
+                <div className="flex items-center gap-2 text-sm font-bold">
+                  <svg className="h-5 w-5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                  <span className="text-violet-700 dark:text-violet-300">Choose File</span>
+                  <span className="font-medium text-content/65">or Drag &amp; Drop</span>
+                </div>
+                <span className="mt-1 text-[11px] text-content/55">PNG, JPG, JPEG, WebP · Max 1 MB</span>
+              </label>
             )}
           </div>
 
@@ -689,9 +752,13 @@ export default function PaymentInfo() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[46px] rounded-xl bg-emerald-600 px-6 text-sm font-extrabold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-500 disabled:opacity-60"
+            className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 px-6 text-sm font-extrabold text-white shadow-lg shadow-emerald-600/25 transition hover:from-emerald-500 hover:to-green-500 disabled:opacity-60"
           >
-            {submitting ? 'Submitting…' : 'Submit Payment Details'}
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+            <span>{submitting ? 'Submitting…' : 'Submit Payment Details'}</span>
           </button>
         </form>
       </Sheet>

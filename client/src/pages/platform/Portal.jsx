@@ -935,7 +935,7 @@ export default function Portal() {
                   className="btn-ghost !min-h-[44px] !w-auto !rounded-xl !border-amber-500/40 !bg-amber-500/10 !px-4 !text-sm !font-bold !text-amber-700 hover:!bg-amber-500/20 dark:!text-amber-300"
                   onClick={() => {
                     setError('');
-                    setPlanSheet({ mode: 'create', name: 'Monthly', interval: 'MONTHLY', priceRupees: '999', gstRate: '18', active: true, sortOrder: plans.length });
+                    setPlanSheet({ mode: 'create', name: 'Monthly', interval: 'MONTHLY', priceRupees: '999', gstRate: '18', highlight: '', active: true, sortOrder: plans.length });
                   }}
                 >
                   + Add Plan
@@ -992,9 +992,16 @@ export default function Portal() {
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                                {p.name}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                  {p.name}
+                                </span>
+                                {p.highlight && (
+                                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:text-amber-200">
+                                    {p.highlight}
+                                  </span>
+                                )}
+                              </div>
                               <div className="mt-1 flex items-baseline gap-1.5">
                                 <span className="font-display text-2xl font-extrabold">₹{baseRupees.toLocaleString('en-IN')}</span>
                                 {gst > 0 && <span className="text-sm font-bold text-content/70">+ GST ({gst}%)</span>}
@@ -1042,6 +1049,7 @@ export default function Portal() {
                                 interval: p.interval,
                                 priceRupees: String(p.pricePaise / 100),
                                 gstRate: String(p.gstRate ?? 18),
+                                highlight: p.highlight || '',
                                 active: p.active,
                                 sortOrder: p.sortOrder ?? 0,
                               });
@@ -1833,6 +1841,7 @@ export default function Portal() {
                     interval: planSheet.interval,
                     pricePaise: Math.round(rupeesVal * 100),
                     gstRate: Number.isFinite(gstVal) ? gstVal : 18,
+                    highlight: (planSheet.highlight || '').trim(),
                     active: planSheet.active !== false,
                     sortOrder: Number(planSheet.sortOrder || 0),
                   };
@@ -1891,6 +1900,15 @@ export default function Portal() {
                   />
                 </label>
               </div>
+              <label className="block text-sm font-semibold">Benefit / Offer Badge (Optional)
+                <input
+                  maxLength={40}
+                  className="input mt-1.5 !min-h-[46px]"
+                  placeholder="e.g. 2 Months Free or Save ₹2,000"
+                  value={planSheet.highlight || ''}
+                  onChange={(e) => setPlanSheet({ ...planSheet, highlight: e.target.value })}
+                />
+              </label>
               {Number(planSheet.priceRupees) > 0 && (
                 <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-800 dark:text-emerald-200">
                   Total payable with {Number(planSheet.gstRate || 0)}% GST: ₹

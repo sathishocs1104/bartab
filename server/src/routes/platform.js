@@ -225,6 +225,7 @@ const planBody = z.object({
   interval: z.enum(['MONTHLY', 'YEARLY']),
   pricePaise: z.number().int().min(100).max(100_000_000),
   gstRate: z.number().min(0).max(50).optional().default(18),
+  highlight: z.string().trim().max(40).optional().default(''),
   active: z.boolean().optional().default(true),
   sortOrder: z.number().int().min(0).max(1000).optional().default(0),
 }).strict();
