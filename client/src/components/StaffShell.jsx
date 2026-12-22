@@ -33,7 +33,7 @@ const NAV = {
     { to: '/admin/offers', icon: '🏷️', label: 'Offers' },
     { to: '/admin/sessions', icon: '🧾', label: 'Sales' },
     { to: '/admin/billing', icon: '⚙️', label: 'Settings' },
-    { to: '/admin/payment-info', icon: '💳', label: 'My Subscription' },
+    { to: '/admin/payment-info', icon: '💳', label: 'Subscription' },
   ],
 };
 

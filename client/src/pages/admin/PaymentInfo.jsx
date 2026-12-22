@@ -163,7 +163,7 @@ export default function PaymentInfo() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Subscription"
+        title="Subscription"
         subtitle="Subscription status, payment methods, and transparent payment history."
       >
         {data && (
