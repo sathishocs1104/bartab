@@ -93,6 +93,7 @@ export default function Portal() {
   const [copiedKey, setCopiedKey] = useState('');
   const [bankAccounts, setBankAccounts] = useState([]);
   const [upiIds, setUpiIds] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [paymentSettingsLoading, setPaymentSettingsLoading] = useState(false);
   const [pendingPayments, setPendingPayments] = useState([]);
   const [reviewDueDates, setReviewDueDates] = useState({});
@@ -100,6 +101,7 @@ export default function Portal() {
   const [proofPreview, setProofPreview] = useState('');
   const [bankSheet, setBankSheet] = useState(null);
   const [upiSheet, setUpiSheet] = useState(null);
+  const [planSheet, setPlanSheet] = useState(null);
   const [paymentSheet, setPaymentSheet] = useState(null); // { bar, billingStatus, payments, amountRupees, method, paidAt, nextDueDate, reference, note }
   const inFlight = useRef(false);
 
@@ -112,6 +114,7 @@ export default function Portal() {
       const r = await api('/payment-settings');
       setBankAccounts(r.bankAccounts || []);
       setUpiIds(r.upiIds || []);
+      setPlans(r.plans || []);
     } finally {
       setPaymentSettingsLoading(false);
     }
@@ -929,6 +932,16 @@ export default function Portal() {
               <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
+                  className="btn-ghost !min-h-[44px] !w-auto !rounded-xl !border-amber-500/40 !bg-amber-500/10 !px-4 !text-sm !font-bold !text-amber-700 hover:!bg-amber-500/20 dark:!text-amber-300"
+                  onClick={() => {
+                    setError('');
+                    setPlanSheet({ mode: 'create', name: 'Monthly', interval: 'MONTHLY', priceRupees: '999', gstRate: '18', active: true, sortOrder: plans.length });
+                  }}
+                >
+                  + Add Plan
+                </button>
+                <button
+                  type="button"
                   className={`${greenBtn} !min-h-[44px] !w-auto !px-4 !text-sm`}
                   onClick={() => {
                     setError('');
@@ -956,6 +969,106 @@ export default function Portal() {
                 <span role="status">Loading payment settings…</span>
               </div>
             ) : (
+            <div className="space-y-8">
+            {/* Subscription Plans */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-content/60">
+                  Subscription Plans ({plans.length})
+                </h3>
+              </div>
+              {plans.length === 0 ? (
+                <div className="glass rounded-3xl border border-line/15 p-6 text-center text-sm text-content/65">
+                  No subscription plans added yet. Click <span className="font-semibold text-amber-600 dark:text-amber-300">+ Add Plan</span> to configure Monthly / Yearly pricing.
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {plans.map((p) => {
+                    const baseRupees = p.pricePaise / 100;
+                    const gst = Number(p.gstRate || 0);
+                    const totalRupees = baseRupees * (1 + gst / 100);
+                    return (
+                      <article key={p.id} className="glass flex flex-col justify-between rounded-3xl border border-line/15 p-5">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                {p.name}
+                              </span>
+                              <div className="mt-1 flex items-baseline gap-1.5">
+                                <span className="font-display text-2xl font-extrabold">₹{baseRupees.toLocaleString('en-IN')}</span>
+                                {gst > 0 && <span className="text-sm font-bold text-content/70">+ GST ({gst}%)</span>}
+                              </div>
+                              <p className="mt-1 text-sm font-bold text-content/85">
+                                Total: ₹{totalRupees.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </p>
+                              <p className="mt-0.5 text-xs text-content/60">
+                                {p.interval === 'YEARLY' ? 'Billed Yearly (12 months)' : 'Billed Monthly (1 month)'}
+                              </p>
+                            </div>
+                            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${p.active ? 'bg-mint/15 text-mint' : 'bg-rose-glow/15 text-rose-glow'}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${p.active ? 'bg-mint' : 'bg-rose-glow'}`} aria-hidden="true" />
+                              {p.active ? 'Active' : 'Inactive'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mt-4 grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className={`btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs whitespace-nowrap ${
+                              p.active
+                                ? 'hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow'
+                                : 'hover:!border-emerald-500/40 hover:!bg-emerald-500/10 hover:!text-emerald-600 dark:hover:!text-emerald-300'
+                            }`}
+                            onClick={() => run(async () => {
+                              await api(`/payment-settings/plans/${p.id}`, 'PATCH', { active: !p.active });
+                              await loadPaymentSettings();
+                              flashNotice(`${p.name} marked ${p.active ? 'inactive' : 'active'}.`);
+                            })}
+                          >
+                            {p.active ? 'Set Inactive' : 'Set Active'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs"
+                            onClick={() => {
+                              setError('');
+                              setPlanSheet({
+                                mode: 'edit',
+                                id: p.id,
+                                name: p.name,
+                                interval: p.interval,
+                                priceRupees: String(p.pricePaise / 100),
+                                gstRate: String(p.gstRate ?? 18),
+                                active: p.active,
+                                sortOrder: p.sortOrder ?? 0,
+                              });
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="btn-ghost !min-h-[40px] !rounded-xl !px-2 !text-xs hover:!border-rose-glow/40 hover:!bg-rose-glow/10 hover:!text-rose-glow"
+                            onClick={() => run(async () => {
+                              await api(`/payment-settings/plans/${p.id}`, 'DELETE');
+                              await loadPaymentSettings();
+                              flashNotice('Plan removed.');
+                            })}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
               {/* Bank Accounts */}
               <div className="flex flex-col space-y-3">
@@ -1131,6 +1244,7 @@ export default function Portal() {
                   </div>
                 )}
               </div>
+            </div>
             </div>
             )}
           </section>
@@ -1686,6 +1800,115 @@ export default function Portal() {
                   {error}
                 </p>
               )}
+            </form>
+          )}
+        </Sheet>
+
+        {/* Subscription Plan Modal */}
+        <Sheet
+          open={!!planSheet}
+          onClose={() => { if (!busy) setPlanSheet(null); }}
+          title={planSheet?.mode === 'edit' ? 'Edit Subscription Plan' : 'Add Subscription Plan'}
+          footer={
+            <button type="submit" form="plan-form" className="btn-primary !min-h-[48px]" disabled={busy}>
+              {busy ? 'Saving…' : 'Save Plan'}
+            </button>
+          }
+        >
+          {planSheet && (
+            <form
+              id="plan-form"
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const rupeesVal = Number(planSheet.priceRupees);
+                const gstVal = Number(planSheet.gstRate || 0);
+                if (!Number.isFinite(rupeesVal) || rupeesVal < 1) {
+                  setError('Enter a valid base price in ₹.');
+                  return;
+                }
+                run(async () => {
+                  const payload = {
+                    name: planSheet.name.trim(),
+                    interval: planSheet.interval,
+                    pricePaise: Math.round(rupeesVal * 100),
+                    gstRate: Number.isFinite(gstVal) ? gstVal : 18,
+                    active: planSheet.active !== false,
+                    sortOrder: Number(planSheet.sortOrder || 0),
+                  };
+                  if (planSheet.mode === 'edit') await api(`/payment-settings/plans/${planSheet.id}`, 'PATCH', payload);
+                  else await api('/payment-settings/plans', 'POST', payload);
+                  setPlanSheet(null);
+                  await loadPaymentSettings();
+                  flashNotice('Subscription plan saved.');
+                });
+              }}
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-semibold">Plan Name
+                  <input
+                    required
+                    className="input mt-1.5 !min-h-[46px]"
+                    placeholder="e.g. Monthly"
+                    value={planSheet.name}
+                    onChange={(e) => setPlanSheet({ ...planSheet, name: e.target.value })}
+                  />
+                </label>
+                <label className="block text-sm font-semibold">Billing Cycle
+                  <select
+                    className="input mt-1.5 !min-h-[46px]"
+                    value={planSheet.interval}
+                    onChange={(e) => setPlanSheet({ ...planSheet, interval: e.target.value })}
+                  >
+                    <option value="MONTHLY">Monthly (1 month)</option>
+                    <option value="YEARLY">Yearly (12 months)</option>
+                  </select>
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-semibold">Base Price (₹)
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    className="input mt-1.5 !min-h-[46px]"
+                    placeholder="e.g. 999"
+                    value={planSheet.priceRupees}
+                    onChange={(e) => setPlanSheet({ ...planSheet, priceRupees: e.target.value })}
+                  />
+                </label>
+                <label className="block text-sm font-semibold">GST (%)
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.01"
+                    className="input mt-1.5 !min-h-[46px]"
+                    value={planSheet.gstRate}
+                    onChange={(e) => setPlanSheet({ ...planSheet, gstRate: e.target.value })}
+                  />
+                </label>
+              </div>
+              {Number(planSheet.priceRupees) > 0 && (
+                <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                  Total payable with {Number(planSheet.gstRate || 0)}% GST: ₹
+                  {(Number(planSheet.priceRupees) * (1 + Number(planSheet.gstRate || 0) / 100)).toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </div>
+              )}
+              <label className="flex items-center gap-2.5 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  checked={planSheet.active !== false}
+                  onChange={(e) => setPlanSheet({ ...planSheet, active: e.target.checked })}
+                />
+                Active (visible to Bar Admins)
+              </label>
+              {error && <p role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 p-3 text-sm font-semibold text-rose-glow">{error}</p>}
             </form>
           )}
         </Sheet>

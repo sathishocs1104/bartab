@@ -518,9 +518,10 @@ router.get('/admin/platform-payment', ...requireManager, asyncHandler(async (_re
       })
     : null;
 
-  const [bankAccounts, upiIds, payments] = await Promise.all([
+  const [bankAccounts, upiIds, plans, payments] = await Promise.all([
     platformDb.platformBankAccount.findMany({ where: { active: true }, orderBy: { createdAt: 'desc' } }),
     platformDb.platformUpiId.findMany({ where: { active: true }, orderBy: { createdAt: 'desc' } }),
+    platformDb.platformSubscriptionPlan.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
     barId
       ? platformDb.platformPayment.findMany({
           where: { barId },
@@ -534,6 +535,7 @@ router.get('/admin/platform-payment', ...requireManager, asyncHandler(async (_re
     payments,
     bankAccounts,
     upiIds,
+    plans,
   });
 }));
 

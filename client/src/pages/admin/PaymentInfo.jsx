@@ -24,6 +24,14 @@ const todayIso = () => {
   return `${y}-${m}-${day}`;
 };
 
+const nextPaymentDate = (baseIso, interval) => {
+  const base = baseIso ? new Date(baseIso) : new Date();
+  const d = Number.isNaN(base.getTime()) ? new Date() : new Date(base);
+  if (interval === 'YEARLY') d.setFullYear(d.getFullYear() + 1);
+  else d.setMonth(d.getMonth() + 1);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 function CopyPill({ id, text, copied, onCopy }) {
   const isDone = copied === id;
   return (
@@ -65,6 +73,7 @@ export default function PaymentInfo() {
   const [submitErr, setSubmitErr] = useState('');
   const [submitOk, setSubmitOk] = useState('');
   const [proofOpen, setProofOpen] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
 
   const loadBilling = () =>
     staffApi
@@ -149,6 +158,21 @@ export default function PaymentInfo() {
   const firstApprovedId = lastPayment?.id || null;
   const banks = data?.bankAccounts || [];
   const upis = data?.upiIds || [];
+  const plans = data?.plans || [];
+  const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0] || null;
+  const selectedTotalRupees = selectedPlan
+    ? Number(((selectedPlan.pricePaise / 100) * (1 + Number(selectedPlan.gstRate || 0) / 100)).toFixed(2))
+    : null;
+
+  const openProofModal = () => {
+    setSubmitErr('');
+    setSubmitOk('');
+    if (selectedPlan && selectedTotalRupees) {
+      setAmountRupees(selectedTotalRupees.toFixed(2));
+      if (!note) setNote(`${selectedPlan.name} Plan`);
+    }
+    setProofOpen(true);
+  };
 
   const statusBadge = () => {
     if (!plan) return null;
@@ -169,11 +193,7 @@ export default function PaymentInfo() {
         {data && (
           <button
             type="button"
-            onClick={() => {
-              setSubmitErr('');
-              setSubmitOk('');
-              setProofOpen(true);
-            }}
+            onClick={openProofModal}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-600 hover:to-amber-600 active:scale-[0.99]"
           >
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -340,6 +360,67 @@ export default function PaymentInfo() {
         </section>
       )}
 
+      {/* Selectable Subscription Plans */}
+      {data && plans.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-content/65">
+              Choose Subscription Plan
+            </h2>
+            {selectedPlan && selectedTotalRupees && (
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                Selected: {selectedPlan.name} · ₹{selectedTotalRupees.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {plans.map((p) => {
+              const baseRupees = p.pricePaise / 100;
+              const gst = Number(p.gstRate || 0);
+              const total = baseRupees * (1 + gst / 100);
+              const isSelected = selectedPlan?.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedPlanId(p.id)}
+                  className={`glass flex flex-col items-start justify-between rounded-3xl border p-5 text-left transition ${
+                    isSelected
+                      ? 'border-emerald-500 bg-emerald-500/[0.06] ring-2 ring-emerald-500/25 shadow-md'
+                      : 'border-line/15 hover:border-emerald-500/45'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-base font-extrabold text-emerald-700 dark:text-emerald-300">
+                      {p.name}
+                    </span>
+                    {isSelected && (
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                        ✓ Selected
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5">
+                    <span className="font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                      ₹{baseRupees.toLocaleString('en-IN')}
+                    </span>
+                    {gst > 0 && (
+                      <span className="text-xl font-extrabold text-slate-700 dark:text-slate-200">+ GST</span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-sm font-extrabold text-slate-800 dark:text-slate-200">
+                    Total: ₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="mt-2 text-xs font-medium text-content/65">
+                    Next payment: {nextPaymentDate(plan?.dueDate, p.interval)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Payment Methods: Equal-Height Aligned Bank Transfer + UPI Scanner */}
       {data && !plan?.isFreeActive && (
         <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
@@ -467,7 +548,7 @@ export default function PaymentInfo() {
                       <div className="pointer-events-none absolute h-48 w-48 rounded-full bg-violet-500/10 blur-xl" aria-hidden="true" />
                       <div className="relative rounded-2xl border border-violet-200/80 bg-white p-3.5 shadow-md">
                         <QRCodeSVG
-                          value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}&cu=INR`}
+                          value={`upi://pay?pa=${encodeURIComponent(u.upiId)}&pn=${encodeURIComponent(u.payeeName || u.label || 'SmartSip')}${selectedTotalRupees ? `&am=${selectedTotalRupees.toFixed(2)}` : ''}&cu=INR`}
                           size={164}
                           level="H"
                         />

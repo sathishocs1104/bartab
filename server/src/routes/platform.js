@@ -220,12 +220,22 @@ const upiBody = z.object({
   active: z.boolean().optional().default(true),
 }).strict();
 
+const planBody = z.object({
+  name: z.string().trim().min(1).max(60),
+  interval: z.enum(['MONTHLY', 'YEARLY']),
+  pricePaise: z.number().int().min(100).max(100_000_000),
+  gstRate: z.number().min(0).max(50).optional().default(18),
+  active: z.boolean().optional().default(true),
+  sortOrder: z.number().int().min(0).max(1000).optional().default(0),
+}).strict();
+
 router.get('/payment-settings', asyncHandler(async (_req, res) => {
-  const [bankAccounts, upiIds] = await Promise.all([
+  const [bankAccounts, upiIds, plans] = await Promise.all([
     platformDb.platformBankAccount.findMany({ orderBy: { createdAt: 'desc' } }),
     platformDb.platformUpiId.findMany({ orderBy: { createdAt: 'desc' } }),
+    platformDb.platformSubscriptionPlan.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
   ]);
-  res.json({ bankAccounts, upiIds });
+  res.json({ bankAccounts, upiIds, plans });
 }));
 
 router.post('/payment-settings/banks', asyncHandler(async (req, res) => {
@@ -259,6 +269,23 @@ router.patch('/payment-settings/upis/:id', asyncHandler(async (req, res) => {
 
 router.delete('/payment-settings/upis/:id', asyncHandler(async (req, res) => {
   await platformDb.platformUpiId.delete({ where: { id: req.params.id } });
+  res.json({ ok: true });
+}));
+
+router.post('/payment-settings/plans', asyncHandler(async (req, res) => {
+  const data = planBody.parse(req.body);
+  const plan = await platformDb.platformSubscriptionPlan.create({ data });
+  res.status(201).json({ plan });
+}));
+
+router.patch('/payment-settings/plans/:id', asyncHandler(async (req, res) => {
+  const data = planBody.partial().parse(req.body);
+  const plan = await platformDb.platformSubscriptionPlan.update({ where: { id: req.params.id }, data });
+  res.json({ plan });
+}));
+
+router.delete('/payment-settings/plans/:id', asyncHandler(async (req, res) => {
+  await platformDb.platformSubscriptionPlan.delete({ where: { id: req.params.id } });
   res.json({ ok: true });
 }));
 

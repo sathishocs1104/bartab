@@ -330,6 +330,17 @@ model PlatformUpiId {
   createdAt DateTime @default(now())
 }
 
+model PlatformSubscriptionPlan {
+  id         String   @id @default(cuid())
+  name       String
+  interval   String   @default("MONTHLY") // "MONTHLY" | "YEARLY"
+  pricePaise Int
+  gstRate    Float    @default(18)
+  active     Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
 model BarAccessGrant {
   id String @id @default(cuid())
   tokenHash String @unique
