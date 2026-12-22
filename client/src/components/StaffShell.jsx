@@ -166,28 +166,28 @@ export default function StaffShell() {
           {billingAlert?.showAlert && !alertDismissed && (
             <div
               role="alert"
-              className={`relative mb-5 flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border px-4 py-3.5 text-white shadow-lg ${
+              className={`relative mb-5 flex flex-col gap-3 overflow-hidden rounded-2xl border px-4 py-3.5 text-white shadow-lg sm:flex-row sm:items-center sm:justify-between ${
                 billingAlert.status === 'OVERDUE'
                   ? 'border-rose-400/50 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 shadow-rose-600/25'
                   : 'border-amber-300/50 bg-gradient-to-r from-amber-500 via-orange-500 to-orange-600 shadow-orange-500/25'
               }`}
             >
               <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-72 rounded-full bg-white/10" aria-hidden="true" />
-              <div className="relative flex min-w-0 flex-1 items-center gap-3.5">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20 backdrop-blur-sm" aria-hidden="true">
+              <div className="relative flex min-w-0 flex-1 items-start gap-3 pr-9 sm:items-center sm:gap-3.5 sm:pr-0">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/20 backdrop-blur-sm sm:h-11 sm:w-11" aria-hidden="true">
                   <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 2.5a1.5 1.5 0 0 1 1.3.75l8.5 14.75A1.5 1.5 0 0 1 20.5 20.25H3.5a1.5 1.5 0 0 1-1.3-2.25l8.5-14.75A1.5 1.5 0 0 1 12 2.5Zm0 6a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0v-4a1 1 0 0 0-1-1Zm0 8.5a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z" />
                   </svg>
                 </span>
                 <span className="hidden h-8 w-px shrink-0 bg-white/25 sm:block" aria-hidden="true" />
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 flex-1 space-y-1 sm:space-y-0.5">
                   {staff.role === 'MANAGER' ? (
                     <>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <strong className="text-base font-extrabold tracking-tight">
                           {billingAlert.status === 'OVERDUE' ? 'Payment Overdue' : 'Payment Due'}
                         </strong>
-                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                        <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-extrabold sm:text-xs ${
                           billingAlert.status === 'OVERDUE'
                             ? 'bg-rose-100 text-rose-900'
                             : 'bg-amber-100 text-amber-950'
@@ -197,32 +197,32 @@ export default function StaffShell() {
                             : `${billingAlert.graceDaysLeft}d left (7-day grace period)`}
                         </span>
                       </div>
-                      <p className="text-xs text-white/95 sm:text-sm">
+                      <p className="text-xs leading-relaxed text-white/95 sm:text-sm">
                         Please pay via Bank Transfer or UPI to keep your bar active.
                       </p>
                     </>
                   ) : (
                     <>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <strong className="text-base font-extrabold tracking-tight">Payment Reminder</strong>
                         {billingAlert.status === 'GRACE_PERIOD' && (
-                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-950">
+                          <span className="whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950 sm:text-xs">
                             {billingAlert.graceDaysLeft}d left in grace period
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-white/95 sm:text-sm">
+                      <p className="text-xs leading-relaxed text-white/95 sm:text-sm">
                         SmartSip subscription payment is due. Please inform your Manager.
                       </p>
                     </>
                   )}
                 </div>
               </div>
-              <div className="relative flex shrink-0 items-center gap-2.5">
+              <div className="flex shrink-0 items-center gap-2.5">
                 {staff.role === 'MANAGER' && (
                   <NavLink
                     to="/admin/payment-info"
-                    className={`inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold shadow-sm transition hover:scale-[1.02] ${
+                    className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold shadow-sm transition hover:scale-[1.02] sm:w-auto ${
                       billingAlert.status === 'OVERDUE' ? 'text-rose-700 hover:bg-rose-50' : 'text-violet-700 hover:bg-violet-50'
                     }`}
                   >
@@ -239,7 +239,7 @@ export default function StaffShell() {
                   type="button"
                   aria-label="Dismiss alert"
                   onClick={() => setAlertDismissed(true)}
-                  className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-xs font-bold text-white transition hover:bg-white/30"
+                  className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/20 text-xs font-bold text-white transition hover:bg-white/30 sm:static"
                 >
                   ✕
                 </button>
