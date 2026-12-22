@@ -239,7 +239,7 @@ export default function PaymentInfo() {
                     {badge.label}
                   </span>
                 )}
-                <h2 className="mt-1.5 font-display text-lg font-extrabold sm:text-xl">
+                <h2 className="mt-1.5 font-display text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
                   {plan.status === 'FREE_TRIAL'
                     ? 'Free Trial Plan'
                     : plan.status === 'GRACE_PERIOD'
