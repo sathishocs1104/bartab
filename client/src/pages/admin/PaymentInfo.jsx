@@ -151,7 +151,7 @@ export default function PaymentInfo() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Payments"
+        title="My Subscription"
         subtitle="Subscription status, payment methods, and transparent payment history."
       />
 
@@ -211,7 +211,11 @@ export default function PaymentInfo() {
                 Grace Period (7 Days)
               </div>
               <div className="mt-1 text-lg font-extrabold text-amber-950 dark:text-amber-100">
-                {plan.graceEndDate ? `Ends ${dateOf(plan.graceEndDate)}` : '7 days after due date'}
+                {plan.graceEndDate
+                  ? `Ends ${dateOf(plan.graceEndDate)}`
+                  : plan.dueDate
+                    ? `7 days after due ${dateOf(plan.dueDate)}`
+                    : '7 days after due date'}
               </div>
             </div>
 

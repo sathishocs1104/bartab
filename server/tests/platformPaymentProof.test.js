@@ -49,6 +49,10 @@ async function onboard(suffix) {
     .expect(201);
   const bar = await platformDb.bar.findUnique({ where: { id: response.body.bar.id } });
   created.push(bar);
+  // Activate 1-month Free Trial on this bar (same as Portal's "Activate Free Trial")
+  await platform('patch', `/bars/${bar.id}`)
+    .send({ paymentEnabled: false, freeUntil: '2027-01-21', planNote: '1 month free trial' })
+    .expect(200);
   const login = await barRequest(bar, 'post', '/staff/login').send({ name: 'Owner', pin: '4826' }).expect(200);
   return { bar, token: login.body.token };
 }
