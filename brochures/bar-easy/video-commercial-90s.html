@@ -948,6 +948,21 @@ window.setTime = function(t) {
 };
 
 if (!window.__HEADLESS_RENDER__) {
+  const fitStage = () => {
+    const s = document.getElementById('stage');
+    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.documentElement.style.width = '100%';
+    document.documentElement.style.height = '100%';
+    document.body.style.width = '100%';
+    document.body.style.height = '100%';
+    document.body.style.display = 'grid';
+    document.body.style.placeItems = 'center';
+    s.style.transform = `scale(${scale})`;
+    s.style.transformOrigin = 'center center';
+  };
+  fitStage();
+  window.addEventListener('resize', fitStage);
+
   let start = null;
   function tick(ts) {
     if (!start) start = ts;

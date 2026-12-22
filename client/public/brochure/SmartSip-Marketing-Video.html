@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SmartSip by O Clock Software — 20s Royal Marketing Video</title>
+<title>SmartSip — Every Bill Matters (90s Commercial)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -10,566 +10,767 @@
 @font-face { font-family: Inter; src: url(assets/inter.woff2); font-weight: 100 900; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --royal-bg: #080C1A;
-  --royal-panel: #10172E;
-  --royal-purple: #5B21B6;
+  --bg: #070A15;
+  --panel: #0F162B;
   --gold-bright: #FDE68A;
   --gold: #E5B84B;
   --gold-deep: #B8860B;
   --ivory: #FFFDF7;
   --slate: #CBD5E1;
+  --danger: #EF4444;
+  --emerald: #10B981;
   --font-main: 'Plus Jakarta Sans', Inter, -apple-system, sans-serif;
   --font-royal: 'Playfair Display', Georgia, serif;
 }
 html, body {
   width: 1920px; height: 1080px; overflow: hidden;
-  background: var(--royal-bg); color: var(--ivory);
+  background: var(--bg); color: var(--ivory);
   font-family: var(--font-main);
   -webkit-font-smoothing: antialiased;
 }
 #stage {
   position: relative; width: 1920px; height: 1080px; overflow: hidden;
-  background: radial-gradient(ellipse 120% 90% at 75% 30%, #1B1538 0%, #0B1024 55%, #060914 100%);
+  background: radial-gradient(ellipse 120% 90% at 75% 28%, #1A1436 0%, #0A0F22 55%, #050812 100%);
 }
-/* Subtle Royal Gold Frame */
 .royal-frame {
-  position: absolute; inset: 16px; z-index: 35; pointer-events: none;
-  border: 1px solid rgba(229,184,75,0.22); border-radius: 20px;
-}
-.royal-glow {
-  position: absolute; width: 820px; height: 820px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(229,184,75,0.16) 0%, rgba(91,33,182,0.12) 45%, transparent 72%);
-  filter: blur(40px); pointer-events: none; z-index: 1;
-  top: -120px; right: -100px;
+  position: absolute; inset: 16px; z-index: 50; pointer-events: none;
+  border: 1px solid rgba(229,184,75,0.22); border-radius: 18px;
 }
 .scene {
   position: absolute; inset: 0; z-index: 10;
-  opacity: 0; pointer-events: none;
-  will-change: transform, opacity;
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+.bg-photo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; will-change: transform, opacity;
+}
+.vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(6,9,20,0.62) 0%, rgba(6,9,20,0.22) 38%, rgba(6,9,20,0.52) 72%, rgba(6,9,20,0.92) 100%);
+}
+.vignette-heavy {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(10,14,28,0.68) 0%, rgba(6,9,20,0.92) 80%);
 }
 
-/* Persistent Top Chrome */
+/* Top Chrome */
 .topbar {
-  position: absolute; top: 38px; left: 76px; right: 76px; z-index: 40;
+  position: absolute; top: 34px; left: 72px; right: 72px; z-index: 45;
   display: flex; justify-content: space-between; align-items: center;
-  padding-bottom: 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid rgba(229,184,75,0.24);
 }
-.brand-lockup { display: flex; align-items: center; gap: 16px; }
-.brand-logo-wrap img { height: 42px; width: auto; display: block; }
+.brand-lockup { display: flex; align-items: center; gap: 14px; }
+.brand-lockup img { height: 36px; width: auto; display: block; }
 .brand-sub {
-  font-size: 12px; font-weight: 800; letter-spacing: 3px;
-  text-transform: uppercase; padding-left: 16px;
-  border-left: 1px solid rgba(229,184,75,0.35);
-  color: var(--gold-bright);
+  font-size: 11px; font-weight: 800; letter-spacing: 2.8px; text-transform: uppercase;
+  padding-left: 14px; border-left: 1px solid rgba(229,184,75,0.35); color: var(--gold-bright);
 }
-.topbar-right { display: flex; align-items: center; gap: 20px; }
+.topbar-right { display: flex; align-items: center; gap: 18px; }
 .scene-pill {
-  padding: 7px 18px; border-radius: 999px;
-  background: rgba(229,184,75,0.12);
-  border: 1px solid rgba(229,184,75,0.45);
-  color: var(--gold-bright);
-  font-size: 11px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase;
+  padding: 6px 16px; border-radius: 999px;
+  background: rgba(10,14,28,0.72); border: 1px solid rgba(229,184,75,0.45);
+  color: var(--gold-bright); font-size: 11px; font-weight: 800;
+  letter-spacing: 1.8px; text-transform: uppercase; backdrop-filter: blur(8px);
 }
-.topbar-corp { height: 32px; width: auto; display: block; filter: brightness(0) invert(1); }
+.topbar-corp { height: 28px; width: auto; filter: brightness(0) invert(1); }
 
-/* Bottom Progress Bar */
+/* Bottom Timeline */
 .timeline {
-  position: absolute; bottom: 34px; left: 76px; right: 76px; z-index: 40;
-  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  position: absolute; bottom: 28px; left: 72px; right: 72px; z-index: 45;
+  display: flex; align-items: center; gap: 20px;
 }
 .timeline-track {
   flex: 1; height: 4px; border-radius: 4px; overflow: hidden;
-  background: rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.16);
 }
 .timeline-fill {
   height: 100%; width: 0%;
   background: linear-gradient(90deg, var(--gold-deep), var(--gold), var(--gold-bright));
-  border-radius: 4px;
 }
 .timeline-label {
-  font-size: 11px; font-weight: 800; letter-spacing: 2.2px;
+  font-size: 11px; font-weight: 800; letter-spacing: 2px;
   text-transform: uppercase; white-space: nowrap; color: var(--gold-bright);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.8);
 }
 
-/* Shared Layout & Royal Typography */
-.act-grid {
-  position: absolute; top: 122px; left: 76px; right: 76px; bottom: 82px;
-  display: grid; grid-template-columns: 43fr 57fr; gap: 48px; align-items: center;
+/* Subtitle / Dialogue Bar */
+.sub-box {
+  position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%);
+  z-index: 44; max-width: 1280px; width: max-content; min-width: 560px;
+  padding: 16px 32px; border-radius: 14px;
+  background: rgba(7,10,21,0.86); border: 1px solid rgba(229,184,75,0.38);
+  box-shadow: 0 18px 45px rgba(0,0,0,0.65);
+  backdrop-filter: blur(12px); text-align: center;
+  opacity: 0; will-change: opacity, transform;
 }
+.sub-speaker {
+  font-size: 11px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 5px;
+}
+.sub-speaker.alert { color: #FCA5A5; }
+.sub-speaker.ok { color: #6EE7B7; }
+.sub-text {
+  font-size: 24px; font-weight: 600; line-height: 1.4; color: var(--ivory);
+}
+
+/* Typography Helpers */
 .kicker {
   display: inline-flex; align-items: center; gap: 10px;
   font-size: 13px; font-weight: 800; letter-spacing: 3px;
-  text-transform: uppercase; margin-bottom: 14px; color: var(--gold);
+  text-transform: uppercase; margin-bottom: 12px; color: var(--gold);
 }
-.kicker::before { content: ""; width: 28px; height: 2px; background: var(--gold); }
+.kicker::before { content: ""; width: 26px; height: 2px; background: var(--gold); }
 .h-hero {
-  font-size: 68px; font-weight: 800; line-height: 1.07; letter-spacing: -2px; color: var(--ivory);
+  font-size: 74px; font-weight: 800; line-height: 1.05; letter-spacing: -2px; color: var(--ivory);
+  text-shadow: 0 10px 30px rgba(0,0,0,0.7);
 }
-.h-hero .gold {
+.h-hero em, .h-title em {
   font-family: var(--font-royal); font-style: italic; font-weight: 700;
-  background: linear-gradient(135deg, #FFF3C4 0%, #E5B84B 50%, #C89216 100%);
+  background: linear-gradient(135deg, #FFF3C4 0%, #E5B84B 52%, #C89216 100%);
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  display: block; margin-top: 6px; font-size: 74px;
 }
 .h-title {
-  font-size: 54px; font-weight: 800; line-height: 1.1; letter-spacing: -1.6px; color: var(--ivory);
+  font-size: 50px; font-weight: 800; line-height: 1.1; letter-spacing: -1.4px; color: var(--ivory);
 }
-.h-title em {
-  font-family: var(--font-royal); font-style: italic; font-weight: 700;
-  color: var(--gold-bright); display: inline-block;
+.lead { font-size: 19px; line-height: 1.5; color: var(--slate); margin-top: 12px; }
+
+/* Scene 1: Problem */
+.s1-title-wrap {
+  position: absolute; left: 88px; bottom: 150px; z-index: 20; max-width: 980px;
 }
-.sub {
-  font-size: 19.5px; line-height: 1.55; margin-top: 14px; color: var(--slate); max-width: 590px;
+.s1-receipt-callout {
+  position: absolute; right: 96px; top: 165px; z-index: 22; width: 390px;
+  padding: 20px 22px; border-radius: 16px;
+  background: rgba(15,22,43,0.92); border: 1.5px solid rgba(239,68,68,0.65);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.75), 0 0 30px rgba(239,68,68,0.22);
+  backdrop-filter: blur(10px);
+}
+.receipt-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase;
+  color: #FCA5A5; padding-bottom: 10px; border-bottom: 1px dashed rgba(255,255,255,0.2);
+}
+.receipt-row {
+  display: flex; justify-content: space-between; padding: 9px 0;
+  font-size: 15px; color: var(--slate); border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.receipt-row.disputed {
+  color: #FEE2E2; font-weight: 700;
+  background: rgba(239,68,68,0.16); margin: 6px -10px; padding: 10px 10px;
+  border-radius: 8px; border: 1px solid rgba(239,68,68,0.45);
 }
 
-/* Royal Device Mockups: Admin Desktop Browser + Mobile Phones (No Tablet) */
-.devices-row { display: flex; align-items: flex-end; justify-content: center; gap: 22px; }
+/* Scene 2: Challenge */
+.s2-wrap {
+  position: absolute; top: 118px; left: 72px; right: 72px; bottom: 160px; z-index: 20;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.dispute-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 28px;
+}
+.dispute-card {
+  padding: 22px 24px; border-radius: 16px;
+  background: rgba(15,22,43,0.88); border: 1px solid rgba(239,68,68,0.38);
+  box-shadow: 0 18px 40px rgba(0,0,0,0.5);
+  backdrop-filter: blur(10px); will-change: transform, opacity;
+}
+.dispute-tag {
+  display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: 1.5px;
+  text-transform: uppercase; padding: 4px 10px; border-radius: 999px;
+  background: rgba(239,68,68,0.18); color: #FCA5A5; border: 1px solid rgba(239,68,68,0.4);
+  margin-bottom: 10px;
+}
+.dispute-card h3 { font-size: 20px; font-weight: 800; color: var(--ivory); margin-bottom: 6px; }
+.dispute-card p { font-size: 14.5px; line-height: 1.45; color: var(--slate); }
+
+/* Scene 3: Smart Solution */
+.act-grid {
+  position: absolute; top: 112px; left: 72px; right: 72px; bottom: 148px; z-index: 20;
+  display: grid; grid-template-columns: 42fr 58fr; gap: 44px; align-items: center;
+}
+.feat-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.feat-pill {
+  padding: 10px 15px; border-radius: 10px; font-size: 13.5px; font-weight: 700;
+  background: rgba(229,184,75,0.10); border: 1px solid rgba(229,184,75,0.32);
+  color: var(--ivory); display: flex; align-items: center; gap: 8px;
+}
+.feat-pill i {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--gold); display: inline-block;
+}
 .desktop {
-  position: relative; background: #0B1020;
-  border-radius: 18px; overflow: hidden;
-  border: 1.5px solid rgba(229,184,75,0.45);
-  box-shadow: 0 30px 70px rgba(0,0,0,0.65), 0 0 30px rgba(229,184,75,0.10);
-  flex: none;
+  position: relative; background: #0B1020; border-radius: 18px; overflow: hidden;
+  border: 1.5px solid rgba(229,184,75,0.48);
+  box-shadow: 0 28px 70px rgba(0,0,0,0.7), 0 0 32px rgba(229,184,75,0.12);
 }
 .desktop-bar {
-  height: 28px; background: #161E35;
-  border-bottom: 1px solid rgba(229,184,75,0.20);
-  display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  height: 30px; background: #161E35; border-bottom: 1px solid rgba(229,184,75,0.2);
+  display: flex; align-items: center; gap: 10px; padding: 0 14px;
 }
-.desktop-dots { display: flex; gap: 5px; }
-.desktop-dots i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.desktop-dots { display: flex; gap: 6px; }
+.desktop-dots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
 .desktop-dots i:nth-child(1) { background: #EF4444; }
 .desktop-dots i:nth-child(2) { background: #F59E0B; }
 .desktop-dots i:nth-child(3) { background: #10B981; }
 .desktop-url {
-  flex: 1; height: 17px; border-radius: 6px; background: rgba(255,255,255,0.08);
-  display: flex; align-items: center; padding: 0 10px;
-  font-size: 9.5px; font-weight: 600; color: #CBD5E1; letter-spacing: 0.2px;
+  flex: 1; height: 18px; border-radius: 6px; background: rgba(255,255,255,0.08);
+  display: flex; align-items: center; padding: 0 10px; font-size: 10.5px; color: #CBD5E1;
 }
-.desktop img { width: 100%; max-height: 520px; object-fit: cover; object-position: top; display: block; }
+.desktop img { width: 100%; max-height: 540px; object-fit: cover; object-position: top; display: block; }
+.resolve-toast {
+  position: absolute; right: 20px; bottom: 20px; z-index: 5;
+  padding: 14px 18px; border-radius: 12px;
+  background: rgba(6,78,59,0.94); border: 1.5px solid #34D399;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+  display: flex; align-items: center; gap: 12px;
+}
+.resolve-toast b { display: block; font-size: 14px; color: #ECFDF5; }
+.resolve-toast span { font-size: 12px; color: #A7F3D0; }
+
+/* Scene 3: 3D Studio Monitor on Bar Counter */
+.s3-desk {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 220px; z-index: 12;
+  background: linear-gradient(180deg, #2A1810 0%, #160C08 45%, #090504 100%);
+  border-top: 2px solid rgba(229,184,75,0.28);
+  box-shadow: inset 0 18px 40px rgba(0,0,0,0.75);
+}
+.monitor-stage {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  perspective: 1400px;
+}
+.monitor-bezel {
+  position: relative; width: 920px; height: 530px;
+  background: #07090F; border-radius: 18px; padding: 10px;
+  border: 2.5px solid rgba(148,163,184,0.45);
+  box-shadow: -28px 34px 70px rgba(0,0,0,0.88), 0 0 40px rgba(139,92,246,0.16);
+  transform: rotateY(-8deg) rotateX(2deg);
+  overflow: hidden;
+}
+.monitor-screen {
+  position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden;
+  background: #090D18;
+}
+.monitor-screen img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: top left; opacity: 0;
+  will-change: opacity, transform;
+}
+.monitor-glare {
+  position: absolute; inset: 0; pointer-events: none; z-index: 4;
+  background: linear-gradient(118deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.0) 42%);
+}
+.monitor-badge {
+  position: absolute; left: 16px; bottom: 16px; z-index: 6;
+  padding: 6px 14px; border-radius: 999px;
+  background: rgba(7,10,21,0.86); border: 1px solid rgba(229,184,75,0.5);
+  color: #FDE68A; font-size: 11.5px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
+}
+.monitor-neck {
+  width: 74px; height: 54px; margin-top: -4px;
+  background: linear-gradient(90deg, #475569, #94A3B8 45%, #334155);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.8);
+}
+.monitor-base {
+  width: 260px; height: 14px; border-radius: 8px;
+  background: linear-gradient(90deg, #334155, #CBD5E1 50%, #1E293B);
+  box-shadow: 0 14px 30px rgba(0,0,0,0.9);
+}
+
+.phone-real {
+  position: relative;
+  background: linear-gradient(145deg, #3b3732 0%, #17161a 48%, #2e2a25 100%);
+  border-radius: 36px; padding: 7px;
+  border: 1.5px solid rgba(229,184,75,0.52);
+  box-shadow: 0 22px 48px rgba(0,0,0,0.72);
+  width: 220px; overflow: hidden;
+}
+.phone-real img {
+  width: 100%; height: 430px; object-fit: cover; object-position: top;
+  display: block; border-radius: 28px;
+}
+.scan-phone-real {
+  position: relative; width: 255px; height: 515px;
+  background: linear-gradient(145deg, #3b3732 0%, #17161a 48%, #2e2a25 100%);
+  border-radius: 40px; padding: 8px;
+  border: 2px solid rgba(253,230,138,0.78);
+  box-shadow: 0 26px 60px rgba(0,0,0,0.75), 0 0 38px rgba(229,184,75,0.22);
+  overflow: hidden;
+}
+.scan-phone-real img {
+  width: 100%; height: 100%; object-fit: cover; object-position: top;
+  display: block; border-radius: 32px;
+}
+.cam-laser-overlay {
+  position: absolute; left: 32px; right: 32px; height: 3px; z-index: 5;
+  background: linear-gradient(90deg, transparent, #34D399, #FDE68A, #34D399, transparent);
+  box-shadow: 0 0 14px #34D399; pointer-events: none;
+}
+
+/* Scene 4A: Waiter to Customer Mobile Flow */
+.s4-flow-wrap {
+  position: absolute; top: 104px; left: 72px; right: 72px; bottom: 138px; z-index: 20;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.s4-head { display: flex; justify-content: space-between; align-items: flex-end; }
+.flow-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 10px;
+}
+.flow-step {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  padding: 14px 14px 16px; border-radius: 20px;
+  background: rgba(15,22,43,0.78); border: 1.5px solid rgba(229,184,75,0.22);
+  transition: border-color 0.2s;
+}
+.flow-step.active {
+  border-color: rgba(253,230,138,0.85);
+  box-shadow: 0 0 36px rgba(229,184,75,0.24);
+  background: rgba(24,32,62,0.92);
+}
+.step-badge {
+  font-size: 11px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase;
+  padding: 5px 12px; border-radius: 999px; margin-bottom: 10px;
+  background: rgba(229,184,75,0.16); color: var(--gold-bright); border: 1px solid rgba(229,184,75,0.4);
+}
 .phone {
   position: relative;
   background: linear-gradient(145deg, #3b3732 0%, #17161a 48%, #2e2a25 100%);
-  border-radius: 44px; padding: 8px;
+  border-radius: 36px; padding: 7px;
   border: 1.5px solid rgba(229,184,75,0.52);
-  box-shadow: 0 30px 65px rgba(0,0,0,0.78), inset 0 0 0 1px rgba(255,255,255,0.14), 0 0 26px rgba(229,184,75,0.12);
-  flex: none;
-}
-.phone::before {
-  content: ""; position: absolute; right: -3px; top: 110px; width: 3px; height: 54px;
-  border-radius: 0 3px 3px 0; background: rgba(229,184,75,0.45);
-}
-.phone::after {
-  content: ""; position: absolute; left: -3px; top: 96px; width: 3px; height: 34px;
-  border-radius: 3px 0 0 3px; background: rgba(229,184,75,0.45);
-  box-shadow: 0 46px 0 rgba(229,184,75,0.45);
+  box-shadow: 0 22px 48px rgba(0,0,0,0.72);
+  width: 220px;
 }
 .phone-bar {
-  position: relative; height: 28px; background: #F8FAFC; border-radius: 35px 35px 0 0;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
-  font-size: 10px; font-weight: 800; color: #0F172A;
+  height: 18px; background: #0B1020; border-radius: 26px 26px 0 0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+  font-size: 8.5px; font-weight: 700; color: #CBD5E1;
 }
-.phone-bar::before {
-  content: ""; position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
-  width: 68px; height: 16px; border-radius: 999px; background: #090A0F;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
-}
-.phone img { width: 100%; max-height: 525px; object-fit: cover; object-position: top; display: block; }
-.phone-home {
-  height: 16px; background: #F8FAFC; border-radius: 0 0 35px 35px;
-  display: grid; place-items: center;
-}
-.phone-home i { width: 78px; height: 4px; border-radius: 4px; background: #0F172A; opacity: 0.75; }
-.device-caption {
-  margin-top: 11px; text-align: center; color: var(--gold-bright);
-  font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+.phone img { width: 100%; height: 390px; object-fit: cover; object-position: top; display: block; border-radius: 0 0 26px 26px; }
+.step-title { font-size: 17px; font-weight: 800; color: var(--ivory); margin-top: 12px; text-align: center; }
+.step-desc { font-size: 12.5px; color: var(--slate); text-align: center; margin-top: 4px; line-height: 1.35; }
+.flow-arrow {
+  font-size: 30px; font-weight: 800; color: var(--gold); flex: none;
+  text-shadow: 0 0 18px rgba(229,184,75,0.45);
 }
 
-/* Royal Glass Cards */
-.cards { display: flex; flex-direction: column; gap: 13px; margin-top: 24px; }
-.card {
-  display: flex; align-items: flex-start; gap: 15px;
-  padding: 15px 18px; border-radius: 16px;
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(229,184,75,0.24);
-  box-shadow: 0 12px 28px rgba(0,0,0,0.25);
+/* Scene 4Scan: Dual QR Handshake */
+.scan-stage {
+  position: absolute; top: 108px; left: 72px; right: 72px; bottom: 138px; z-index: 20;
+  display: flex; flex-direction: column; justify-content: space-between;
 }
-.card-badge {
-  width: 34px; height: 34px; border-radius: 10px; flex: none;
-  display: grid; place-items: center; font-size: 13px; font-weight: 800;
-  background: linear-gradient(135deg, var(--gold-bright), var(--gold));
-  color: #090D1C;
+.scan-pair {
+  display: flex; align-items: center; justify-content: center; gap: 56px; margin-top: 8px;
 }
-.card h4 { font-size: 17px; font-weight: 700; color: var(--ivory); margin-bottom: 2px; }
-.card p { font-size: 14.5px; line-height: 1.45; color: var(--slate); }
+.scan-col {
+  display: flex; flex-direction: column; align-items: center; width: 320px;
+}
+.scan-phone {
+  width: 265px; height: 500px;
+  background: linear-gradient(145deg, #3b3732 0%, #17161a 48%, #2e2a25 100%);
+  border-radius: 40px; padding: 8px;
+  border: 2px solid rgba(253,230,138,0.75);
+  box-shadow: 0 26px 60px rgba(0,0,0,0.75), 0 0 38px rgba(229,184,75,0.22);
+  display: flex; flex-direction: column;
+}
+.scan-screen {
+  flex: 1; background: #0B1020; border-radius: 0 0 30px 30px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between; padding: 14px;
+}
+.cam-view {
+  position: relative; flex: 1; margin: 10px 0; border-radius: 16px;
+  background: radial-gradient(circle at 50% 45%, #1E293B 0%, #090D1A 100%);
+  border: 1px solid rgba(255,255,255,0.12);
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.cam-corners {
+  position: relative; width: 156px; height: 156px;
+  border: 2px dashed rgba(253,230,138,0.55); border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+}
+.cam-laser {
+  position: absolute; left: 8px; right: 8px; height: 3px;
+  background: linear-gradient(90deg, transparent, #34D399, #FDE68A, #34D399, transparent);
+  box-shadow: 0 0 14px #34D399;
+}
+.qr-card-ui {
+  flex: 1; margin: 10px 0; border-radius: 16px; background: #FFFFFF; color: #0F172A;
+  padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+}
+.scan-link-box {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; width: 250px;
+}
+.scan-beam {
+  width: 220px; height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--gold), #34D399, var(--gold));
+  box-shadow: 0 0 20px rgba(52,211,153,0.7);
+}
+.scan-pill-ok {
+  padding: 10px 18px; border-radius: 999px;
+  background: rgba(6,78,59,0.92); border: 1.5px solid #34D399;
+  color: #ECFDF5; font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+  text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+}
 
-/* Hero Scene */
-#s1 .bg-photo {
-  position: absolute; inset: -24px;
-  background: url(assets/v6/bg-cover.jpg) center/cover no-repeat;
-  opacity: 0.25; filter: saturate(0.85) contrast(1.08);
+/* Scene 4B: Verification & Resolution */
+.cards-col { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.info-card {
+  display: flex; gap: 14px; align-items: flex-start; padding: 15px 18px; border-radius: 14px;
+  background: rgba(15,22,43,0.85); border: 1px solid rgba(229,184,75,0.28);
 }
-#s1 .royal-overlay {
-  position: absolute; inset: 0;
-  background: linear-gradient(105deg, rgba(8,12,26,0.95) 0%, rgba(16,23,46,0.82) 52%, rgba(8,12,26,0.68) 100%);
+.info-num {
+  width: 32px; height: 32px; border-radius: 9px; flex: none;
+  background: linear-gradient(135deg, var(--gold-bright), var(--gold-deep));
+  color: #140D02; font-size: 13px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
 }
-#s1 .hero-wrap {
-  position: absolute; top: 122px; left: 76px; right: 76px; bottom: 82px; z-index: 2;
-  display: grid; grid-template-columns: 45fr 55fr; gap: 44px; align-items: center;
-}
-.anim-logo { display: flex; align-items: center; height: 86px; margin-bottom: 20px; }
-.logo-icon-box { position: relative; width: 62px; height: 86px; flex: none; }
-.logo-icon-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.logo-word { height: 86px; width: auto; display: block; flex: none; }
-.hero-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-.hero-pills span {
-  padding: 9px 18px; border-radius: 999px;
-  border: 1px solid rgba(229,184,75,0.45);
-  background: rgba(229,184,75,0.08);
-  font-size: 13.5px; font-weight: 700; color: var(--gold-bright);
-}
+.info-card h4 { font-size: 17px; font-weight: 800; color: var(--ivory); }
+.info-card p { font-size: 13.5px; color: var(--slate); margin-top: 3px; line-height: 1.4; }
 
-/* KPI Strip */
-.kpi-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-top: 22px; }
-.kpi {
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(229,184,75,0.28); border-top: 3px solid var(--gold);
-  border-radius: 14px; padding: 14px;
+/* Scene 5: Transformation */
+.kpi-floating {
+  position: absolute; right: 80px; top: 150px; z-index: 25;
+  display: flex; flex-direction: column; gap: 16px; width: 320px;
 }
-.kpi b { font-size: 28px; font-weight: 800; color: var(--gold-bright); display: block; }
-.kpi span { font-size: 12.5px; font-weight: 700; color: var(--slate); }
+.kpi-card {
+  padding: 18px 22px; border-radius: 16px;
+  background: rgba(10,14,28,0.88); border: 1px solid rgba(229,184,75,0.45);
+  box-shadow: 0 20px 50px rgba(0,0,0,0.6); backdrop-filter: blur(12px);
+}
+.kpi-card b { font-size: 36px; font-weight: 800; color: var(--gold-bright); display: block; }
+.kpi-card span { font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--slate); }
 
-/* Closing Hold */
-#s8 .closing {
-  position: absolute; inset: 0;
+/* Scene 6: Closing */
+.closing {
+  position: absolute; inset: 0; z-index: 25;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 0 120px;
 }
-.closing-logo { display: flex; align-items: center; justify-content: center; height: 112px; margin-bottom: 24px; }
-.closing-logo .logo-icon-box { width: 78px; height: 112px; }
-.closing-logo .logo-word { height: 112px; }
-#s8 h2 { font-size: 68px; font-weight: 800; letter-spacing: -2px; line-height: 1.08; color: var(--ivory); }
-#s8 h2 span { font-family: var(--font-royal); font-style: italic; color: var(--gold-bright); }
-#s8 .closing-sub { font-size: 24px; font-weight: 500; color: var(--slate); margin-top: 14px; }
-.cta-btn {
-  margin-top: 30px; padding: 18px 48px; border-radius: 999px;
-  background: linear-gradient(135deg, #FDE68A 0%, #E5B84B 55%, #C89216 100%);
-  color: #080C1A; font-size: 21px; font-weight: 800; letter-spacing: -0.2px;
-  box-shadow: 0 16px 40px rgba(229,184,75,0.34);
+.closing-logo { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 24px; }
+.logo-icon-box { position: relative; width: 84px; height: 84px; }
+.logo-icon-box img { position: absolute; left: 0; top: 0; width: 84px; height: 84px; object-fit: contain; }
+.logo-word { height: 64px; width: auto; }
+.closing-tag-1 {
+  font-size: 20px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase;
+  color: var(--gold-bright); margin-bottom: 14px;
+}
+.closing h2 {
+  font-size: 62px; font-weight: 800; letter-spacing: -1.6px; line-height: 1.1; color: var(--ivory);
+}
+.closing h2 em {
+  font-family: var(--font-royal); font-style: italic;
+  background: linear-gradient(135deg, #FFF3C4 0%, #E5B84B 55%, #C89216 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.closing-cta {
+  margin-top: 30px; padding: 18px 42px; border-radius: 999px;
+  background: linear-gradient(135deg, #FDE68A, #E5B84B 55%, #B8860B);
+  color: #140D02; font-size: 20px; font-weight: 800;
+  box-shadow: 0 20px 55px rgba(229,184,75,0.42);
 }
 .contact-strip {
-  margin-top: 40px; padding: 20px 38px; border-radius: 20px;
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(229,184,75,0.32);
-  display: flex; align-items: center; gap: 24px;
+  margin-top: 34px; display: flex; align-items: center; gap: 16px;
+  padding: 12px 26px; border-radius: 14px;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(229,184,75,0.28);
 }
-.contact-strip img { height: 40px; width: auto; filter: brightness(0) invert(1); }
-.contact-info { font-size: 18px; font-weight: 700; color: var(--ivory); letter-spacing: 0.3px; }
-.contact-info span { color: var(--gold-bright); }
+.contact-strip img { height: 32px; filter: brightness(0) invert(1); }
+.contact-strip span { font-size: 14px; font-weight: 700; color: var(--slate); }
+.contact-strip b { color: var(--gold-bright); }
 </style>
 </head>
 <body>
 <div id="stage">
   <div class="royal-frame"></div>
-  <div class="royal-glow"></div>
 
-  <!-- Persistent Top Chrome -->
+  <!-- Top Chrome -->
   <div class="topbar" id="topbar">
     <div class="brand-lockup">
-      <div class="brand-logo-wrap">
-        <img src="assets/smartsip-logo-dark.png" alt="SmartSip">
-      </div>
-      <div class="brand-sub">Smart Bar &amp; Dining System</div>
+      <img src="assets/smartsip-logo-dark.png" alt="SmartSip">
+      <div class="brand-sub">Bar &amp; Pub Operations Management Platform</div>
     </div>
     <div class="topbar-right">
-      <div class="scene-pill" id="topPill">Overview</div>
+      <div class="scene-pill" id="topPill">Scene 1 · The Problem</div>
+      <img class="topbar-corp" src="assets/logo.svg" alt="O Clock Software">
     </div>
   </div>
 
-  <!-- SCENE 1: HERO HOOK (0.0s - 2.35s) -->
+  <!-- SCENE 1: THE PROBLEM (0 - 12s) -->
   <section class="scene" id="s1">
-    <div class="bg-photo" id="bgPhoto"></div>
-    <div class="royal-overlay"></div>
-    <div class="hero-wrap">
-      <div id="s1-copy">
-        <div class="anim-logo">
-          <div class="logo-icon-box">
-            <img id="s1-mark" src="assets/smartsip-mark-dark.png" alt="">
-            <img id="s1-dot" src="assets/smartsip-dot.png" alt="">
-          </div>
-          <img class="logo-word" id="s1-word" src="assets/smartsip-word-dark.png" alt="SmartSip">
-        </div>
-        <h1 class="h-hero">
-          Elevate Your Bar.
-          <span class="gold">Royal Speed &amp; Control.</span>
-        </h1>
-        <p class="sub">From staff PIN login to instant UPI settlement — run every table, order, and rupee on one luxury cloud OS.</p>
-        <div class="hero-pills">
-          <span>Staff PIN Login</span>
-          <span>Live Tables</span>
-          <span>QR Verification</span>
-          <span>UPI &amp; Thermal Print</span>
-        </div>
-      </div>
-      <div class="devices-row">
-        <div>
-          <div class="phone" id="s1-tab" style="width:248px">
-            <div class="phone-bar"><span>9:41</span><span>5G</span></div>
-            <img src="assets/live-smartsip/login-mobile.png" alt="SmartSip Waiter Login">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Waiter App · Login</div>
-        </div>
-        <div>
-          <div class="phone" id="s1-ph1" style="width:262px">
-            <div class="phone-bar"><span>9:41</span><span>5G</span></div>
-            <img src="assets/live-smartsip/tables-mobile.png" alt="SmartSip Waiter Tables">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Waiter App · Tables</div>
-        </div>
-        <div>
-          <div class="phone" id="s1-ph2" style="width:248px">
-            <div class="phone-bar"><span>9:41</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/customer.png" alt="SmartSip Customer Browser">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Customer Mobile Browser</div>
-        </div>
-      </div>
+    <img class="bg-photo" id="s1-bg1" src="assets/scenes/scene1_pub_night.jpg" alt="Premium Bar Night">
+    <img class="bg-photo" id="s1-bg2" src="assets/scenes/scene1_bill_dispute.jpg" alt="Billing Dispute" style="opacity:0">
+    <div class="vignette"></div>
+
+    <div class="s1-title-wrap" id="s1-title">
+      <div class="kicker">Every Bill Matters</div>
+      <h1 class="h-hero">Smart Billing <em>Dispute Management</em><br>for Bars &amp; Pubs</h1>
+    </div>
+
+    <div class="s1-receipt-callout" id="s1-receipt" style="opacity:0">
+      <div class="receipt-head"><span>TABLE T4 · BILL #8921</span><span>DISPUTE</span></div>
+      <div class="receipt-row"><span>2× Craft IPA Pint</span><span>₹900</span></div>
+      <div class="receipt-row"><span>1× Truffle Fries</span><span>₹420</span></div>
+      <div class="receipt-row disputed"><span>2× Imported Single Malt ?</span><span>₹2,400</span></div>
+      <div class="receipt-row" style="border:none;font-weight:800;color:#FFF"><span>Total Billed</span><span>₹3,720</span></div>
     </div>
   </section>
 
-  <!-- SCENE 2: STEP 1 — STAFF LOGIN & LIVE TABLES (2.15s - 4.55s) -->
+  <!-- SCENE 2: THE BUSINESS CHALLENGE (12 - 25s) -->
   <section class="scene" id="s2">
-    <div class="act-grid">
-      <div id="s2-copy">
-        <div class="kicker">Step 01 · Staff Login &amp; Floor</div>
-        <h2 class="h-title">Instant PIN login.<br><em>Live floor control.</em></h2>
-        <p class="sub">Staff sign in with a 4-digit PIN in 2 seconds and immediately see free and occupied seats across every table.</p>
-        <div class="cards">
-          <div class="card"><div class="card-badge">01</div><div><h4>Secure Staff &amp; Manager Access</h4><p>Role-based PIN login for Waiters, Cashiers, and Bar Admins.</p></div></div>
-          <div class="card"><div class="card-badge">02</div><div><h4>Real-Time Seat &amp; Table Map</h4><p>Seat guests, merge tables, and track every active round live.</p></div></div>
-        </div>
+    <img class="bg-photo" id="s2-bg" src="assets/scenes/scene1_bill_dispute.jpg" alt="Pub Challenge">
+    <div class="vignette-heavy"></div>
+    <div class="s2-wrap">
+      <div>
+        <div class="kicker" style="color:#FCA5A5">The Business Challenge</div>
+        <h2 class="h-title">Multiple Billing Disputes.<br><em style="-webkit-text-fill-color:#FCA5A5">Lost Revenue &amp; Trust.</em></h2>
       </div>
-      <div class="devices-row">
-        <div>
-          <div class="phone" id="s2-tab" style="width:270px">
-            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
-            <img src="assets/live-smartsip/tables-mobile.png" alt="Waiter Mobile Tables">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Waiter App · Live Tables</div>
-        </div>
-        <div>
-          <div class="phone" id="s2-ph" style="width:270px">
-            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
-            <img src="assets/live-smartsip/seating-mobile.png" alt="Waiter Mobile Seating">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Waiter App · Seat Guests</div>
-        </div>
+      <div class="dispute-grid">
+        <div class="dispute-card" id="d1"><div class="dispute-tag">Quantity Error</div><h3>Incorrect Drink Quantities</h3><p>Customers questioning extra pegs or bottles added to the tab.</p></div>
+        <div class="dispute-card" id="d2"><div class="dispute-tag">Duplicate Entry</div><h3>Duplicate Items on Bills</h3><p>Same round entered twice during peak weekend rush hours.</p></div>
+        <div class="dispute-card" id="d3"><div class="dispute-tag">Promo Mismatch</div><h3>Happy-Hour Discounts Missed</h3><p>Promotional pricing and BOGO offers not applied at checkout.</p></div>
+        <div class="dispute-card" id="d4"><div class="dispute-tag">Table Mix-up</div><h3>Wrong Table Billing</h3><p>Orders punched to adjacent tables causing heated checkout arguments.</p></div>
+        <div class="dispute-card" id="d5"><div class="dispute-tag">Void Dispute</div><h3>Cancelled Order Disputes</h3><p>Cancelled items still appearing on final printed bills.</p></div>
+        <div class="dispute-card" id="d6"><div class="dispute-tag">Manual Chaos</div><h3>Unverified Paper Notes</h3><p>Managers struggling to verify handwritten slips and order history.</p></div>
       </div>
     </div>
   </section>
 
-  <!-- SCENE 3: STEP 2 — WAITER ORDERING (4.35s - 6.85s) -->
+  <!-- SCENE 3: INTRODUCING THE SMART SOLUTION (25 - 40s) -->
   <section class="scene" id="s3">
-    <div class="act-grid">
+    <img class="bg-photo" src="assets/scenes/scene1_pub_night.jpg" alt="Bar Background" style="filter:blur(7px) brightness(0.42)">
+    <div class="vignette-heavy"></div>
+    <div class="s3-desk"></div>
+    <div class="act-grid" style="grid-template-columns:38fr 62fr;gap:32px;bottom:126px">
       <div id="s3-copy">
-        <div class="kicker">Step 02 · Waiter Ordering</div>
-        <h2 class="h-title">Drinks &amp; food.<br><em>Ordered in seconds.</em></h2>
-        <p class="sub">Fast category search for pegs, bottles, draught, and kitchen items — fired straight to the bar and kitchen.</p>
-        <div class="cards">
-          <div class="card"><div class="card-badge">01</div><div><h4>Smart Peg &amp; Bottle Variants</h4><p>30ml, 60ml, 180ml, full bottle, and kitchen modifiers in one tap.</p></div></div>
-          <div class="card"><div class="card-badge">02</div><div><h4>Multi-Round Running Tabs</h4><p>Add rounds effortlessly without re-opening or losing track of bills.</p></div></div>
+        <div class="kicker">Introducing SmartSip</div>
+        <h2 class="h-title">Intelligent Billing<br><em>Dispute Management.</em></h2>
+        <p class="lead">Bringing transparency, accountability, and complete control to every transaction—resolving disputes in seconds.</p>
+        <div class="feat-pills">
+          <div class="feat-pill" id="fp1"><i></i>Real-Time Billing Overview</div>
+          <div class="feat-pill" id="fp2"><i></i>Table-Wise Order Tracking</div>
+          <div class="feat-pill" id="fp3"><i></i>Item-Wise Billing History</div>
+          <div class="feat-pill" id="fp4"><i></i>Order Modification Records</div>
+          <div class="feat-pill" id="fp5"><i></i>Discount &amp; Happy-Hour Verification</div>
+          <div class="feat-pill" id="fp6"><i></i>Dispute Registration &amp; Tracking</div>
+          <div class="feat-pill" id="fp7"><i></i>Manager Approval &amp; Resolution</div>
         </div>
       </div>
-      <div class="devices-row">
-        <div>
-          <div class="phone" id="s3-tab" style="width:270px">
-            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/menu.png" alt="Waiter App Menu">
-            <div class="phone-home"><i></i></div>
+      <div class="monitor-stage" id="s3-dev">
+        <div class="monitor-bezel">
+          <div class="monitor-screen">
+            <img id="s3-scr1" src="assets/scenes/bar-backend3.png" alt="Bar Dashboard">
+            <img id="s3-scr2" src="assets/scenes/bar-backend2.png" alt="Tables and Seats">
+            <img id="s3-scr3" src="assets/scenes/bar-backend1.png" alt="Sales and Live Bills">
+            <img id="s3-scr4" src="assets/scenes/bar-backend4.png" alt="Order Modification Audit">
+            <img id="s3-scr5" src="assets/scenes/bar-backend5.png" alt="UPI GST VAT and Printers">
+            <div class="monitor-glare"></div>
+            <div class="monitor-badge" id="s3-scr-label">01 · Bar Dashboard</div>
           </div>
-          <div class="device-caption">Waiter App · Menu</div>
+          <div class="resolve-toast" id="s3-toast" style="right:24px;bottom:24px">
+            <div style="font-size:24px">✓</div>
+            <div>
+              <b>Dispute #402 Resolved in 3.8 Seconds</b>
+              <span>Table T4 · Order Log Verified · Manager Approved</span>
+            </div>
+          </div>
         </div>
+        <div class="monitor-neck"></div>
+        <div class="monitor-base"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4A: HOW IT WORKS — WAITER TO CUSTOMER MOBILE FLOW (40 - 52s) -->
+  <section class="scene" id="s4a">
+    <div class="s4-flow-wrap">
+      <div class="s4-head">
         <div>
-          <div class="phone" id="s3-ph" style="width:270px">
-            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/order-mobile.png" alt="Waiter App Order">
-            <div class="phone-home"><i></i></div>
+          <div class="kicker">How It Works · End-to-End Mobile App Flow</div>
+          <h2 class="h-title">From Waiter Screen to <em>Customer Confirm Order</em></h2>
+        </div>
+        <div style="text-align:right;color:var(--gold-bright);font-size:15px;font-weight:700">Zero Hidden Items · 100% Live Transparency</div>
+      </div>
+      <div class="flow-row">
+        <div class="flow-step" id="fs1">
+          <div class="step-badge">01 · Waiter Tables</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>Waiter</span><span>5G</span></div>
+            <img src="assets/live-smartsip/tables-mobile.png" alt="Waiter Tables">
           </div>
-          <div class="device-caption">Waiter App · Order Cart</div>
+          <div class="step-title">Select Table</div>
+          <div class="step-desc">Every order is linked directly to the exact table.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" id="fs2">
+          <div class="step-badge">02 · Waiter Order</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>Menu</span><span>5G</span></div>
+            <img src="assets/clean-smartsip/order-mobile.png" alt="Waiter Order Cart">
+          </div>
+          <div class="step-title">Add Drinks &amp; Pegs</div>
+          <div class="step-desc">Exact peg sizes &amp; items logged with timestamps.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" id="fs3">
+          <div class="step-badge">03 · Waiter QR</div>
+          <div class="phone-real">
+            <img src="assets/clean-smartsip/waiter1.jpg" alt="Waiter QR">
+          </div>
+          <div class="step-title">Share Table QR</div>
+          <div class="step-desc">Customer scans QR right at the table—no app install.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" id="fs4">
+          <div class="step-badge">04 · Customer Confirms</div>
+          <div class="phone-real" style="position:relative">
+            <img id="fs4-img1" src="assets/clean-smartsip/Screenshot_2026-12-21-23-04-16-35_40deb401b9ffe8e1df2f1cc5ba480b12.jpg" alt="Customer Review">
+            <img id="fs4-img2" src="assets/clean-smartsip/Screenshot_2026-12-21-23-04-31-60_40deb401b9ffe8e1df2f1cc5ba480b12.jpg" alt="Customer Confirm" style="position:absolute;inset:7px;width:calc(100% - 14px);height:calc(100% - 14px);opacity:0">
+          </div>
+          <div class="step-title">Customer Confirms</div>
+          <div class="step-desc">Nothing is billed until guest verifies &amp; confirms!</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SCENE 4: STEP 3 — QR SCAN & CUSTOMER CONFIRM (6.65s - 9.45s) -->
-  <section class="scene" id="s4">
+  <!-- SCENE 4SCAN: STEP 05 — WAITER AUTO CAMERA SCANNER <-> CUSTOMER SCAN CODE (48.8 - 55.5s) -->
+  <section class="scene" id="s4scan">
+    <div class="scan-stage">
+      <div class="s4-head">
+        <div>
+          <div class="kicker">How It Works · Step 05 · Mutual QR Handshake</div>
+          <h2 class="h-title">Waiter Auto Camera Scanner &amp; <em>Customer Scan Code</em></h2>
+        </div>
+        <div style="text-align:right;color:#6EE7B7;font-size:15px;font-weight:700">Compulsory Two-Way Verification</div>
+      </div>
+
+      <div class="scan-pair">
+        <!-- Left: Waiter Auto Camera Scanner -->
+        <div class="scan-col">
+          <div class="step-badge">Waiter · Auto Camera Scanner</div>
+          <div class="scan-phone-real">
+            <img src="assets/clean-smartsip/waiter_camera.jpg" alt="Waiter Camera Scanner">
+            <div class="cam-laser-overlay" id="s4-laser"></div>
+          </div>
+        </div>
+
+        <!-- Center Handshake -->
+        <div class="scan-link-box">
+          <div style="font-size:34px;font-weight:800;color:#FDE68A">⇄</div>
+          <div class="scan-beam"></div>
+          <div class="scan-pill-ok" id="s4-verified-pill">Scanning Both Sides...</div>
+          <div style="font-size:14px;color:var(--slate);text-align:center;line-height:1.45">
+            After Customer confirms, Waiter’s camera scanner opens &amp; Customer’s scan code appears—both scan to lock the round.
+          </div>
+        </div>
+
+        <!-- Right: Customer Scan Code -->
+        <div class="scan-col">
+          <div class="step-badge" id="s4-cust-badge">Customer · Order Scan Code</div>
+          <div class="scan-phone-real">
+            <img id="s4-cust-qr" src="assets/clean-smartsip/Screenshot_2026-12-21-23-04-41-38_40deb401b9ffe8e1df2f1cc5ba480b12.jpg" alt="Customer Scan Code">
+            <img id="s4-cust-ok" src="assets/clean-smartsip/Screenshot_2026-12-21-23-07-37-94_40deb401b9ffe8e1df2f1cc5ba480b12.jpg" alt="Order Verified" style="position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);opacity:0">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4B: BILL VERIFICATION & SMART RESOLUTION (55.2 - 60.5s) -->
+  <section class="scene" id="s4b">
     <div class="act-grid">
-      <div id="s4-copy">
-        <div class="kicker">Step 03 · Guest QR Verification</div>
-        <h2 class="h-title">Scan &amp; confirm.<br><em>Zero bill disputes.</em></h2>
-        <p class="sub">Guests scan the waiter’s QR with their phone browser — no app install needed — and approve every round live.</p>
-        <div class="cards">
-          <div class="card"><div class="card-badge">01</div><div><h4>Transparent Live Tab</h4><p>Customers see every drink, price, and tax update in real time.</p></div></div>
-          <div class="card"><div class="card-badge">02</div><div><h4>Group &amp; Friends Split</h4><p>Invite friends at the table to view or join the same tab instantly.</p></div></div>
+      <div>
+        <div class="kicker">How It Works · Verification &amp; Resolution</div>
+        <h2 class="h-title">Instant Audit.<br><em>Authorized Resolution.</em></h2>
+        <div class="cards-col">
+          <div class="info-card"><div class="info-num">01</div><div><h4>Bill Verification &amp; Happy-Hour Check</h4><p>Compare confirmed order items and automated Happy-Hour discounts against the final bill.</p></div></div>
+          <div class="info-card"><div class="info-num">02</div><div><h4>Dispute Management</h4><p>Register and categorize billing complaints instantly with full item-level audit trails.</p></div></div>
+          <div class="info-card"><div class="info-num">03</div><div><h4>Smart Resolution &amp; Dashboard</h4><p>Managers review history, authorize adjustments, and monitor staff billing accuracy.</p></div></div>
         </div>
       </div>
-      <div class="devices-row">
-        <div>
-          <div class="phone" id="s4-tab" style="width:270px">
-            <div class="phone-bar"><span>9:41</span><span>Waiter App</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/first-qr.png" alt="Waiter App QR">
-            <div class="phone-home"><i></i></div>
+      <div style="display:flex;gap:28px;align-items:center;justify-content:center">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+          <div class="step-badge">Customer · Live Verified Bill</div>
+          <div class="phone-real" style="width:250px">
+            <img src="assets/clean-smartsip/Screenshot_2026-12-21-23-07-47-72_40deb401b9ffe8e1df2f1cc5ba480b12.jpg" style="height:495px" alt="Customer Live Bill">
           </div>
-          <div class="device-caption">Waiter App · Show QR</div>
         </div>
-        <div>
-          <div class="phone" id="s4-ph" style="width:270px">
-            <div class="phone-bar"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/customer.png" alt="Customer Mobile Browser">
-            <div class="phone-home"><i></i></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+          <div class="step-badge">Waiter · Collect Payment</div>
+          <div class="phone-real" style="width:250px">
+            <img src="assets/clean-smartsip/waiter2.jpg" style="height:495px" alt="Waiter Collect Payment">
           </div>
-          <div class="device-caption">Customer Mobile Browser</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SCENE 5: STEP 4 — SMART OFFERS & HAPPY HOURS (9.25s - 11.85s) -->
+  <!-- SCENE 4C: CUSTOMER SMILE & RESOLUTION (59.5 - 65s) -->
+  <section class="scene" id="s4c">
+    <img class="bg-photo" id="s4c-bg" src="assets/scenes/scene4_resolved_smile.jpg" alt="Happy Customer">
+    <div class="vignette"></div>
+    <div class="kpi-floating" style="top:130px;right:72px">
+      <div class="kpi-card" style="border-color:rgba(16,185,129,0.65)">
+        <b style="color:#6EE7B7;font-size:26px">✓ Dispute Resolved</b>
+        <span>Manager Verified · Bill Updated Live</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 5: BUSINESS TRANSFORMATION (65 - 80s) -->
   <section class="scene" id="s5">
-    <div class="act-grid">
-      <div id="s5-copy">
-        <div class="kicker">Step 04 · Smart Offers</div>
-        <h2 class="h-title">Happy hours &amp; BOGO.<br><em>Auto-applied.</em></h2>
-        <p class="sub">Boost average ticket size with scheduled Happy Hours, Buy 1 Get 1 deals, and category discounts.</p>
-        <div class="cards">
-          <div class="card"><div class="card-badge">01</div><div><h4>Zero Manual Calculation</h4><p>Offers apply automatically on bills and thermal receipts.</p></div></div>
-          <div class="card"><div class="card-badge">02</div><div><h4>Time-Window Scheduling</h4><p>Launch weekday or weekend promos in one click.</p></div></div>
-        </div>
-      </div>
-      <div class="devices-row">
-        <div>
-          <div class="desktop" id="s5-tab" style="width:470px">
-            <div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin/offers</div></div>
-            <img src="assets/clean-smartsip/offers.png" alt="Admin Desktop Offers">
-          </div>
-          <div class="device-caption">Admin Desktop Browser</div>
-        </div>
-        <div>
-          <div class="phone" id="s5-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/offers-mobile.png" alt="Customer Mobile Offers">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Customer Mobile Browser</div>
-        </div>
-      </div>
+    <img class="bg-photo" id="s5-bg" src="assets/scenes/scene5_happy_pub.jpg" alt="Happy Pub Transformation">
+    <div class="vignette"></div>
+    <div style="position:absolute;left:72px;top:125px;z-index:25;max-width:740px" id="s5-copy">
+      <div class="kicker">Business Transformation</div>
+      <h2 class="h-hero" style="font-size:60px">Faster Checkout.<br><em>Confident Hospitality.</em></h2>
+    </div>
+    <div class="kpi-floating" id="s5-kpis">
+      <div class="kpi-card"><b>0%</b><span>Billing Disputes</span></div>
+      <div class="kpi-card"><b>3× Faster</b><span>Table Checkout</span></div>
+      <div class="kpi-card"><b>100%</b><span>Operational Transparency</span></div>
+    </div>
+    <div class="desktop" id="s5-dash" style="position:absolute;left:72px;bottom:145px;width:540px;z-index:25;opacity:0">
+      <div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">unwind.bareasy.oclocksoftware.info/admin</div></div>
+      <img src="assets/scenes/bar-backend3.png" style="max-height:310px;object-fit:cover;object-position:top left" alt="Live Dashboard">
     </div>
   </section>
 
-  <!-- SCENE 6: STEP 5 — BILLING, UPI & THERMAL PRINT (11.65s - 14.45s) -->
+  <!-- SCENE 6: COMMERCIAL CLOSING (80 - 90s) -->
   <section class="scene" id="s6">
-    <div class="act-grid">
-      <div id="s6-copy">
-        <div class="kicker">Step 05 · Billing &amp; Settlement</div>
-        <h2 class="h-title">One-tap bill.<br><em>UPI, Card &amp; Print.</em></h2>
-        <p class="sub">Generate GST/VAT-ready 80mm thermal receipts, accept instant UPI QR payments, and close tables in seconds.</p>
-        <div class="cards">
-          <div class="card"><div class="card-badge">01</div><div><h4>Direct WiFi &amp; OS Thermal Print</h4><p>Print crisp 80mm / 58mm receipts from web or mobile app.</p></div></div>
-          <div class="card"><div class="card-badge">02</div><div><h4>Instant UPI QR Checkout</h4><p>Customers pay right at the table — zero cashier bottlenecks.</p></div></div>
-        </div>
-      </div>
-      <div class="devices-row">
-        <div>
-          <div class="phone" id="s6-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>smartsip.bar</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/payment-mobile.png" alt="Customer Mobile UPI">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Customer Mobile Browser</div>
-        </div>
-        <div>
-          <div class="desktop" id="s6-tab" style="width:470px">
-            <div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin/sessions</div></div>
-            <img src="assets/clean-smartsip/bill.png" alt="Admin Desktop Bill & Print">
-          </div>
-          <div class="device-caption">Admin Desktop Browser</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SCENE 7: STEP 6 — OWNER DASHBOARD & AUDIT (14.25s - 17.15s) -->
-  <section class="scene" id="s7">
-    <div class="act-grid">
-      <div id="s7-copy">
-        <div class="kicker">Step 06 · Analytics &amp; Audit</div>
-        <h2 class="h-title">Total control.<br><em>Every rupee tracked.</em></h2>
-        <p class="sub">Monitor live revenue, waiter performance, voids, and full date-stamped audit logs from anywhere.</p>
-        <div class="kpi-strip">
-          <div class="kpi"><b>3×</b><span>Faster Checkout</span></div>
-          <div class="kpi"><b>0%</b><span>Bill Disputes</span></div>
-          <div class="kpi"><b>100%</b><span>Live Audit</span></div>
-        </div>
-        <div class="cards">
-          <div class="card"><div class="card-badge">★</div><div><h4>Excel Reports &amp; Multi-Bar Cloud</h4><p>Export tax-ready reports and manage multiple outlets effortlessly.</p></div></div>
-        </div>
-      </div>
-      <div class="devices-row">
-        <div>
-          <div class="desktop" id="s7-tab" style="width:470px">
-            <div class="desktop-bar"><div class="desktop-dots"><i></i><i></i><i></i></div><div class="desktop-url">smartsip.bareasy.oclocksoftware.info/admin</div></div>
-            <img src="assets/clean-smartsip/dashboard.png" alt="Admin Desktop Dashboard">
-          </div>
-          <div class="device-caption">Admin Desktop Browser</div>
-        </div>
-        <div>
-          <div class="phone" id="s7-ph" style="width:255px">
-            <div class="phone-bar"><span>9:41</span><span>Admin</span><span>5G</span></div>
-            <img src="assets/clean-smartsip/dashboard-mobile.png" alt="Mobile Analytics">
-            <div class="phone-home"><i></i></div>
-          </div>
-          <div class="device-caption">Owner Mobile Browser</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- SCENE 8: CLOSING HOLD (16.95s - 20.0s) — Name & Company Logo Locked -->
-  <section class="scene" id="s8">
-    <div class="closing" id="s8-wrap">
+    <img class="bg-photo" id="s6-bg" src="assets/scenes/scene6_pub_exterior.jpg" alt="Pub Exterior Night">
+    <div class="vignette-heavy" id="s6-vig"></div>
+    <div class="closing" id="s6-wrap">
       <div class="closing-logo">
         <div class="logo-icon-box">
-          <img id="s8-mark" src="assets/smartsip-mark-dark.png" alt="">
-          <img id="s8-dot" src="assets/smartsip-dot.png" alt="">
+          <img src="assets/smartsip-mark-dark.png" alt="">
+          <img id="s6-dot" src="assets/smartsip-dot.png" alt="">
         </div>
-        <img class="logo-word" id="s8-word" src="assets/smartsip-word-dark.png" alt="SmartSip">
+        <img class="logo-word" src="assets/smartsip-word-dark.png" alt="SmartSip">
       </div>
-      <h2>Smarter Service. <span>Royal Profits.</span></h2>
-      <p class="closing-sub">Upgrade Your Bar &amp; Restaurant Today — Go Live in 24 Hours.</p>
-      <div class="cta-btn">Book Your Free Demo · oclocksoftware.info</div>
+      <div class="closing-tag-1">EVERY BILL MATTERS. EVERY CUSTOMER COUNTS.</div>
+      <h2>Smart Billing. <em>Transparent Transactions.</em><br>Better Hospitality.</h2>
+      <div class="closing-cta">Transform Your Bar or Pub Today · Book a Demo</div>
       <div class="contact-strip">
         <img src="assets/logo.svg" alt="O Clock Software">
-        <div class="contact-info">Powered by <span>O Clock Software</span> · Cloud Bar &amp; Dining OS</div>
+        <span>Powered by <b>O Clock Software</b> · oclocksoftware.info</span>
       </div>
     </div>
   </section>
+
+  <!-- Dialogue & Voiceover Subtitles -->
+  <div class="sub-box" id="subBox">
+    <div class="sub-speaker" id="subSpeaker">VOICEOVER</div>
+    <div class="sub-text" id="subText"></div>
+  </div>
 
   <!-- Bottom Timeline -->
   <div class="timeline">
-    <div class="timeline-label" id="chapterLabel">00 · OVERVIEW</div>
+    <div class="timeline-label" id="chapterLabel">SCENE 01 · THE PROBLEM</div>
     <div class="timeline-track"><div class="timeline-fill" id="timelineFill"></div></div>
-    <div class="timeline-label" id="timeCode">00.0s / 20.0s</div>
+    <div class="timeline-label" id="timeCode">00.0s / 90.0s</div>
   </div>
 </div>
 
 <script>
-const DURATION = 20.0;
+const DURATION = 90.0;
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeOutExpo = t => t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
@@ -577,7 +778,7 @@ const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
 const easeInOutCubic = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
 const seg = (t, a, b) => clamp01((t - a) / (b - a));
 
-function sceneAlpha(t, start, end, fadeIn = 0.24, fadeOut = 0.24) {
+function sceneAlpha(t, start, end, fadeIn = 0.45, fadeOut = 0.45) {
   if (t < start || t > end) return 0;
   const i = fadeIn > 0 ? easeOutCubic(seg(t, start, start + fadeIn)) : 1;
   const o = fadeOut > 0 ? 1 - easeInOutCubic(seg(t, end - fadeOut, end)) : 1;
@@ -586,69 +787,163 @@ function sceneAlpha(t, start, end, fadeIn = 0.24, fadeOut = 0.24) {
 
 const el = id => document.getElementById(id);
 
+const SUBTITLES = [
+  { a: 5.5, b: 8.6, spk: 'CUSTOMER', cls: 'alert', txt: '“Excuse me! We didn’t order this!”' },
+  { a: 8.7, b: 11.9, spk: 'WAITER', cls: '', txt: '“Sir, these items are showing in your bill.”' },
+  { a: 12.6, b: 24.6, spk: 'VOICEOVER', cls: 'alert', txt: '“Every night, bars and pubs handle hundreds of orders. But billing mistakes, misunderstandings and unresolved disputes can cost more than just money. They can cost customer trust.”' },
+  { a: 25.8, b: 39.5, spk: 'VOICEOVER', cls: '', txt: '“Introducing intelligent billing dispute management – bringing transparency, accountability and complete control to every transaction.”' },
+  { a: 59.8, b: 64.8, spk: 'CUSTOMER (RESOLVED)', cls: 'ok', txt: '“That’s much better. Thank you!”' },
+  { a: 66.0, b: 79.5, spk: 'VOICEOVER', cls: 'ok', txt: '“Reduce billing confusion. Improve operational transparency. Empower your staff. Build customer confidence.”' },
+  { a: 84.0, b: 89.6, spk: 'CALL TO ACTION', cls: '', txt: '“Transform the way your Bar or Pub manages billing disputes. Get in touch today.”' },
+];
+
 window.setTime = function(t) {
   t = Math.max(0, Math.min(DURATION, t));
   el('timelineFill').style.width = ((t / DURATION) * 100).toFixed(2) + '%';
-  el('timeCode').textContent = t.toFixed(1).padStart(4, '0') + 's / 20.0s';
+  el('timeCode').textContent = t.toFixed(1).padStart(4, '0') + 's / 90.0s';
 
-  let chap = '00 · OVERVIEW';
-  let pillText = 'Overview';
-  if (t >= 2.25 && t < 4.45) { chap = '01 · STAFF LOGIN & TABLES'; pillText = 'Step 1 · Login & Floor'; }
-  else if (t >= 4.45 && t < 6.75) { chap = '02 · WAITER ORDERING'; pillText = 'Step 2 · Ordering'; }
-  else if (t >= 6.75 && t < 9.35) { chap = '03 · GUEST QR CONFIRM'; pillText = 'Step 3 · QR Tab'; }
-  else if (t >= 9.35 && t < 11.75) { chap = '04 · SMART OFFERS'; pillText = 'Step 4 · Offers'; }
-  else if (t >= 11.75 && t < 14.35) { chap = '05 · BILLING & UPI'; pillText = 'Step 5 · Billing'; }
-  else if (t >= 14.35 && t < 17.0) { chap = '06 · LIVE ANALYTICS'; pillText = 'Step 6 · Analytics'; }
-  else if (t >= 17.0) { chap = '07 · GET SMARTSIP'; pillText = 'O Clock Software'; }
+  let chap = 'SCENE 01 · THE PROBLEM';
+  let pill = 'Scene 1 · The Problem';
+  if (t >= 12 && t < 25) { chap = 'SCENE 02 · THE BUSINESS CHALLENGE'; pill = 'Scene 2 · Business Challenge'; }
+  else if (t >= 25 && t < 40) { chap = 'SCENE 03 · THE SMART SOLUTION'; pill = 'Scene 3 · Smart Solution'; }
+  else if (t >= 40 && t < 65) { chap = 'SCENE 04 · HOW IT WORKS'; pill = 'Scene 4 · How It Works'; }
+  else if (t >= 65 && t < 80) { chap = 'SCENE 05 · BUSINESS TRANSFORMATION'; pill = 'Scene 5 · Transformation'; }
+  else if (t >= 80) { chap = 'SCENE 06 · EVERY BILL MATTERS'; pill = 'O Clock Software'; }
   el('chapterLabel').textContent = chap;
-  el('topPill').textContent = pillText;
-  el('topbar').style.opacity = t >= 16.95 ? Math.max(0, 1 - seg(t, 16.95, 17.3)) : 1;
+  el('topPill').textContent = pill;
+  el('topbar').style.opacity = t >= 83.2 ? Math.max(0, 1 - seg(t, 83.2, 84.0)) : 1;
 
-  const a1 = sceneAlpha(t, 0.0, 2.35, 0.0, 0.22);
-  el('s1').style.opacity = a1;
-  if (a1 > 0) {
-    const p = easeOutExpo(seg(t, 0.0, 0.85));
-    const pDot = easeOutExpo(seg(t, 0.1, 0.8));
-    const pWord = easeOutExpo(seg(t, 0.15, 0.9));
-    el('bgPhoto').style.transform = `scale(${lerp(1.01, 1.06, seg(t, 0, 2.35))})`;
-    el('s1-mark').style.transform = `scale(${lerp(0.82, 1.0, p)})`;
-    el('s1-dot').style.transform = `translateY(${lerp(-18, Math.sin(t * 3.5) * 3, pDot)}px) scale(${lerp(0.5, 1.0, pDot)})`;
-    el('s1-word').style.transform = `translateX(${lerp(-14, 0, pWord)}px)`;
-    el('s1-word').style.opacity = pWord;
-    el('s1-copy').style.transform = `translateY(${lerp(24, 0, p)}px)`;
-    el('s1-tab').style.transform = `translateY(${lerp(40, 0, p)}px) scale(${lerp(0.98, 1.02, seg(t, 0.4, 2.35))})`;
-    el('s1-ph1').style.transform = `translateY(${lerp(54, 0, easeOutExpo(seg(t, 0.1, 1.0)))}px)`;
-    el('s1-ph2').style.transform = `translateY(${lerp(68, 0, easeOutExpo(seg(t, 0.2, 1.1)))}px)`;
+  // Subtitles
+  const activeSub = SUBTITLES.find(s => t >= s.a && t <= s.b);
+  if (activeSub) {
+    const sa = sceneAlpha(t, activeSub.a, activeSub.b, 0.25, 0.25);
+    el('subBox').style.opacity = sa;
+    el('subBox').style.transform = `translate(-50%, ${lerp(10, 0, sa)}px)`;
+    el('subSpeaker').textContent = activeSub.spk;
+    el('subSpeaker').className = 'sub-speaker ' + activeSub.cls;
+    el('subText').textContent = activeSub.txt;
+  } else {
+    el('subBox').style.opacity = 0;
   }
 
-  const scenes = [
-    ['s2', 2.15, 4.55],
-    ['s3', 4.35, 6.85],
-    ['s4', 6.65, 9.45],
-    ['s5', 9.25, 11.85],
-    ['s6', 11.65, 14.45],
-    ['s7', 14.25, 17.15],
-  ];
-  for (const [id, st, en] of scenes) {
-    const a = sceneAlpha(t, st, en, 0.22, 0.22);
-    el(id).style.opacity = a;
-    if (a > 0) {
-      const p = easeOutExpo(seg(t, st, st + 0.8));
-      const zoom = lerp(1.0, 1.03, seg(t, st + 0.25, en));
-      el(`${id}-copy`).style.transform = `translateX(${lerp(-28, 0, p)}px)`;
-      el(`${id}-tab`).style.transform = `translateY(${lerp(36, 0, p)}px) scale(${zoom})`;
-      el(`${id}-ph`).style.transform = `translateY(${lerp(50, 0, easeOutExpo(seg(t, st + 0.15, st + 0.95)))}px)`;
+  // Scene 1 (0 - 12.2s)
+  const a1 = sceneAlpha(t, 0, 12.3, 0.0, 0.5);
+  el('s1').style.opacity = a1;
+  if (a1 > 0) {
+    el('s1-bg1').style.transform = `scale(${lerp(1.0, 1.07, seg(t, 0, 6.0))})`;
+    const cut = seg(t, 4.8, 5.5);
+    el('s1-bg2').style.opacity = cut;
+    el('s1-bg2').style.transform = `scale(${lerp(1.02, 1.1, seg(t, 5.0, 12.0))})`;
+    el('s1-title').style.opacity = 1 - seg(t, 4.5, 5.2);
+    el('s1-receipt').style.opacity = seg(t, 5.6, 6.2);
+    el('s1-receipt').style.transform = `translateY(${lerp(20, 0, easeOutExpo(seg(t, 5.6, 6.4)))}px)`;
+  }
+
+  // Scene 2 (11.8 - 25.3s)
+  const a2 = sceneAlpha(t, 11.8, 25.3, 0.5, 0.5);
+  el('s2').style.opacity = a2;
+  if (a2 > 0) {
+    el('s2-bg').style.transform = `scale(${lerp(1.06, 1.0, seg(t, 12, 25))})`;
+    for (let i = 1; i <= 6; i++) {
+      const st = 12.2 + (i - 1) * 1.1;
+      const p = easeOutExpo(seg(t, st, st + 0.7));
+      el('d' + i).style.opacity = p;
+      el('d' + i).style.transform = `translateY(${lerp(26, 0, p)}px)`;
     }
   }
 
-  const a8 = sceneAlpha(t, 16.95, 20.05, 0.3, 0.0);
-  el('s8').style.opacity = a8;
-  if (a8 > 0) {
-    const p = easeOutExpo(seg(t, 16.95, 17.75));
-    const pDot = easeOutExpo(seg(t, 17.05, 17.65));
-    el('s8-wrap').style.transform = `scale(${lerp(0.95, 1.0, p)})`;
-    el('s8-mark').style.transform = `scale(${lerp(0.86, 1.0, p)})`;
-    el('s8-dot').style.transform = `translateY(${lerp(-14, 0, pDot)}px)`;
+  // Scene 3 (24.8 - 40.3s)
+  const a3 = sceneAlpha(t, 24.8, 40.3, 0.5, 0.5);
+  el('s3').style.opacity = a3;
+  if (a3 > 0) {
+    const p = easeOutExpo(seg(t, 25.0, 26.2));
+    el('s3-copy').style.transform = `translateX(${lerp(-32, 0, p)}px)`;
+    el('s3-dev').style.transform = `translateY(${lerp(36, 0, p)}px) scale(${lerp(0.98, 1.02, seg(t, 26, 40))})`;
+    const scrLabels = [
+      '01 · Bar Dashboard — Live Collections',
+      '02 · Tables & Seats — Waiter Locked',
+      '03 · Live Sales & Dispute Alerts',
+      '04 · Item & Modification Audit Log',
+      '05 · UPI, GST/VAT & Thermal POS',
+    ];
+    const scrIdx = t < 28.0 ? 0 : t < 31.0 ? 1 : t < 34.0 ? 2 : t < 37.0 ? 3 : 4;
+    el('s3-scr-label').textContent = scrLabels[scrIdx];
+    for (let s = 1; s <= 5; s++) {
+      const sStart = 24.8 + (s - 1) * 3.0;
+      const sEnd = sStart + 3.4;
+      const op = s === 1 ? (t < 28.4 ? 1 - seg(t, 27.9, 28.4) : 0)
+               : s === 5 ? seg(t, 36.7, 37.2)
+               : sceneAlpha(t, sStart - 0.3, sEnd, 0.4, 0.4);
+      el('s3-scr' + s).style.opacity = op;
+    }
+    for (let i = 1; i <= 7; i++) {
+      const fp = seg(t, 26.0 + (i - 1) * 0.9, 26.6 + (i - 1) * 0.9);
+      el('fp' + i).style.opacity = lerp(0.35, 1.0, fp);
+      el('fp' + i).style.borderColor = fp > 0.8 ? 'rgba(253,230,138,0.85)' : 'rgba(229,184,75,0.28)';
+    }
+    const tp = easeOutExpo(seg(t, 33.5, 34.4));
+    el('s3-toast').style.opacity = tp;
+    el('s3-toast').style.transform = `translateY(${lerp(20, 0, tp)}px)`;
+  }
+
+  // Scene 4A: Mobile Flow (39.8 - 49.1s)
+  const a4a = sceneAlpha(t, 39.8, 49.1, 0.45, 0.4);
+  el('s4a').style.opacity = a4a;
+  if (a4a > 0) {
+    const stepIdx = t < 42.2 ? 1 : t < 44.4 ? 2 : t < 46.6 ? 3 : 4;
+    for (let i = 1; i <= 4; i++) {
+      const node = el('fs' + i);
+      const enter = easeOutExpo(seg(t, 40.0 + (i - 1) * 0.4, 40.7 + (i - 1) * 0.4));
+      node.style.opacity = enter;
+      node.style.transform = `translateY(${lerp(28, 0, enter)}px) scale(${i === stepIdx ? 1.03 : 0.98})`;
+      node.className = 'flow-step' + (i === stepIdx ? ' active' : '');
+    }
+    el('fs4-img2').style.opacity = seg(t, 47.2, 47.7);
+  }
+
+  // Scene 4Scan: Dual Scan Handshake (48.7 - 55.6s)
+  const a4scan = sceneAlpha(t, 48.7, 55.6, 0.4, 0.4);
+  el('s4scan').style.opacity = a4scan;
+  if (a4scan > 0) {
+    const laserY = 260 + Math.sin((t - 48.7) * 5.0) * 58;
+    el('s4-laser').style.top = laserY.toFixed(1) + 'px';
+    const done = t >= 52.3;
+    el('s4-verified-pill').textContent = done ? '✓ Both Scanned · Order Locked' : 'Scanning Both Sides...';
+    el('s4-cust-ok').style.opacity = seg(t, 52.3, 52.8);
+    el('s4-cust-badge').textContent = done ? 'Customer · Order Verified ✓' : 'Customer · Order Scan Code';
+  }
+
+  // Scene 4B (55.2 - 60.5s)
+  const a4b = sceneAlpha(t, 55.2, 60.5, 0.4, 0.4);
+  el('s4b').style.opacity = a4b;
+
+  // Scene 4C (60.1 - 65.3s)
+  const a4c = sceneAlpha(t, 60.1, 65.3, 0.4, 0.45);
+  el('s4c').style.opacity = a4c;
+  if (a4c > 0) {
+    el('s4c-bg').style.transform = `scale(${lerp(1.0, 1.06, seg(t, 59.5, 65.0))})`;
+  }
+
+  // Scene 5 (64.9 - 80.3s)
+  const a5 = sceneAlpha(t, 64.9, 80.3, 0.45, 0.5);
+  el('s5').style.opacity = a5;
+  if (a5 > 0) {
+    el('s5-bg').style.transform = `scale(${lerp(1.0, 1.08, seg(t, 65.0, 80.0))})`;
+    const dp = easeOutExpo(seg(t, 72.5, 73.5));
+    el('s5-dash').style.opacity = dp;
+    el('s5-dash').style.transform = `translateY(${lerp(30, 0, dp)}px)`;
+  }
+
+  // Scene 6 (79.9 - 90.0s)
+  const a6 = sceneAlpha(t, 79.9, 90.1, 0.5, 0.0);
+  el('s6').style.opacity = a6;
+  if (a6 > 0) {
+    el('s6-bg').style.transform = `scale(${lerp(1.0, 1.08, seg(t, 80, 90))})`;
+    el('s6-bg').style.opacity = 1 - seg(t, 83.2, 85.2) * 0.88;
+    const wp = easeOutExpo(seg(t, 83.4, 84.5));
+    el('s6-wrap').style.opacity = wp;
+    el('s6-wrap').style.transform = `scale(${lerp(0.95, 1.0, wp)})`;
+    el('s6-dot').style.transform = `translateY(${Math.sin(t * 3.5) * 3}px)`;
   }
 };
 
