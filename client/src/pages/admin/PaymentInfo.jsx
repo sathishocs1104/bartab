@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { staffApi } from '../../lib/api.js';
 import { dateOf, rupees } from '../../lib/format.js';
-import { PageHeader } from '../../components/ui.jsx';
+import { PageHeader, Sheet } from '../../components/ui.jsx';
 
 const METHOD_META = {
   GPAY: { label: 'GPay / UPI', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
@@ -54,6 +54,7 @@ export default function PaymentInfo() {
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState('');
   const [submitOk, setSubmitOk] = useState('');
+  const [proofOpen, setProofOpen] = useState(false);
 
   const loadBilling = () =>
     staffApi
@@ -112,6 +113,7 @@ export default function PaymentInfo() {
       setReference('');
       setNote('');
       setProofImage('');
+      setProofOpen(false);
       setSubmitOk('Payment details submitted! SmartSip Support will verify your UTR and update your billing status shortly.');
       await loadBilling();
     } catch (ex) {
@@ -153,7 +155,27 @@ export default function PaymentInfo() {
       <PageHeader
         title="My Subscription"
         subtitle="Subscription status, payment methods, and transparent payment history."
-      />
+      >
+        {data && (
+          <button
+            type="button"
+            onClick={() => {
+              setSubmitErr('');
+              setSubmitOk('');
+              setProofOpen(true);
+            }}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 transition hover:bg-orange-600 active:scale-[0.99]"
+          >
+            <span>Already Paid?</span>
+          </button>
+        )}
+      </PageHeader>
+
+      {submitOk && (
+        <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+          ✓ {submitOk}
+        </div>
+      )}
 
       {err && (
         <div className="glass rounded-2xl border border-rose-glow/30 bg-rose-glow/10 p-4 text-sm font-semibold text-rose-glow">
@@ -339,124 +361,120 @@ export default function PaymentInfo() {
         </div>
       )}
 
-      {/* Submit Payment Proof / UTR Form */}
-      {data && !plan?.isFreeActive && (
-        <section className="glass rounded-3xl border border-line/15 p-5 sm:p-6">
-          <div>
-            <h2 className="font-display text-lg font-extrabold">Already Paid? Inform SmartSip Support</h2>
-            <p className="mt-0.5 text-xs text-content/65">
-              After completing your UPI or Bank Transfer, submit your UTR / Transaction Reference here so SmartSip Support can verify and extend your plan.
-            </p>
+      {/* Submit Payment Proof / UTR Modal Popup */}
+      <Sheet
+        open={proofOpen}
+        onClose={() => !submitting && setProofOpen(false)}
+        title="Already Paid? Inform SmartSip Support"
+        wide
+      >
+        <p className="text-xs leading-relaxed text-content/70">
+          After completing your UPI or Bank Transfer, submit your UTR / Transaction Reference here so SmartSip Support can verify and extend your plan.
+        </p>
+
+        <form id="payment-proof-form" onSubmit={handleSubmitProof} className="mt-4 space-y-4 pb-2">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold">
+              Payment Method
+              <select
+                className="input mt-1 !min-h-[44px] !text-sm"
+                value={method}
+                onChange={(e) => setMethod(e.target.value)}
+              >
+                <option value="GPAY">UPI / GPay</option>
+                <option value="BANK_TRANSFER">Bank Transfer (NEFT/IMPS/RTGS)</option>
+              </select>
+            </label>
+            <label className="block text-xs font-semibold">
+              Amount Paid (₹) *
+              <input
+                required
+                type="number"
+                min="1"
+                step="0.01"
+                placeholder="e.g. 1999"
+                className="input mt-1 !min-h-[44px] !text-sm"
+                value={amountRupees}
+                onChange={(e) => setAmountRupees(e.target.value)}
+              />
+            </label>
           </div>
 
-          <form onSubmit={handleSubmitProof} className="mt-4 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block text-xs font-semibold">
-                Payment Method
-                <select
-                  className="input mt-1 !min-h-[42px] !text-sm"
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value)}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-semibold">
+              Payment Date *
+              <input
+                required
+                type="date"
+                className="input mt-1 !min-h-[44px] !text-sm"
+                value={paidAt}
+                onChange={(e) => setPaidAt(e.target.value)}
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              UTR / Transaction Reference *
+              <input
+                required
+                minLength={4}
+                maxLength={120}
+                placeholder="e.g. 435612345678"
+                className="input mt-1 !min-h-[44px] !text-sm font-mono"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <label className="block text-xs font-semibold">
+            Note (Optional)
+            <input
+              maxLength={240}
+              placeholder="e.g. Monthly subscription"
+              className="input mt-1 !min-h-[44px] !text-sm"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/15 bg-tint/[0.03] p-3">
+            <label className="block text-xs font-semibold">
+              Payment Screenshot (Optional, PNG/JPG/WebP &lt; 1 MB)
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleProofFile}
+                className="mt-1.5 block text-xs text-content/75 file:mr-3 file:rounded-lg file:border-0 file:bg-accent/15 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-accent hover:file:bg-accent/25"
+              />
+            </label>
+            {proofImage && (
+              <div className="flex items-center gap-2">
+                <img src={proofImage} alt="Payment proof preview" className="h-12 w-12 rounded-lg border border-line/15 object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setProofImage('')}
+                  className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-glow hover:bg-rose-glow/10"
                 >
-                  <option value="GPAY">UPI / GPay</option>
-                  <option value="BANK_TRANSFER">Bank Transfer (NEFT/IMPS/RTGS)</option>
-                </select>
-              </label>
-              <label className="block text-xs font-semibold">
-                Amount Paid (₹)
-                <input
-                  required
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  placeholder="e.g. 1999"
-                  className="input mt-1 !min-h-[42px] !text-sm"
-                  value={amountRupees}
-                  onChange={(e) => setAmountRupees(e.target.value)}
-                />
-              </label>
-              <label className="block text-xs font-semibold">
-                Payment Date
-                <input
-                  required
-                  type="date"
-                  className="input mt-1 !min-h-[42px] !text-sm"
-                  value={paidAt}
-                  onChange={(e) => setPaidAt(e.target.value)}
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold">
-                UTR / Transaction Reference *
-                <input
-                  required
-                  minLength={4}
-                  maxLength={120}
-                  placeholder="e.g. 435612345678"
-                  className="input mt-1 !min-h-[42px] !text-sm font-mono"
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                />
-              </label>
-              <label className="block text-xs font-semibold">
-                Note (Optional)
-                <input
-                  maxLength={240}
-                  placeholder="e.g. Monthly subscription"
-                  className="input mt-1 !min-h-[42px] !text-sm"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="block text-xs font-semibold">
-                Payment Screenshot (Optional, PNG/JPG/WebP &lt; 1 MB)
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleProofFile}
-                  className="mt-1 block text-xs text-content/75 file:mr-3 file:rounded-lg file:border-0 file:bg-accent/15 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-accent hover:file:bg-accent/25"
-                />
-              </label>
-              {proofImage && (
-                <div className="flex items-center gap-2">
-                  <img src={proofImage} alt="Payment proof preview" className="h-12 w-12 rounded-lg border border-line/15 object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setProofImage('')}
-                    className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-glow hover:bg-rose-glow/10"
-                  >
-                    Remove
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {submitErr && (
-              <div role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-3.5 py-2.5 text-xs font-semibold text-rose-glow">
-                {submitErr}
+                  Remove
+                </button>
               </div>
             )}
-            {submitOk && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                {submitOk}
-              </div>
-            )}
+          </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-primary !min-h-[44px] px-6 text-sm"
-            >
-              {submitting ? 'Submitting…' : 'Submit Payment Details'}
-            </button>
-          </form>
-        </section>
-      )}
+          {submitErr && (
+            <div role="alert" className="rounded-xl border border-rose-glow/30 bg-rose-glow/10 px-3.5 py-2.5 text-xs font-semibold text-rose-glow">
+              {submitErr}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full min-h-[46px] rounded-xl bg-emerald-600 px-6 text-sm font-extrabold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-500 disabled:opacity-60"
+          >
+            {submitting ? 'Submitting…' : 'Submit Payment Details'}
+          </button>
+        </form>
+      </Sheet>
 
       {/* Pretty Billing History Table */}
       {data && (
